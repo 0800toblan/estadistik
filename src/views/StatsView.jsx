@@ -13,6 +13,8 @@ import {
   FAINT,
   CLUB,
   TEXT,
+  btnPrimary,
+  btnGhost,
 } from "../lib/constants";
 import {
   porApellido,

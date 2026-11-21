@@ -60,3 +60,64 @@ export const ACCIONES = [
   { id: "am", label: "Amarilla", field: "amarillas", val: (x) => x.amarillas, tono: "amarilla" },
   { id: "ro", label: "Roja", field: "rojas", val: (x) => x.rojas, tono: "roja" },
 ];
+
+// Estilos reutilizables (se irán migrando a clases de Tailwind)
+export const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
+export const inputStyle = {
+  width: "100%",
+  borderRadius: 0,
+  border: `1px solid ${LINE}`,
+  background: INK,
+  color: TEXT,
+  padding: "10px 12px",
+  fontSize: 14,
+  outline: "none",
+  boxSizing: "border-box",
+};
+export const labelStyle = {
+  display: "block",
+  marginBottom: 6,
+  fontSize: 11,
+  fontWeight: 700,
+  fontFamily: "'JetBrains Mono', monospace",
+  textTransform: "uppercase",
+  letterSpacing: "0.08em",
+  color: MUTED,
+};
+export const btnPrimary = {
+  borderRadius: 0,
+  padding: "10px 16px",
+  fontWeight: 800,
+  fontFamily: "'JetBrains Mono', monospace",
+  fontSize: 12,
+  textTransform: "uppercase",
+  letterSpacing: "0.06em",
+  color: INK,
+  background: FLUOR,
+  border: "none",
+  cursor: "pointer",
+};
+export const btnGhost = {
+  borderRadius: 0,
+  padding: "8px 16px",
+  fontWeight: 600,
+  fontFamily: "'JetBrains Mono', monospace",
+  fontSize: 12,
+  textTransform: "uppercase",
+  color: TEXT,
+  background: ELEVATED,
+  border: `1px solid ${LINE}`,
+  cursor: "pointer",
+};
+export const btnDanger = {
+  borderRadius: 0,
+  padding: "8px 16px",
+  fontWeight: 800,
+  fontFamily: "'JetBrains Mono', monospace",
+  fontSize: 12,
+  textTransform: "uppercase",
+  color: "white",
+  background: "#B91C1C",
+  border: "none",
+  cursor: "pointer",
+};

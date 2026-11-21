@@ -10,6 +10,7 @@ import {
   Loader2,
   Check,
   CloudOff,
+  Shield,
   LogOut,
   Menu as MenuIcon,
   X,
