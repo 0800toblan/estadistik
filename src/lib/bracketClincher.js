@@ -35,7 +35,7 @@ export function computeLockedBracket(teams, regularMatches, getScore) {
         pts: 0,
         rem: matchesPerTeam,
       },
-    ])
+    ]),
   );
 
   finishedMatches.forEach((m) => {
@@ -87,7 +87,7 @@ export function computeLockedBracket(teams, regularMatches, getScore) {
     const rank = idx + 1;
 
     const rivalsThatCanPass = standings.filter(
-      (other) => other.team.id !== row.team.id && canFinishAhead(other, row)
+      (other) => other.team.id !== row.team.id && canFinishAhead(other, row),
     ).length;
 
     if ((allRegularFinished && rank <= 2) || (rivalsThatCanPass <= 1 && row.pj > 0)) {
@@ -99,9 +99,7 @@ export function computeLockedBracket(teams, regularMatches, getScore) {
       return;
     }
 
-    const canOvertakeAbove = standings
-      .slice(0, idx)
-      .some((above) => canFinishAhead(row, above));
+    const canOvertakeAbove = standings.slice(0, idx).some((above) => canFinishAhead(row, above));
 
     const canBeOvertakenBelow = standings
       .slice(idx + 1)

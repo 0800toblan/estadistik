@@ -25,8 +25,12 @@ export const MAX_CAMBIOS = 8;
 export const EXTRA_FIELDS = ["free_pass", "penales", "amarillas", "rojas"];
 
 export const TEAM_SEED = [
-  "La Patriada A", "La Patriada B", "Escorpiones",
-  "Fosforitos", "Uruguay Korf", "CEF 102",
+  "La Patriada A",
+  "La Patriada B",
+  "Escorpiones",
+  "Fosforitos",
+  "Uruguay Korf",
+  "CEF 102",
 ];
 
 export const SAVE_DELAY = 900;

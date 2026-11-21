@@ -5,14 +5,17 @@ import { useAuth } from "./lib/useAuth";
 
 const loginError = (err) => {
   const m = (err.message || "").toLowerCase();
-  if (m.includes("email not confirmed")) return "Tu email todavía no está confirmado. Confirmalo en Supabase: Authentication → Users.";
+  if (m.includes("email not confirmed"))
+    return "Tu email todavía no está confirmado. Confirmalo en Supabase: Authentication → Users.";
   if (m.includes("invalid login")) return "Credenciales inválidas: email o contraseña incorrectos.";
-  if (m.includes("failed to fetch") || m.includes("network")) return "Sin conexión con Supabase. Revisá las variables de entorno.";
+  if (m.includes("failed to fetch") || m.includes("network"))
+    return "Sin conexión con Supabase. Revisá las variables de entorno.";
   return err.message || "Error de autenticación.";
 };
 
 export default function Root() {
-  const { session, userId, userRol, isOrganizer, checking, orgError, recheck, signIn, signOut } = useAuth();
+  const { session, userId, userRol, isOrganizer, checking, orgError, recheck, signIn, signOut } =
+    useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -96,10 +99,15 @@ export default function Root() {
                       <span>ACCESS_DENIED // PERMISO PENDIENTE</span>
                     </div>
                     <p className="mt-2 text-xs leading-relaxed text-[#D1D5DB]">
-                      Sesión iniciada como <strong className="text-white">{session.user.email}</strong>, pero tu usuario aún no figura en la tabla <code className="font-mono-tech text-[#CCFF00]">public.organizers</code>.
+                      Sesión iniciada como{" "}
+                      <strong className="text-white">{session.user.email}</strong>, pero tu usuario
+                      aún no figura en la tabla{" "}
+                      <code className="font-mono-tech text-[#CCFF00]">public.organizers</code>.
                     </p>
                     {orgError && (
-                      <p className="mt-2 font-mono-tech text-[11px] text-[#FF4D4D]">ERR: {orgError}</p>
+                      <p className="mt-2 font-mono-tech text-[11px] text-[#FF4D4D]">
+                        ERR: {orgError}
+                      </p>
                     )}
                   </div>
 
@@ -144,7 +152,9 @@ export default function Root() {
                       <Terminal size={13} className="text-[#CCFF00]" />
                     </label>
                     <div className="relative flex items-center border border-[#24272E] bg-[#111317] focus-within:border-[#CCFF00]">
-                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">&gt;</span>
+                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">
+                        &gt;
+                      </span>
                       <input
                         className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-white outline-none placeholder:text-[#525866]"
                         type="email"
@@ -163,7 +173,9 @@ export default function Root() {
                       <KeyRound size={13} className="text-[#8E939E]" />
                     </label>
                     <div className="relative flex items-center border border-[#24272E] bg-[#111317] focus-within:border-[#CCFF00]">
-                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">&gt;</span>
+                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">
+                        &gt;
+                      </span>
                       <input
                         className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-white outline-none placeholder:text-[#525866]"
                         type="password"

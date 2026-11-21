@@ -23,7 +23,7 @@ export function computeStandings(teams, matches, getScore) {
         dif: 0,
         pts: 0,
       },
-    ])
+    ]),
   );
 
   const finishedMatches = matches.filter((m) => m.estado === "finalizado");

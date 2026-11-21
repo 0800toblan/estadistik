@@ -6,13 +6,51 @@ const COLUMNS = {
   leagues: ["id", "nombre", "organizador_id"],
   teams: ["id", "liga_id", "nombre"],
   players: ["id", "equipo_id", "nombre", "numero", "sexo"],
-  matches: ["id", "liga_id", "equipo_a_id", "equipo_b_id", "fecha", "hora", "lugar", "estado", "resultado_equipo_a", "resultado_equipo_b", "cambios_a", "cambios_b"],
-  stats: ["id", "partido_id", "jugador_id", "dorsal", "en_cancha", "zona", "puntos", "asistencias", "rebotes", "tiros", "robos", "perdidas", "free_pass", "penales", "amarillas", "rojas"],
+  matches: [
+    "id",
+    "liga_id",
+    "equipo_a_id",
+    "equipo_b_id",
+    "fecha",
+    "hora",
+    "lugar",
+    "estado",
+    "resultado_equipo_a",
+    "resultado_equipo_b",
+    "cambios_a",
+    "cambios_b",
+  ],
+  stats: [
+    "id",
+    "partido_id",
+    "jugador_id",
+    "dorsal",
+    "en_cancha",
+    "zona",
+    "puntos",
+    "asistencias",
+    "rebotes",
+    "tiros",
+    "robos",
+    "perdidas",
+    "free_pass",
+    "penales",
+    "amarillas",
+    "rojas",
+  ],
 };
 const TABLES = Object.keys(COLUMNS); // orden: padres primero
 
 // Valores por defecto de las columnas que no aceptan null.
-const DEFAULTS = { cambios_a: 0, cambios_b: 0, en_cancha: false, free_pass: 0, penales: 0, amarillas: 0, rojas: 0 };
+const DEFAULTS = {
+  cambios_a: 0,
+  cambios_b: 0,
+  en_cancha: false,
+  free_pass: 0,
+  penales: 0,
+  amarillas: 0,
+  rojas: 0,
+};
 const pick = (row, cols) => Object.fromEntries(cols.map((c) => [c, row[c] ?? DEFAULTS[c] ?? null]));
 const same = (a, b) => !!b && Object.keys(a).every((k) => a[k] === b[k]);
 
@@ -25,7 +63,10 @@ export async function loadDb() {
     const rows = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase
-        .from(t).select("*").order("id").range(from, from + PAGE - 1);
+        .from(t)
+        .select("*")
+        .order("id")
+        .range(from, from + PAGE - 1);
       if (error) throw error;
       rows.push(...data.map((r) => pick(r, COLUMNS[t])));
       if (data.length < PAGE) break;
@@ -41,7 +82,9 @@ export async function saveDiff(prev, next) {
 
   for (const t of TABLES) {
     const old = new Map((before[t] || []).map((r) => [r.id, pick(r, COLUMNS[t])]));
-    let changed = (next[t] || []).map((r) => pick(r, COLUMNS[t])).filter((r) => !same(r, old.get(r.id)));
+    let changed = (next[t] || [])
+      .map((r) => pick(r, COLUMNS[t]))
+      .filter((r) => !same(r, old.get(r.id)));
 
     if (t === "stats" && changed.length > 0) {
       const dedup = new Map();
@@ -60,7 +103,10 @@ export async function saveDiff(prev, next) {
     const keep = new Set((next[t] || []).map((r) => r.id));
     const removed = (before[t] || []).map((r) => r.id).filter((id) => !keep.has(id));
     for (let i = 0; i < removed.length; i += 50) {
-      const { error } = await supabase.from(t).delete().in("id", removed.slice(i, i + 50));
+      const { error } = await supabase
+        .from(t)
+        .delete()
+        .in("id", removed.slice(i, i + 50));
       if (error) throw error;
     }
   }

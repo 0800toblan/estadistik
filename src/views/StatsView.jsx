@@ -16,14 +16,21 @@ import {
   btnPrimary,
   btnGhost,
 } from "../lib/constants";
-import {
-  porApellido,
-  verNombre,
-  fmtFecha,
-  descargarCSV,
-} from "../lib/formatters";
+import { porApellido, verNombre, fmtFecha, descargarCSV } from "../lib/formatters";
 
-export default function StatsView({ db, setView, setToast, ligaId, liga, matchesOf, teamsOf, teamName, matchScore, readStat, efectividad }) {
+export default function StatsView({
+  db,
+  setView,
+  setToast,
+  ligaId,
+  liga,
+  matchesOf,
+  teamsOf,
+  teamName,
+  matchScore,
+  readStat,
+  efectividad,
+}) {
   const [teamFilter, setTeamFilter] = useState("todos");
   const [playerFilter, setPlayerFilter] = useState("todos");
   const [seasonFilter, setSeasonFilter] = useState("todas");
@@ -59,8 +66,12 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
         }
         const agg = byPlayer.get(player.id);
         agg.partidos += 1;
-        STAT_FIELDS.forEach((f) => { agg[f.key] += s[f.key]; });
-        EXTRA_FIELDS.forEach((k) => { agg[k] += s[k]; });
+        STAT_FIELDS.forEach((f) => {
+          agg[f.key] += s[f.key];
+        });
+        EXTRA_FIELDS.forEach((k) => {
+          agg[k] += s[k];
+        });
       }
     }
     return Array.from(byPlayer.values()).sort((a, b) => b.puntos - a.puntos);
@@ -74,45 +85,92 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
         rebotes: acc.rebotes + r.rebotes,
         asistencias: acc.asistencias + r.asistencias,
       }),
-      { puntos: 0, tiros: 0, rebotes: 0, asistencias: 0 }
+      { puntos: 0, tiros: 0, rebotes: 0, asistencias: 0 },
     );
   }, [rows]);
 
-  const playersForFilter = db.players.filter((p) => {
-    const t = db.teams.find((tt) => tt.id === p.equipo_id);
-    if (!t || t.liga_id !== ligaId) return false;
-    return teamFilter === "todos" || p.equipo_id === teamFilter;
-  }).sort(porApellido);
+  const playersForFilter = db.players
+    .filter((p) => {
+      const t = db.teams.find((tt) => tt.id === p.equipo_id);
+      if (!t || t.liga_id !== ligaId) return false;
+      return teamFilter === "todos" || p.equipo_id === teamFilter;
+    })
+    .sort(porApellido);
 
-  const selectStyle = { border: `1px solid ${LINE}`, background: SURFACE, color: TEXT, padding: "9px 12px", fontSize: 13, fontFamily: "'JetBrains Mono', monospace", outline: "none" };
+  const selectStyle = {
+    border: `1px solid ${LINE}`,
+    background: SURFACE,
+    color: TEXT,
+    padding: "9px 12px",
+    fontSize: 13,
+    fontFamily: "'JetBrains Mono', monospace",
+    outline: "none",
+  };
   const num = (n) => String(n).replace(".", ",");
 
   const exportarAcumuladas = () => {
-    if (rows.length === 0) { setToast("No hay datos para exportar."); return; }
-    const filas = [[
-      "Liga", "Jugador", "Nº", "Equipo", "PJ",
-      ...STAT_FIELDS.map((f) => f.label), "% Efectividad",
-      ...STAT_FIELDS.map((f) => `Prom. ${f.label.toLowerCase()}`),
-      "Free pass", "Penales", "Amarillas", "Rojas",
-    ]];
-    rows.forEach((r) => filas.push([
-      liga.nombre, verNombre(r.player.nombre), r.player.numero ?? "", teamName(db, r.player.equipo_id), r.partidos,
-      ...STAT_FIELDS.map((f) => r[f.key]),
-      num(efectividad(r.puntos, r.tiros).toFixed(1)),
-      ...STAT_FIELDS.map((f) => num((r[f.key] / r.partidos).toFixed(1))),
-      ...EXTRA_FIELDS.map((k) => r[k]),
-    ]));
+    if (rows.length === 0) {
+      setToast("No hay datos para exportar.");
+      return;
+    }
+    const filas = [
+      [
+        "Liga",
+        "Jugador",
+        "Nº",
+        "Equipo",
+        "PJ",
+        ...STAT_FIELDS.map((f) => f.label),
+        "% Efectividad",
+        ...STAT_FIELDS.map((f) => `Prom. ${f.label.toLowerCase()}`),
+        "Free pass",
+        "Penales",
+        "Amarillas",
+        "Rojas",
+      ],
+    ];
+    rows.forEach((r) =>
+      filas.push([
+        liga.nombre,
+        verNombre(r.player.nombre),
+        r.player.numero ?? "",
+        teamName(db, r.player.equipo_id),
+        r.partidos,
+        ...STAT_FIELDS.map((f) => r[f.key]),
+        num(efectividad(r.puntos, r.tiros).toFixed(1)),
+        ...STAT_FIELDS.map((f) => num((r[f.key] / r.partidos).toFixed(1))),
+        ...EXTRA_FIELDS.map((k) => r[k]),
+      ]),
+    );
     descargarCSV("korfball-estadisticas-acumuladas.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
   };
 
   const exportarPartidoPorPartido = () => {
-    const filas = [[
-      "Liga", "Fecha", "Hora", "Lugar", "Equipo local", "Equipo visitante", "Resultado", "Estado",
-      "Jugador", "Nº", "Equipo del jugador", ...STAT_FIELDS.map((f) => f.label), "% Efectividad",
-      "Free pass", "Penales", "Amarillas", "Rojas",
-    ]];
-    const ordenados = [...partidosLiga].sort((a, b) => (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")));
+    const filas = [
+      [
+        "Liga",
+        "Fecha",
+        "Hora",
+        "Lugar",
+        "Equipo local",
+        "Equipo visitante",
+        "Resultado",
+        "Estado",
+        "Jugador",
+        "Nº",
+        "Equipo del jugador",
+        ...STAT_FIELDS.map((f) => f.label),
+        "% Efectividad",
+        "Free pass",
+        "Penales",
+        "Amarillas",
+        "Rojas",
+      ],
+    ];
+    const ordenados = [...partidosLiga].sort((a, b) =>
+      (a.fecha + (a.hora || "")).localeCompare(b.fecha + (b.hora || "")),
+    );
     for (const m of ordenados) {
       if (seasonFilter !== "todas" && m.fecha?.slice(0, 4) !== seasonFilter) continue;
       const sa = matchScore(db, m.id, m.equipo_a_id);
@@ -124,17 +182,27 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
         if (playerFilter !== "todos" && p.id !== playerFilter) continue;
         const s = readStat(raw);
         filas.push([
-          liga.nombre, fmtFecha(m.fecha), m.hora || "", m.lugar || "",
-          teamName(db, m.equipo_a_id), teamName(db, m.equipo_b_id), `${sa}-${sb}`,
+          liga.nombre,
+          fmtFecha(m.fecha),
+          m.hora || "",
+          m.lugar || "",
+          teamName(db, m.equipo_a_id),
+          teamName(db, m.equipo_b_id),
+          `${sa}-${sb}`,
           m.estado === "finalizado" ? "Finalizado" : "En curso",
-          verNombre(p.nombre), s.dorsal ?? p.numero ?? "", teamName(db, p.equipo_id),
+          verNombre(p.nombre),
+          s.dorsal ?? p.numero ?? "",
+          teamName(db, p.equipo_id),
           ...STAT_FIELDS.map((f) => s[f.key]),
           num(efectividad(s.puntos, s.tiros).toFixed(1)),
           ...EXTRA_FIELDS.map((k) => s[k]),
         ]);
       }
     }
-    if (filas.length === 1) { setToast("No hay datos para exportar."); return; }
+    if (filas.length === 1) {
+      setToast("No hay datos para exportar.");
+      return;
+    }
     descargarCSV("korfball-partido-por-partido.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
   };
@@ -144,52 +212,136 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
       <BackBar onBack={() => setView({ name: "home" })} title={`Estadísticas · ${liga.nombre}`} />
 
       {rows.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 1, background: LINE, border: `1px solid ${LINE}`, marginBottom: 16 }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: 1,
+            background: LINE,
+            border: `1px solid ${LINE}`,
+            marginBottom: 16,
+          }}
+        >
           <div style={{ background: SURFACE, padding: 16 }}>
-            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>EFICACIA DE TIRO</span>
-            <p className="font-display tabular-nums" style={{ fontSize: 34, fontWeight: 900, color: FLUOR, lineHeight: 1.1, marginTop: 4 }}>
+            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+              EFICACIA DE TIRO
+            </span>
+            <p
+              className="font-display tabular-nums"
+              style={{ fontSize: 34, fontWeight: 900, color: FLUOR, lineHeight: 1.1, marginTop: 4 }}
+            >
               {totals.tiros > 0 ? `${efectividad(totals.puntos, totals.tiros).toFixed(1)}%` : "—"}
             </p>
-            <span className="font-mono-tech tabular-nums" style={{ fontSize: 11, color: MUTED }}>{totals.puntos}/{totals.tiros} TIROS</span>
+            <span className="font-mono-tech tabular-nums" style={{ fontSize: 11, color: MUTED }}>
+              {totals.puntos}/{totals.tiros} TIROS
+            </span>
           </div>
           <div style={{ background: SURFACE, padding: 16 }}>
-            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>GOLES TOTALES</span>
-            <p className="font-display tabular-nums" style={{ fontSize: 34, fontWeight: 900, color: TEXT, lineHeight: 1.1, marginTop: 4 }}>{totals.puntos}</p>
-            <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>ACUMULADOS FILTRO</span>
+            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+              GOLES TOTALES
+            </span>
+            <p
+              className="font-display tabular-nums"
+              style={{ fontSize: 34, fontWeight: 900, color: TEXT, lineHeight: 1.1, marginTop: 4 }}
+            >
+              {totals.puntos}
+            </p>
+            <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+              ACUMULADOS FILTRO
+            </span>
           </div>
           <div style={{ background: SURFACE, padding: 16 }}>
-            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>REBOTES TOTALES</span>
-            <p className="font-display tabular-nums" style={{ fontSize: 34, fontWeight: 900, color: TEXT, lineHeight: 1.1, marginTop: 4 }}>{totals.rebotes}</p>
-            <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>CAPTURAS DE TABLERO</span>
+            <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+              REBOTES TOTALES
+            </span>
+            <p
+              className="font-display tabular-nums"
+              style={{ fontSize: 34, fontWeight: 900, color: TEXT, lineHeight: 1.1, marginTop: 4 }}
+            >
+              {totals.rebotes}
+            </p>
+            <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+              CAPTURAS DE TABLERO
+            </span>
           </div>
           <div style={{ background: CLUB, padding: 16, color: "white" }}>
-            <span className="font-mono-tech" style={{ fontSize: 10, opacity: 0.8 }}>ASISTENCIAS</span>
-            <p className="font-display tabular-nums" style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, marginTop: 4 }}>{totals.asistencias}</p>
-            <span className="font-mono-tech" style={{ fontSize: 11, opacity: 0.8 }}>PASES DE GOL</span>
+            <span className="font-mono-tech" style={{ fontSize: 10, opacity: 0.8 }}>
+              ASISTENCIAS
+            </span>
+            <p
+              className="font-display tabular-nums"
+              style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.1, marginTop: 4 }}
+            >
+              {totals.asistencias}
+            </p>
+            <span className="font-mono-tech" style={{ fontSize: 11, opacity: 0.8 }}>
+              PASES DE GOL
+            </span>
           </div>
         </div>
       )}
 
-      <div className="stats-filters" style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <select value={teamFilter} onChange={(e) => { setTeamFilter(e.target.value); setPlayerFilter("todos"); }} style={selectStyle}>
+      <div
+        className="stats-filters"
+        style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", gap: 8 }}
+      >
+        <select
+          value={teamFilter}
+          onChange={(e) => {
+            setTeamFilter(e.target.value);
+            setPlayerFilter("todos");
+          }}
+          style={selectStyle}
+        >
           <option value="todos">Todos los equipos</option>
-          {equipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+          {equipos.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nombre}
+            </option>
+          ))}
         </select>
-        <select value={playerFilter} onChange={(e) => setPlayerFilter(e.target.value)} style={selectStyle}>
+        <select
+          value={playerFilter}
+          onChange={(e) => setPlayerFilter(e.target.value)}
+          style={selectStyle}
+        >
           <option value="todos">Todos los jugadores</option>
-          {playersForFilter.map((p) => <option key={p.id} value={p.id}>{verNombre(p.nombre)}</option>)}
+          {playersForFilter.map((p) => (
+            <option key={p.id} value={p.id}>
+              {verNombre(p.nombre)}
+            </option>
+          ))}
         </select>
-        <select value={seasonFilter} onChange={(e) => setSeasonFilter(e.target.value)} style={selectStyle}>
+        <select
+          value={seasonFilter}
+          onChange={(e) => setSeasonFilter(e.target.value)}
+          style={selectStyle}
+        >
           <option value="todas">Todas las temporadas</option>
-          {seasons.map((y) => <option key={y} value={y}>{y}</option>)}
+          {seasons.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
         </select>
       </div>
 
-      <div className="stats-export" style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <button type="button" onClick={exportarAcumuladas} style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>
+      <div
+        className="stats-export"
+        style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", gap: 8 }}
+      >
+        <button
+          type="button"
+          onClick={exportarAcumuladas}
+          style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+        >
           <Download size={15} /> EXPORTAR ACUMULADAS (.CSV)
         </button>
-        <button type="button" onClick={exportarPartidoPorPartido} style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}>
+        <button
+          type="button"
+          onClick={exportarPartidoPorPartido}
+          style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}
+        >
           <Download size={15} /> EXPORTAR PARTIDO POR PARTIDO
         </button>
       </div>
@@ -204,27 +356,108 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
             {rows.map((r, i) => {
               const efect = r.tiros > 0 ? `${efectividad(r.puntos, r.tiros).toFixed(0)}%` : "—";
               const cell = (label, value, sub, color) => (
-                <div key={label} style={{ background: INK, border: `1px solid ${LINE}`, padding: "8px 4px", textAlign: "center" }}>
-                  <p className="font-mono-tech" style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: MUTED }}>{label}</p>
-                  <p className="font-mono-tech tabular-nums" style={{ fontSize: 18, fontWeight: 800, color: color || TEXT }}>{value}</p>
-                  <p className="font-mono-tech tabular-nums" style={{ fontSize: 10, color: FAINT }}>{sub}</p>
+                <div
+                  key={label}
+                  style={{
+                    background: INK,
+                    border: `1px solid ${LINE}`,
+                    padding: "8px 4px",
+                    textAlign: "center",
+                  }}
+                >
+                  <p
+                    className="font-mono-tech"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      color: MUTED,
+                    }}
+                  >
+                    {label}
+                  </p>
+                  <p
+                    className="font-mono-tech tabular-nums"
+                    style={{ fontSize: 18, fontWeight: 800, color: color || TEXT }}
+                  >
+                    {value}
+                  </p>
+                  <p className="font-mono-tech tabular-nums" style={{ fontSize: 10, color: FAINT }}>
+                    {sub}
+                  </p>
                 </div>
               );
               return (
                 <div key={r.player.id} style={{ background: SURFACE, padding: 14 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                    <span className="font-mono-tech tabular-nums" style={{ display: "flex", height: 32, width: 32, flexShrink: 0, alignItems: "center", justifyContent: "center", background: i === 0 ? FLUOR : INK, color: i === 0 ? INK : MUTED, border: `1px solid ${LINE}`, fontSize: 13, fontWeight: 800 }}>{i + 1}</span>
+                    <span
+                      className="font-mono-tech tabular-nums"
+                      style={{
+                        display: "flex",
+                        height: 32,
+                        width: 32,
+                        flexShrink: 0,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        background: i === 0 ? FLUOR : INK,
+                        color: i === 0 ? INK : MUTED,
+                        border: `1px solid ${LINE}`,
+                        fontSize: 13,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {i + 1}
+                    </span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <p className="font-display" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 16, fontWeight: 800 }}>{verNombre(r.player.nombre)}</p>
-                      <p className="font-mono-tech tabular-nums" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, color: MUTED }}>{teamName(db, r.player.equipo_id)} · {r.partidos} PJ</p>
+                      <p
+                        className="font-display"
+                        style={{
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          fontSize: 16,
+                          fontWeight: 800,
+                        }}
+                      >
+                        {verNombre(r.player.nombre)}
+                      </p>
+                      <p
+                        className="font-mono-tech tabular-nums"
+                        style={{
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          fontSize: 11,
+                          color: MUTED,
+                        }}
+                      >
+                        {teamName(db, r.player.equipo_id)} · {r.partidos} PJ
+                      </p>
                     </div>
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <p className="font-mono-tech tabular-nums" style={{ fontSize: 24, fontWeight: 900, lineHeight: 1, color: i === 0 ? FLUOR : TEXT }}>{r.puntos}</p>
-                      <p className="font-mono-tech tabular-nums" style={{ fontSize: 10, color: MUTED }}>PTS · {(r.puntos / r.partidos).toFixed(1)}/P</p>
+                      <p
+                        className="font-mono-tech tabular-nums"
+                        style={{
+                          fontSize: 24,
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          color: i === 0 ? FLUOR : TEXT,
+                        }}
+                      >
+                        {r.puntos}
+                      </p>
+                      <p
+                        className="font-mono-tech tabular-nums"
+                        style={{ fontSize: 10, color: MUTED }}
+                      >
+                        PTS · {(r.puntos / r.partidos).toFixed(1)}/P
+                      </p>
                     </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                    {STAT_FIELDS.filter((f) => f.key !== "puntos" && f.key !== "tiros").map((f) => cell(f.short, r[f.key], `${(r[f.key] / r.partidos).toFixed(1)}/P`))}
+                    {STAT_FIELDS.filter((f) => f.key !== "puntos" && f.key !== "tiros").map((f) =>
+                      cell(f.short, r[f.key], `${(r[f.key] / r.partidos).toFixed(1)}/P`),
+                    )}
                     {cell("Tiros", r.tiros, `${(r.tiros / r.partidos).toFixed(1)}/P`)}
                     {cell("Efect.", efect, `${r.puntos}/${r.tiros}`, r.tiros > 0 ? FLUOR : FAINT)}
                   </div>
@@ -234,36 +467,112 @@ export default function StatsView({ db, setView, setToast, ligaId, liga, matches
           </div>
 
           <div className="stats-table" style={{ ...cardStyle, overflowX: "auto" }}>
-            <table style={{ width: "100%", minWidth: 960, fontSize: 13, borderCollapse: "collapse" }}>
+            <table
+              style={{ width: "100%", minWidth: 960, fontSize: 13, borderCollapse: "collapse" }}
+            >
               <thead>
-                <tr className="font-mono-tech" style={{ borderBottom: `1px solid ${LINE}`, textAlign: "left", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: MUTED }}>
+                <tr
+                  className="font-mono-tech"
+                  style={{
+                    borderBottom: `1px solid ${LINE}`,
+                    textAlign: "left",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: MUTED,
+                  }}
+                >
                   <th style={{ padding: "12px 16px" }}>Jugador</th>
                   <th style={{ padding: "12px 16px" }}>Equipo</th>
                   <th style={{ padding: 10, textAlign: "center" }}>PJ</th>
-                  {STAT_FIELDS.map((f) => <th key={f.key} style={{ padding: 10, textAlign: "center" }}>{f.short}</th>)}
+                  {STAT_FIELDS.map((f) => (
+                    <th key={f.key} style={{ padding: 10, textAlign: "center" }}>
+                      {f.short}
+                    </th>
+                  ))}
                   <th style={{ padding: 10, textAlign: "center" }}>% Efect.</th>
-                  {STAT_FIELDS.map((f) => <th key={`p-${f.key}`} style={{ padding: 10, textAlign: "center" }}>{f.short}/P</th>)}
+                  {STAT_FIELDS.map((f) => (
+                    <th key={`p-${f.key}`} style={{ padding: 10, textAlign: "center" }}>
+                      {f.short}/P
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={r.player.id} style={{ borderBottom: i === rows.length - 1 ? "none" : `1px solid ${LINE}`, background: i === 0 ? `${FLUOR}0A` : "transparent" }}>
-                    <td style={{ padding: "11px 16px", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-                      <span className="font-mono-tech tabular-nums" style={{ fontSize: 11, padding: "1px 5px", background: i === 0 ? FLUOR : INK, color: i === 0 ? INK : MUTED, border: `1px solid ${LINE}` }}>
+                  <tr
+                    key={r.player.id}
+                    style={{
+                      borderBottom: i === rows.length - 1 ? "none" : `1px solid ${LINE}`,
+                      background: i === 0 ? `${FLUOR}0A` : "transparent",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding: "11px 16px",
+                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <span
+                        className="font-mono-tech tabular-nums"
+                        style={{
+                          fontSize: 11,
+                          padding: "1px 5px",
+                          background: i === 0 ? FLUOR : INK,
+                          color: i === 0 ? INK : MUTED,
+                          border: `1px solid ${LINE}`,
+                        }}
+                      >
                         {String(i + 1).padStart(2, "0")}
                       </span>
                       <span>{verNombre(r.player.nombre)}</span>
                     </td>
-                    <td style={{ padding: "11px 16px", color: MUTED }}>{teamName(db, r.player.equipo_id)}</td>
-                    <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>{r.partidos}</td>
+                    <td style={{ padding: "11px 16px", color: MUTED }}>
+                      {teamName(db, r.player.equipo_id)}
+                    </td>
+                    <td
+                      className="font-mono-tech tabular-nums"
+                      style={{ padding: 10, textAlign: "center" }}
+                    >
+                      {r.partidos}
+                    </td>
                     {STAT_FIELDS.map((f) => (
-                      <td key={f.key} className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center", fontWeight: f.key === "puntos" ? 800 : 400, color: f.key === "puntos" && i === 0 ? FLUOR : TEXT }}>{r[f.key]}</td>
+                      <td
+                        key={f.key}
+                        className="font-mono-tech tabular-nums"
+                        style={{
+                          padding: 10,
+                          textAlign: "center",
+                          fontWeight: f.key === "puntos" ? 800 : 400,
+                          color: f.key === "puntos" && i === 0 ? FLUOR : TEXT,
+                        }}
+                      >
+                        {r[f.key]}
+                      </td>
                     ))}
-                    <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center", fontWeight: 800, color: r.tiros > 0 ? FLUOR : FAINT }}>
+                    <td
+                      className="font-mono-tech tabular-nums"
+                      style={{
+                        padding: 10,
+                        textAlign: "center",
+                        fontWeight: 800,
+                        color: r.tiros > 0 ? FLUOR : FAINT,
+                      }}
+                    >
                       {r.tiros > 0 ? `${efectividad(r.puntos, r.tiros).toFixed(0)}%` : "—"}
                     </td>
                     {STAT_FIELDS.map((f) => (
-                      <td key={`p-${f.key}`} className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center", color: MUTED }}>{(r[f.key] / r.partidos).toFixed(1)}</td>
+                      <td
+                        key={`p-${f.key}`}
+                        className="font-mono-tech tabular-nums"
+                        style={{ padding: 10, textAlign: "center", color: MUTED }}
+                      >
+                        {(r[f.key] / r.partidos).toFixed(1)}
+                      </td>
                     ))}
                   </tr>
                 ))}
