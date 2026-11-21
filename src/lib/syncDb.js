@@ -6,13 +6,23 @@ const COLUMNS = {
   leagues: ["id", "nombre", "organizador_id"],
   teams: ["id", "liga_id", "nombre"],
   players: ["id", "equipo_id", "nombre", "numero", "sexo"],
-  matches: ["id", "liga_id", "equipo_a_id", "equipo_b_id", "fecha", "hora", "lugar", "estado", "resultado_equipo_a", "resultado_equipo_b", "cambios_a", "cambios_b"],
+  matches: ["id", "liga_id", "equipo_a_id", "equipo_b_id", "fecha", "hora", "lugar", "estado", "resultado_equipo_a", "resultado_equipo_b", "cambios_a", "cambios_b", "hora_inicio_real", "reloj_segundos", "reloj_corriendo", "reloj_actualizado_en"],
   stats: ["id", "partido_id", "jugador_id", "dorsal", "en_cancha", "zona", "puntos", "asistencias", "rebotes", "tiros", "robos", "perdidas", "free_pass", "penales", "amarillas", "rojas"],
 };
 const TABLES = Object.keys(COLUMNS); // orden: padres primero
 
 // Valores por defecto de las columnas que no aceptan null.
-const DEFAULTS = { cambios_a: 0, cambios_b: 0, en_cancha: false, free_pass: 0, penales: 0, amarillas: 0, rojas: 0 };
+const DEFAULTS = {
+  cambios_a: 0,
+  cambios_b: 0,
+  reloj_segundos: 0,
+  reloj_corriendo: false,
+  en_cancha: false,
+  free_pass: 0,
+  penales: 0,
+  amarillas: 0,
+  rojas: 0,
+};
 const pick = (row, cols) => Object.fromEntries(cols.map((c) => [c, row[c] ?? DEFAULTS[c] ?? null]));
 const same = (a, b) => !!b && Object.keys(a).every((k) => a[k] === b[k]);
 
