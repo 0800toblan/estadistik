@@ -481,7 +481,7 @@ useEffect(() => {
         {view.name === "leagues" && <LeaguesView {...ctx} setLigaId={setLigaId} teamsOf={teamsOf} matchesOf={matchesOf} uid={uid} />}
         {view.name === "users" && (isAdmin ? <UsersAdminView {...ctx} /> : <HomeView {...ctx} />)}
         {view.name === "fixture" && (isLigaOrganizer ? <FixtureGeneratorView {...ctx} teamsOf={teamsOf} teamName={teamName} uid={uid} /> : <HomeView {...ctx} />)}
-        {view.name === "tournament" && (<TournamentView liga={liga} teams={teamsOf(db, ligaId)} matches={matchesOf(db, ligaId)} getScore={(matchId, teamId) => matchScore(db, matchId, teamId)} canEdit={canEdit} onOpenMatch={(matchId) => setView({ name: "match", id: matchId })} />)}
+        {view.name === "tournament" && (<TournamentView liga={liga} teams={teamsOf(db, ligaId)} matches={matchesOf(db, ligaId)} getScore={(matchId, teamId) => matchScore(db, matchId, teamId)} canEdit={canEdit} onOpenMatch={(matchId) => setView({ name: "match", matchId })} />)}
       </main>
 
       {saveState === "error" && (
@@ -1178,7 +1178,7 @@ function MatchesView({ db, commit, setView, ligaId, canEdit, isAdmin, isLigaOrga
             canEdit && filter === "todos" ? (
               <button
                 type="button"
-                onClick={() => setView({ name: "new-match" })}
+                onClick={() => setView({ name: "new" })}
                 style={{ ...btnPrimary, marginTop: 12 }}
               >
                 Crear primer partido
