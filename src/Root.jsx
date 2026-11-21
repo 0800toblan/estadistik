@@ -68,7 +68,7 @@ export default function Root() {
               <div className="flex items-center gap-2.5 font-mono-tech text-[11px] tracking-[0.14em] uppercase">
                 <span className="inline-block h-2 w-2 bg-[#CCFF00]" />
                 <span className="text-[#CCFF00] font-bold">SYS.AUTH</span>
-                <span className="text-[#525866]">//</span>
+                <span className="text-[#525866]">{"//"}</span>
                 <span className="text-[#8E939E]">SUPABASE_RLS</span>
               </div>
               <button
