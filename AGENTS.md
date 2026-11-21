@@ -7,6 +7,8 @@ Stack: Vite 5 + React 18 + Tailwind v4 + Supabase (auth, Postgres, RLS). Deploy 
 ## Comandos
 
 - `npm install` · `npm run dev` · `npm run build` (debe pasar antes de abrir un PR) · `npm run preview`
+- `npm test` (Vitest) · `npm run lint` (ESLint) · `npm run format` (Prettier; `format:check` solo verifica).
+- Node: la versión de `.nvmrc` (la misma que usa el CI).
 - Variables: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en `.env` (nunca se sube; documentar en `.env.example`).
 
 ## Arquitectura
@@ -62,6 +64,9 @@ Stack: Vite 5 + React 18 + Tailwind v4 + Supabase (auth, Postgres, RLS). Deploy 
 - PR hacia `main`, uno por tema y revisable en un rato (idealmente < 400 líneas de diff).
 - Descripción del PR: qué cambia, por qué, cómo probarlo, capturas si toca UI, y migraciones a aplicar.
 - Antes de pedir revisión: `npm run build` pasa, probado en celu (DevTools) y en escritorio, sin `console.log` sueltos.
+- CI (GitHub Actions): todo PR debe pasar `CI` (formato, lint, tests, build) y `Seguridad` (`npm audit` de
+  producción y Gitleaks). No se mergea en rojo. Lógica nueva en `src/lib/` → test `*.test.js` al lado.
+- Dependabot abre como mucho un PR mensual agrupado: revisar que el CI pase y mergear con squash.
 - Merge con squash; borrar la rama después. Las migraciones se aplican en Supabase al mergear.
 
 ## Pendiente (en este orden)
