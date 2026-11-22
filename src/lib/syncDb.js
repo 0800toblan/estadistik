@@ -19,6 +19,10 @@ const COLUMNS = {
     "resultado_equipo_b",
     "cambios_a",
     "cambios_b",
+    "hora_inicio_real",
+    "reloj_segundos",
+    "reloj_corriendo",
+    "reloj_actualizado_en",
   ],
   stats: [
     "id",
@@ -45,6 +49,8 @@ const TABLES = Object.keys(COLUMNS); // orden: padres primero
 const DEFAULTS = {
   cambios_a: 0,
   cambios_b: 0,
+  reloj_segundos: 0,
+  reloj_corriendo: false,
   en_cancha: false,
   free_pass: 0,
   penales: 0,
