@@ -25,7 +25,7 @@ jobs:
     name: Producción
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: produccion
       url: ${{ steps.deploy.outputs.url }}
@@ -37,22 +37,15 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }} # exactamente el commit que pasó el CI
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Traer configuración y variables de Vercel
+      - name: Vincular el proyecto de Vercel
         run: npx --yes $VERCEL_CLI pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
 
-      - name: Build
-        run: npx --yes $VERCEL_CLI build --prod --token=${{ secrets.VERCEL_TOKEN }}
-
+      # Sin --prebuilt: compila Vercel en sus servidores, igual que la integración
+      # Git que funcionaba antes. Con --prebuilt el deploy quedaba en error.
       - name: Deploy
         id: deploy
         run: |
-          # --no-wait: la CLI se queda esperando el estado READY y cuelga el job.
-          url=$(npx --yes $VERCEL_CLI deploy --prebuilt --prod --no-wait --token=${{ secrets.VERCEL_TOKEN }})
+          url=$(npx --yes $VERCEL_CLI deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }})
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Producción: $url" >> "$GITHUB_STEP_SUMMARY"
 
@@ -60,26 +53,17 @@ jobs:
     name: Preview
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     concurrency:
       group: deploy-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Traer configuración y variables de Vercel
+      - name: Vincular el proyecto de Vercel
         run: npx --yes $VERCEL_CLI pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
-
-      - name: Build
-        run: npx --yes $VERCEL_CLI build --token=${{ secrets.VERCEL_TOKEN }}
 
       - name: Deploy
         run: |
-          # --no-wait: la CLI se queda esperando el estado READY y cuelga el job.
-          url=$(npx --yes $VERCEL_CLI deploy --prebuilt --no-wait --token=${{ secrets.VERCEL_TOKEN }})
+          url=$(npx --yes $VERCEL_CLI deploy --yes --token=${{ secrets.VERCEL_TOKEN }})
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
