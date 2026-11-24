@@ -1,0 +1,61 @@
+name: Seguridad
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Lunes 09:00 UTC: detecta vulnerabilidades nuevas aunque nadie toque el repo.
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencias:
+    name: Auditoría de dependencias (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      # Bloquea por vulnerabilidades altas o críticas en lo que llega al usuario.
+      - name: Dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+      # Las de desarrollo (Vite, ESLint...) se informan pero no frenan el PR.
+      - name: Todas las dependencias (informativo)
+        run: npm audit --audit-level=high || echo "::warning::npm audit encontró vulnerabilidades en dependencias de desarrollo"
+
+  secretos:
+    name: Secretos filtrados (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.28.0
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # todo el historial: un secreto borrado después sigue filtrado
+
+      # Se usa el binario (licencia MIT) en vez de gitleaks-action, que pide licencia en organizaciones.
+      - name: Instalar Gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$file" "$base/$file"
+          curl -sSfL -o checksums.txt "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "$file" gitleaks
+
+      - name: Escanear historial
+        run: ./gitleaks git --redact --verbose --exit-code 1
