@@ -6,30 +6,31 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** feat-004 — Harness inicial para agentes (terminada; en revisión en el PR de `chore/harness-inicial`)
-**Rama:** `chore/harness-inicial`
+**Tarea activa:** ninguna (feat-004 y feat-005 terminadas)
+**Rama:** `main`
 
 ### Hecho (What's Done)
 
-- Skill `harness-creator` instalada en `.agents/skills/` (fijada en `skills-lock.json`), visible para OpenCode,
-  Antigravity, Codex, etc. Claude Code la ve porque `init.sh` crea `.claude/skills` como enlace a `.agents/skills` (no se versiona).
-- `AGENTS.md` con arranque, una tarea a la vez, definición de terminado y cierre de sesión.
-- `feature_list.json` con el backlog real (pendientes de `AGENTS.md` + análisis del repo del 2026-11-24).
-- `init.sh` (npm ci si cambió el lockfile + build), `session-handoff.md`, `.gitattributes`.
-- `CLAUDE.md` pasa de symlink a `@AGENTS.md` (en Windows el symlink quedaba como texto y no cargaba las reglas).
+- CI en `main` (PRs #10, #11, #13): Prettier, ESLint, Vitest (32 tests), auditoría de dependencias, Gitleaks y
+  deploy a Vercel desde GitHub Actions.
+- Deploy colgado en "Building…": la CLI de Vercel mandaba el autor del commit del checkout (en un PR, quien lo
+  abrió) y Vercel bloqueaba el deploy por no ser miembro del equipo. Se corrigió borrando `.git` antes de la CLI.
+  Verificado: previews y producción terminan en ~50 s; https://estadistik.vercel.app responde HTTP 200.
+- `App.jsx` modularizado (PRs #14, #15 y #16).
+- Harness (PR #17): `AGENTS.md`, `feature_list.json`, `init.sh` con los mismos chequeos que el CI, skills en
+  `.agents/skills/` con `.claude/skills` como enlace local.
 
 ### Próximo (What's Next)
 
-1. Revisar y mergear el PR de feat-004. Después de mergear, cada colaborador corre `./init.sh` una vez
-   para que Claude Code vea las skills.
-2. feat-005: lint, pruebas y chequeo de columnas, para que `./init.sh` verifique algo más que el build.
-3. Después, los bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+1. Probar a mano en producción con Vite 6 (login, partido en vivo, planilla): el CI no cubre el navegador.
+2. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+3. feat-021: test de `COLUMNS` contra las migraciones.
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
-- La única verificación automática es el build: no detecta variables sin definir ni regresiones de lógica (feat-005).
 - feat-016 bloqueada: el código de la Edge Function `manage-organizers` solo está en Supabase.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
+- La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
 
 ## Decisiones (Decisions Made)
 
@@ -41,12 +42,13 @@ El backlog completo está en `feature_list.json`.
   symlink versionado se baja como texto con `core.symlinks=false`. Probado: `npx skills add ... -a claude-code` con
   el enlace puesto deja la skill intacta.
 - **`npm ci` condicional en `init.sh`**: solo si falta `node_modules` o cambió `package-lock.json`, para no reinstalar en cada sesión.
+- **PRs apiladas con merge commit, de abajo hacia arriba**: mergear la punta de la cadena de CI directo contra `main`
+  daba conflicto en `syncDb.js`; en orden, ninguno.
 
 ## Evidencia (Evidence of Completion)
 
-- feat-004: `./init.sh` pasa (con y sin reinstalar dependencias); `validate-harness.mjs` da 96/100.
-  Único FAIL: "Test command documented", porque todavía no hay pruebas (feat-005).
+- feat-004 y feat-005: ver `evidence` en `feature_list.json`.
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
-- Los números de línea en `feature_list.json` son aproximados: buscar por nombre de función.
+- En Windows, después de que entró Prettier: `git add --renormalize .` si `format:check` marca archivos que no tocaste.

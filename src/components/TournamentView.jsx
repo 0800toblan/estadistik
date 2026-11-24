@@ -112,24 +112,19 @@ export default function TournamentView({
 }) {
   const regularMatches = useMemo(
     () => matches.filter((m) => (!m.fase || m.fase === "liga") && Number(m.ronda || 1) <= 10),
-    [matches]
+    [matches],
   );
 
   const cupMatches = useMemo(
     () => matches.filter((m) => m.fase === "copa" || Number(m.ronda) > 10),
-    [matches]
+    [matches],
   );
 
-  const {
-    standings,
-    lockedSlots,
-    allRegularFinished,
-    finishedCount,
-    totalRegularMatches,
-  } = useMemo(
-    () => computeLockedBracket(teams, regularMatches, getScore),
-    [teams, regularMatches, getScore]
-  );
+  const { standings, lockedSlots, allRegularFinished, finishedCount, totalRegularMatches } =
+    useMemo(
+      () => computeLockedBracket(teams, regularMatches, getScore),
+      [teams, regularMatches, getScore],
+    );
 
   const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
 
@@ -365,8 +360,7 @@ export default function TournamentView({
           >
             {jornadas.map((j) => {
               const allDone =
-                j.partidos.length === 3 &&
-                j.partidos.every((m) => m.estado === "finalizado");
+                j.partidos.length === 3 && j.partidos.every((m) => m.estado === "finalizado");
 
               return (
                 <div
@@ -663,7 +657,10 @@ export default function TournamentView({
                     alignItems: "center",
                   }}
                 >
-                  <span className="font-mono-tech" style={{ fontSize: 11, color: winnerCF1 ? TEXT : MUTED }}>
+                  <span
+                    className="font-mono-tech"
+                    style={{ fontSize: 11, color: winnerCF1 ? TEXT : MUTED }}
+                  >
                     {winnerCF1 ? winnerCF1.nombre.toUpperCase() : "GANADOR CUARTO DE FINAL 1"}
                   </span>
                   <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>
@@ -709,7 +706,10 @@ export default function TournamentView({
                     alignItems: "center",
                   }}
                 >
-                  <span className="font-mono-tech" style={{ fontSize: 11, color: winnerCF2 ? TEXT : MUTED }}>
+                  <span
+                    className="font-mono-tech"
+                    style={{ fontSize: 11, color: winnerCF2 ? TEXT : MUTED }}
+                  >
                     {winnerCF2 ? winnerCF2.nombre.toUpperCase() : "GANADOR CUARTO DE FINAL 2"}
                   </span>
                   <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>
@@ -764,7 +764,10 @@ export default function TournamentView({
                 padding: 12,
               }}
             >
-              <div className="font-mono-tech" style={{ fontSize: 9, fontWeight: 800, opacity: 0.85 }}>
+              <div
+                className="font-mono-tech"
+                style={{ fontSize: 9, fontWeight: 800, opacity: 0.85 }}
+              >
                 CAMPEÓN TEMPORADA REGULAR
               </div>
               <div
@@ -783,7 +786,10 @@ export default function TournamentView({
                 padding: 12,
               }}
             >
-              <div className="font-mono-tech" style={{ fontSize: 9, fontWeight: 800, opacity: 0.85 }}>
+              <div
+                className="font-mono-tech"
+                style={{ fontSize: 9, fontWeight: 800, opacity: 0.85 }}
+              >
                 CAMPEÓN DE LA COPA
               </div>
               <div

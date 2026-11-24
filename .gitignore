@@ -3,6 +3,8 @@ dist
 .env
 .env.local
 desktop.ini
+.vercel
+
 # Reportes de la skill harness-creator (se generan localmente)
 harness-benchmark.json
 harness-assessment.html

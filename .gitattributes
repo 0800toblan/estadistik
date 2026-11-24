@@ -1,2 +1,2 @@
-# Los scripts de shell tienen que quedar con LF también en Windows: con CRLF, bash falla.
-*.sh text eol=lf
+# Todo el repo con LF (también los .sh: con CRLF, bash falla en Windows).
+* text=auto eol=lf

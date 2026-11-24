@@ -45,12 +45,21 @@ if [ ! -f .env ]; then
   echo "AVISO: falta .env (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY): 'npm run dev' no va a conectar con Supabase."
 fi
 
-# 4) Build de producción: gate obligatorio antes de cualquier PR.
+# 4) Los mismos chequeos que el CI (.github/workflows/ci.yml), en el mismo orden.
+echo "=== npm run format:check ==="
+npm run format:check || {
+  echo "Formato: corré 'npm run format'. En Windows, si marca archivos que no tocaste: git add --renormalize ."
+  exit 1
+}
+
+echo "=== npm run lint ==="
+npm run lint
+
+echo "=== npm test ==="
+npm test
+
 echo "=== npm run build ==="
 npm run build
-
-# Lint y pruebas automáticas todavía no existen (feat-005 en feature_list.json).
-# Cuando se agreguen, sumarlos acá ANTES del build.
 
 echo "=== Verificación OK ==="
 echo ""

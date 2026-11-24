@@ -15,8 +15,8 @@ Completar solo cuando una tarea queda a medias. Al retomarla y terminarla, vacia
 ## Evidencia de verificación (Verification Evidence)
 
 | Chequeo | Comando | Resultado | Notas |
-|---|---|---|---|
-|  |  |  |  |
+| ------- | ------- | --------- | ----- |
+|         |         |           |       |
 
 ## Archivos modificados (Files Changed)
 
