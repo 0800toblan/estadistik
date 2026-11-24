@@ -5,7 +5,20 @@ import { Modal } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
 import { isSuperAdmin, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
 
-export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, setToast, isAdmin, isLigaOrganizer, userId, teamsOf, matchesOf, uid }) {
+export default function LeaguesView({
+  db,
+  commit,
+  setView,
+  setLigaId,
+  ligaId,
+  setToast,
+  isAdmin,
+  isLigaOrganizer,
+  userId,
+  teamsOf,
+  matchesOf,
+  uid,
+}) {
   const [nombre, setNombre] = useState("");
   const [editando, setEditando] = useState(null);
   const [nombreEdit, setNombreEdit] = useState("");
@@ -78,7 +91,10 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
     const n = nombre.trim();
     if (!n) return;
     const id = uid("l");
-    commit((prev) => ({ ...prev, leagues: [...prev.leagues, { id, nombre: n, organizador_id: null }] }));
+    commit((prev) => ({
+      ...prev,
+      leagues: [...prev.leagues, { id, nombre: n, organizador_id: null }],
+    }));
     setNombre("");
     setLigaId(id);
     setView({ name: "teams" });
@@ -93,7 +109,7 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
     commit((prev) => ({
       ...prev,
       leagues: prev.leagues.map((l) =>
-        l.id === targetLigaId ? { ...l, organizador_id: targetUserId || null } : l
+        l.id === targetLigaId ? { ...l, organizador_id: targetUserId || null } : l,
       ),
     }));
     setToast(targetUserId ? "Organizador asignado a la liga." : "Organizador quitado de la liga.");
@@ -101,11 +117,16 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
 
   const guardarNombre = () => {
     const target = db.leagues.find((l) => l.id === editando);
-    const puedeRenombrar = isAdmin || (isLigaOrganizer && target && (target.organizador_id === userId || !target.organizador_id));
+    const puedeRenombrar =
+      isAdmin ||
+      (isLigaOrganizer && target && (target.organizador_id === userId || !target.organizador_id));
     if (!puedeRenombrar) return;
     const n = nombreEdit.trim();
     if (!n) return;
-    commit((prev) => ({ ...prev, leagues: prev.leagues.map((l) => (l.id === editando ? { ...l, nombre: n } : l)) }));
+    commit((prev) => ({
+      ...prev,
+      leagues: prev.leagues.map((l) => (l.id === editando ? { ...l, nombre: n } : l)),
+    }));
     setEditando(null);
   };
 
@@ -121,7 +142,9 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
         teams: prev.teams.filter((t) => t.liga_id !== liga.id),
         players: prev.players.filter((p) => !jugadores.includes(p.id)),
         matches: prev.matches.filter((m) => !partidos.includes(m.id)),
-        stats: prev.stats.filter((s) => !partidos.includes(s.partido_id) && !jugadores.includes(s.jugador_id)),
+        stats: prev.stats.filter(
+          (s) => !partidos.includes(s.partido_id) && !jugadores.includes(s.jugador_id),
+        ),
       };
     });
     const queda = db.leagues.find((l) => l.id !== liga.id);
@@ -133,7 +156,8 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
     <div style={{ maxWidth: 680 }}>
       <BackBar onBack={() => setView({ name: "home" })} title="Ligas" />
       <p style={{ marginBottom: 16, fontSize: 14, color: MUTED }}>
-        Cada liga tiene sus propios equipos, jugadores, partidos y estadísticas. Cambiá de liga desde el selector del menú superior.
+        Cada liga tiene sus propios equipos, jugadores, partidos y estadísticas. Cambiá de liga
+        desde el selector del menú superior.
       </p>
 
       {isAdmin && (
@@ -146,7 +170,11 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
             placeholder="Nombre de la nueva liga"
             style={{ ...inputStyle, width: 280, padding: "8px 12px" }}
           />
-          <button type="button" onClick={crear} style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}>
+          <button
+            type="button"
+            onClick={crear}
+            style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+          >
             <Plus size={15} /> CREAR LIGA
           </button>
         </div>
@@ -158,7 +186,8 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
           const partidos = matchesOf(db, l.id).length;
           const activa = l.id === ligaId;
           const orgAsignado = cuentas.find((c) => c.user_id === l.organizador_id);
-          const puedeEditarEsta = isAdmin || (isLigaOrganizer && (l.organizador_id === userId || !l.organizador_id));
+          const puedeEditarEsta =
+            isAdmin || (isLigaOrganizer && (l.organizador_id === userId || !l.organizador_id));
 
           return (
             <div
@@ -181,43 +210,110 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
                     onKeyDown={(e) => e.key === "Enter" && guardarNombre()}
                     style={{ ...inputStyle, padding: "8px 12px" }}
                   />
-                  <button type="button" onClick={guardarNombre} style={{ ...btnPrimary, padding: "8px 12px" }}>
+                  <button
+                    type="button"
+                    onClick={guardarNombre}
+                    style={{ ...btnPrimary, padding: "8px 12px" }}
+                  >
                     <Check size={15} />
                   </button>
-                  <button type="button" onClick={() => setEditando(null)} style={{ ...btnGhost, padding: "8px 12px" }}>
+                  <button
+                    type="button"
+                    onClick={() => setEditando(null)}
+                    style={{ ...btnGhost, padding: "8px 12px" }}
+                  >
                     <X size={15} />
                   </button>
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                    }}
+                  >
                     <div style={{ minWidth: 0 }}>
-                      <p className="font-display" style={{ fontSize: 17, fontWeight: 800, display: "flex", alignItems: "center", gap: 8 }}>
+                      <p
+                        className="font-display"
+                        style={{
+                          fontSize: 17,
+                          fontWeight: 800,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                        }}
+                      >
                         {l.nombre}
                         {activa && (
-                          <span className="font-mono-tech" style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", background: FLUOR, color: INK, padding: "2px 6px" }}>
+                          <span
+                            className="font-mono-tech"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              textTransform: "uppercase",
+                              background: FLUOR,
+                              color: INK,
+                              padding: "2px 6px",
+                            }}
+                          >
                             ACTIVA
                           </span>
                         )}
                       </p>
-                      <p className="font-mono-tech tabular-nums" style={{ fontSize: 11, color: MUTED, marginTop: 2 }}>
-                        {equipos} EQUIPO{equipos === 1 ? "" : "S"} · {partidos} PARTIDO{partidos === 1 ? "" : "S"}
+                      <p
+                        className="font-mono-tech tabular-nums"
+                        style={{ fontSize: 11, color: MUTED, marginTop: 2 }}
+                      >
+                        {equipos} EQUIPO{equipos === 1 ? "" : "S"} · {partidos} PARTIDO
+                        {partidos === 1 ? "" : "S"}
                         {orgAsignado ? ` · ORG: ${orgAsignado.email}` : ""}
                       </p>
                     </div>
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                       {!activa && (
-                        <button type="button" onClick={() => { setLigaId(l.id); setView({ name: "home" }); }} style={{ ...btnGhost, fontSize: 11, padding: "6px 12px" }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLigaId(l.id);
+                            setView({ name: "home" });
+                          }}
+                          style={{ ...btnGhost, fontSize: 11, padding: "6px 12px" }}
+                        >
                           USAR
                         </button>
                       )}
                       {puedeEditarEsta && (
-                        <button type="button" onClick={() => { setEditando(l.id); setNombreEdit(l.nombre); }} style={{ padding: 8, background: "transparent", color: "#F4F4F6", border: "none", cursor: "pointer" }}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditando(l.id);
+                            setNombreEdit(l.nombre);
+                          }}
+                          style={{
+                            padding: 8,
+                            background: "transparent",
+                            color: "#F4F4F6",
+                            border: "none",
+                            cursor: "pointer",
+                          }}
+                        >
                           <Pencil size={15} />
                         </button>
                       )}
                       {isAdmin && db.leagues.length > 1 && (
-                        <button type="button" onClick={() => setDeleteTarget(l)} style={{ padding: 8, background: "transparent", border: "none", cursor: "pointer" }}>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(l)}
+                          style={{
+                            padding: 8,
+                            background: "transparent",
+                            border: "none",
+                            cursor: "pointer",
+                          }}
+                        >
                           <Trash2 size={15} color={RED} />
                         </button>
                       )}
@@ -225,17 +321,37 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
                   </div>
 
                   {isAdmin && cuentas.length > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 8, borderTop: `1px dashed ${LINE}` }}>
-                      <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED, whiteSpace: "nowrap" }}>ORGANIZADOR:</span>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        paddingTop: 8,
+                        borderTop: `1px dashed ${LINE}`,
+                      }}
+                    >
+                      <span
+                        className="font-mono-tech"
+                        style={{ fontSize: 10, color: MUTED, whiteSpace: "nowrap" }}
+                      >
+                        ORGANIZADOR:
+                      </span>
                       <select
                         value={l.organizador_id || ""}
                         onChange={(e) => asignarOrganizador(l.id, e.target.value)}
                         className="font-mono-tech"
-                        style={{ ...inputStyle, padding: "5px 8px", fontSize: 11, color: l.organizador_id ? FLUOR : MUTED }}
+                        style={{
+                          ...inputStyle,
+                          padding: "5px 8px",
+                          fontSize: 11,
+                          color: l.organizador_id ? FLUOR : MUTED,
+                        }}
                       >
                         <option value="">Sin organizador específico</option>
                         {cuentas.map((c) => (
-                          <option key={c.user_id} value={c.user_id}>{c.email}</option>
+                          <option key={c.user_id} value={c.user_id}>
+                            {c.email}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -249,13 +365,23 @@ export default function LeaguesView({ db, commit, setView, setLigaId, ligaId, se
 
       {deleteTarget && isAdmin && (
         <Modal onClose={() => setDeleteTarget(null)}>
-          <h3 className="font-display" style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>¿Borrar liga?</h3>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            ¿Borrar liga?
+          </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTarget.nombre}</strong> con todos sus equipos, jugadores, partidos y estadísticas.
+            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTarget.nombre}</strong> con
+            todos sus equipos, jugadores, partidos y estadísticas.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>Cancelar</button>
-            <button type="button" onClick={() => borrar(deleteTarget)} style={btnDanger}>Borrar liga</button>
+            <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>
+              Cancelar
+            </button>
+            <button type="button" onClick={() => borrar(deleteTarget)} style={btnDanger}>
+              Borrar liga
+            </button>
           </div>
         </Modal>
       )}

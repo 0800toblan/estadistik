@@ -1,10 +1,4 @@
-import {
-  STAT_FIELDS,
-  EXTRA_FIELDS,
-  POR_ZONA,
-  POR_SEXO,
-  TEAM_SEED,
-} from "./constants";
+import { STAT_FIELDS, EXTRA_FIELDS, POR_ZONA, POR_SEXO, TEAM_SEED } from "./constants";
 import { porNombre } from "./formatters";
 
 export const uid = () =>
@@ -27,28 +21,49 @@ export const esErrorDePermiso = (e) =>
   /jwt|row-level security|permission denied/i.test(e?.message || "");
 
 export const explicarError = (e) => {
-  if (esErrorDePermiso(e)) return "No tenés permiso para esta acción o tu sesión venció. Revisá tu rol o volvé a iniciar sesión.";
-  if (/failed to fetch|network|load failed/i.test(e?.message || "")) return "Sin conexión. Se reintenta solo cuando vuelva internet.";
+  if (esErrorDePermiso(e))
+    return "No tenés permiso para esta acción o tu sesión venció. Revisá tu rol o volvé a iniciar sesión.";
+  if (/failed to fetch|network|load failed/i.test(e?.message || ""))
+    return "Sin conexión. Se reintenta solo cuando vuelva internet.";
   return `Error de la base de datos: ${e?.message || "desconocido"}.`;
 };
 
 export const emptyStat = (partidoId, jugadorId) => {
-  const s = { id: uid("s"), partido_id: partidoId, jugador_id: jugadorId, dorsal: null, en_cancha: false, zona: null };
-  STAT_FIELDS.forEach((f) => { s[f.key] = 0; });
-  EXTRA_FIELDS.forEach((k) => { s[k] = 0; });
+  const s = {
+    id: uid("s"),
+    partido_id: partidoId,
+    jugador_id: jugadorId,
+    dorsal: null,
+    en_cancha: false,
+    zona: null,
+  };
+  STAT_FIELDS.forEach((f) => {
+    s[f.key] = 0;
+  });
+  EXTRA_FIELDS.forEach((k) => {
+    s[k] = 0;
+  });
   return s;
 };
 
 export const readStat = (s) => {
   if (!s) {
     const e = { en_cancha: false, zona: null };
-    STAT_FIELDS.forEach((f) => { e[f.key] = 0; });
-    EXTRA_FIELDS.forEach((k) => { e[k] = 0; });
+    STAT_FIELDS.forEach((f) => {
+      e[f.key] = 0;
+    });
+    EXTRA_FIELDS.forEach((k) => {
+      e[k] = 0;
+    });
     return e;
   }
   const out = { ...s, en_cancha: !!s.en_cancha, zona: s.zona ?? null };
-  STAT_FIELDS.forEach((f) => { if (typeof out[f.key] !== "number") out[f.key] = 0; });
-  EXTRA_FIELDS.forEach((k) => { if (typeof out[k] !== "number") out[k] = 0; });
+  STAT_FIELDS.forEach((f) => {
+    if (typeof out[f.key] !== "number") out[f.key] = 0;
+  });
+  EXTRA_FIELDS.forEach((k) => {
+    if (typeof out[k] !== "number") out[k] = 0;
+  });
   if (typeof s.tiros !== "number") out.tiros = s.puntos || 0;
   return out;
 };
@@ -57,7 +72,8 @@ export const estaExpulsado = (s) => (s?.rojas || 0) > 0 || (s?.amarillas || 0) >
 export const efectividad = (puntos, tiros) => (tiros > 0 ? (puntos / tiros) * 100 : 0);
 
 export const teamName = (db, id) => db?.teams?.find((t) => t.id === id)?.nombre || "—";
-export const teamsOf = (db, ligaId) => (db?.teams || []).filter((t) => t.liga_id === ligaId).sort(porNombre);
+export const teamsOf = (db, ligaId) =>
+  (db?.teams || []).filter((t) => t.liga_id === ligaId).sort(porNombre);
 export const matchesOf = (db, ligaId) => (db?.matches || []).filter((m) => m.liga_id === ligaId);
 
 export function matchScore(db, matchId, teamId) {
@@ -72,7 +88,16 @@ export const resumenStats = (x) => {
   const partes = [];
   if (x.puntos) partes.push(`${x.puntos} pts`);
   if (x.tiros) partes.push(`tiros ${x.puntos}/${x.tiros}`);
-  [[x.asistencias, "as"], [x.rebotes, "reb"], [x.robos, "rob"], [x.perdidas, "pér"], [x.free_pass, "FP"], [x.penales, "pen"]].forEach(([n, l]) => { if (n) partes.push(`${n} ${l}`); });
+  [
+    [x.asistencias, "as"],
+    [x.rebotes, "reb"],
+    [x.robos, "rob"],
+    [x.perdidas, "pér"],
+    [x.free_pass, "FP"],
+    [x.penales, "pen"],
+  ].forEach(([n, l]) => {
+    if (n) partes.push(`${n} ${l}`);
+  });
   return partes.length ? partes.join(" · ") : "Sin acciones";
 };
 

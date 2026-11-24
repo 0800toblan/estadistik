@@ -1,6 +1,7 @@
 <div align="center">
 
 # Estadistik
+
 ### A WEB APP for organizing a Korfball League
 
 ### Estadísticas, partidos y equipos de la liga, en una web que se ve bien en el celu y en la compu.
@@ -21,34 +22,35 @@
 
 Una web para llevar el día a día de una liga de korfball: quién juega con quién, cómo salieron los partidos y cómo rinde cada jugador. **Cualquiera puede mirar** los resultados y las estadísticas; **solo los organizadores** pueden cargar y editar datos, con su usuario y contraseña.
 
-> 📸 *Acá va una captura de la web. Subila a una carpeta `docs/` y reemplazá esta línea por `![Captura](docs/captura.png)`.*
+> 📸 _Acá va una captura de la web. Subila a una carpeta `docs/` y reemplazá esta línea por `![Captura](docs/captura.png)`._
 
 ## 🚀 Funciones
 
-| | |
-|---|---|
-| 🏠 **Inicio** | Resumen de la liga y últimos partidos |
-| ➕ **Nuevo partido** | Alta de partidos y carga de estadísticas jugador por jugador |
-| 📅 **Partidos** | Historial con resultado, fecha, hora y lugar |
-| 👥 **Equipos** | Equipos y planteles con número de camiseta |
-| 📊 **Estadísticas** | Puntos, asistencias, rebotes, tiros, robos y pérdidas por jugador |
-| 🏆 **Ligas** | Varias ligas dentro de la misma web |
-| 🔐 **Login de organizadores** | Solo ellos pueden crear, editar y borrar |
+|                               |                                                                   |
+| ----------------------------- | ----------------------------------------------------------------- |
+| 🏠 **Inicio**                 | Resumen de la liga y últimos partidos                             |
+| ➕ **Nuevo partido**          | Alta de partidos y carga de estadísticas jugador por jugador      |
+| 📅 **Partidos**               | Historial con resultado, fecha, hora y lugar                      |
+| 👥 **Equipos**                | Equipos y planteles con número de camiseta                        |
+| 📊 **Estadísticas**           | Puntos, asistencias, rebotes, tiros, robos y pérdidas por jugador |
+| 🏆 **Ligas**                  | Varias ligas dentro de la misma web                               |
+| 🔐 **Login de organizadores** | Solo ellos pueden crear, editar y borrar                          |
 
 ## 🧱 Stack
 
-| Capa | Tecnología |
-|---|---|
-| Interfaz | React 18 + Tailwind CSS 4 |
-| Empaquetado | Vite 5 |
+| Capa                  | Tecnología                 |
+| --------------------- | -------------------------- |
+| Interfaz              | React 18 + Tailwind CSS 4  |
+| Empaquetado           | Vite 5                     |
 | Base de datos y login | Supabase (Postgres + Auth) |
-| Hosting | Vercel |
+| Hosting               | Vercel                     |
 
 ## 🛠️ Puesta en marcha
 
 **Requisitos:** Node.js (LTS) y una cuenta gratuita de [Supabase](https://supabase.com).
 
 ### 1. Clonar e instalar
+
 ```bash
 git clone https://github.com/USUARIO/REPO.git
 cd REPO
@@ -56,30 +58,36 @@ npm install
 ```
 
 ### 2. Crear la base de datos
+
 En tu proyecto de Supabase, abrí **SQL Editor** y ejecutá el contenido de
 [`supabase/migrations/0001_schema.sql`](supabase/migrations/0001_schema.sql).
 Crea las tablas, las reglas de seguridad y los datos iniciales.
 
 ### 3. Crear el organizador
+
 1. **Authentication → Users → Add user**: cargá email y contraseña.
 2. Editá el email en [`supabase/migrations/0002_primer_organizador.sql`](supabase/migrations/0002_primer_organizador.sql) y ejecutalo en el SQL Editor.
 3. Recomendado: en **Authentication → Sign In / Providers → Email**, desactivá el alta de nuevos usuarios.
 
 ### 4. Variables de entorno
-Copiá el archivo de ejemplo y completalo con la URL y la *publishable key* de tu proyecto (**Settings → API Keys**):
+
+Copiá el archivo de ejemplo y completalo con la URL y la _publishable key_ de tu proyecto (**Settings → API Keys**):
 
 ```bash
 cp .env.example .env      # en Windows: copy .env.example .env
 ```
+
 ```env
 VITE_SUPABASE_URL=https://TU-PROYECTO.supabase.co
 VITE_SUPABASE_ANON_KEY=sb_publishable_...
 ```
 
 ### 5. Correr en local
+
 ```bash
 npm run dev
 ```
+
 Abrí la dirección que muestra la terminal (normalmente `http://localhost:5173`).
 
 ## ☁️ Publicar
@@ -92,7 +100,7 @@ Abrí la dirección que muestra la terminal (normalmente `http://localhost:5173`
 ## 🔒 Seguridad
 
 - **Lectura pública, escritura restringida.** Las reglas viven en la base de datos (Row Level Security), no solo en la pantalla: solo los usuarios de la tabla `organizers` pueden modificar datos.
-- La *publishable key* es pública por diseño. La **secret key** de Supabase **nunca** se usa en este proyecto ni se sube al repo.
+- La _publishable key_ es pública por diseño. La **secret key** de Supabase **nunca** se usa en este proyecto ni se sube al repo.
 - El archivo `.env` está en el `.gitignore`.
 
 ## 🗂️ Estructura
@@ -119,7 +127,7 @@ Abrí la dirección que muestra la terminal (normalmente `http://localhost:5173`
 
 ## 🤝 Contribuir
 
-Ideas y mejoras son bienvenidas: abrí un *issue* o mandá un *pull request*.
+Ideas y mejoras son bienvenidas: abrí un _issue_ o mandá un _pull request_.
 
 ---
 

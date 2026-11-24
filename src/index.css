@@ -1,8 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700;800&display=swap");
 @import "tailwindcss";
 @keyframes estadistikMarquee {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
 }
 .home-bento-grid {
   display: grid;
@@ -37,7 +41,9 @@
   border-bottom: 1px solid var(--line, #262626);
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.2s ease, padding-left 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    padding-left 0.2s ease;
 }
 
 .flip-link-row:hover {
@@ -62,7 +68,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  color: #CCFF00;
+  color: #ccff00;
   transform: translateY(108%);
 }
 
@@ -75,18 +81,20 @@
 }
 
 :root {
-  --bg-asphalt: #0B0C0E;
+  --bg-asphalt: #0b0c0e;
   --bg-surface: #111317;
-  --bg-elevated: #16191F;
-  --border-grid: #24272E;
-  --club-primary: #1E40AF;
-  --accent-fluor: #CCFF00;
-  --text-main: #F4F4F6;
-  --text-muted: #8E939E;
-  --danger: #FF4D4D;
+  --bg-elevated: #16191f;
+  --border-grid: #24272e;
+  --club-primary: #1e40af;
+  --accent-fluor: #ccff00;
+  --text-main: #f4f4f6;
+  --text-muted: #8e939e;
+  --danger: #ff4d4d;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   min-height: 100%;
   max-width: 100%;
   overflow-x: clip;
@@ -96,17 +104,21 @@ body {
   margin: 0;
   background-color: var(--bg-asphalt);
   color: var(--text-main);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    sans-serif;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
 }
 
 .font-display {
-  font-family: 'Inter Tight', sans-serif;
+  font-family: "Inter Tight", sans-serif;
 }
 
 .font-mono-tech {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: "JetBrains Mono", monospace;
 }
 
 .tabular-nums {
@@ -114,8 +126,14 @@ body {
 }
 
 @keyframes cursorBlink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .cursor-blink {
@@ -123,40 +141,67 @@ body {
 }
 
 /* ---- Navegación responsive (menú compacto hasta 1159px para evitar desbordes) ---- */
-.topbar-mobile, .menu-sheet { display: none; }
+.topbar-mobile,
+.menu-sheet {
+  display: none;
+}
 
 @media (max-width: 1159px) {
-  .topbar-desktop { display: none; }
-  .topbar-mobile { display: block; }
-  .hide-mobile { display: none; }
-  .menu-select { font-size: 16px; }
+  .topbar-desktop {
+    display: none;
+  }
+  .topbar-mobile {
+    display: block;
+  }
+  .hide-mobile {
+    display: none;
+  }
+  .menu-select {
+    font-size: 16px;
+  }
 
   .menu-sheet {
     display: block;
     position: fixed;
-    top: 0; left: 0; right: 0;
+    top: 0;
+    left: 0;
+    right: 0;
     height: 100dvh;
     z-index: 60;
     overflow-y: auto;
     overscroll-behavior: contain;
     transform: translateY(100%);
     visibility: hidden;
-    transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 300ms;
+    transition:
+      transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 300ms;
   }
   .menu-sheet.open {
     transform: translateY(0);
     visibility: visible;
-    transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+    transition:
+      transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s;
   }
-  .menu-panel { min-height: 100dvh; box-sizing: border-box; }
+  .menu-panel {
+    min-height: 100dvh;
+    box-sizing: border-box;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu-sheet, .menu-sheet.open { transition: none !important; }
+  .menu-sheet,
+  .menu-sheet.open {
+    transition: none !important;
+  }
 }
 
 /* ---- Carga de estadísticas ---- */
-.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 10px; }
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 10px;
+}
 .stepper-btn {
   height: 44px;
   width: 44px;
@@ -165,37 +210,74 @@ body {
   -webkit-user-select: none;
   transition: transform 80ms;
 }
-.stepper-btn:active:not(:disabled) { transform: scale(0.92); }
+.stepper-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
 
 @media (min-width: 480px) {
-  .stat-grid { grid-template-columns: repeat(3, 1fr); }
+  .stat-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 @media (min-width: 768px) {
-  .stepper-btn { height: 38px; width: 38px; }
+  .stepper-btn {
+    height: 38px;
+    width: 38px;
+  }
 }
 
 /* ---- Estadísticas: tarjetas en pantallas chicas, tabla en pantallas grandes ---- */
-.stats-cards { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--border-grid); border: 1px solid var(--border-grid); }
-.stats-table { display: none; }
+.stats-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1px;
+  background: var(--border-grid);
+  border: 1px solid var(--border-grid);
+}
+.stats-table {
+  display: none;
+}
 @media (min-width: 640px) {
-  .stats-cards { grid-template-columns: repeat(2, 1fr); }
+  .stats-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 @media (min-width: 1024px) {
-  .stats-cards { display: none; }
-  .stats-table { display: block; }
+  .stats-cards {
+    display: none;
+  }
+  .stats-table {
+    display: block;
+  }
 }
 @media (max-width: 767px) {
-  .stats-filters select { flex: 1 1 100%; min-height: 44px; font-size: 16px; }
-  .stats-export button { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+  .stats-filters select {
+    flex: 1 1 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .stats-export button {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
 }
 
 /* ---- Partido en vivo ---- */
-.team-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.team-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
 @media (min-width: 1024px) {
-  .team-tabs { display: none; }
+  .team-tabs {
+    display: none;
+  }
 }
 @media (max-width: 1023px) {
-  .team-panel[data-active="false"] { display: none; }
+  .team-panel[data-active="false"] {
+    display: none;
+  }
 }
 @media (max-width: 1159px) {
   .live-scoreboard {

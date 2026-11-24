@@ -3,7 +3,17 @@ import { UserPlus, Eye, EyeOff, Copy, KeyRound, Trash2 } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { Modal, EmptyState } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
-import { isSuperAdmin, LINE, SURFACE, ELEVATED, INK, FLUOR, GOLD, MUTED, RED } from "../lib/constants";
+import {
+  isSuperAdmin,
+  LINE,
+  SURFACE,
+  ELEVATED,
+  INK,
+  FLUOR,
+  GOLD,
+  MUTED,
+  RED,
+} from "../lib/constants";
 import { fmtFecha, verNombre } from "../lib/formatters";
 
 export default function UsersAdminView({ db, commit, setView, setToast, userEmail }) {
@@ -137,19 +147,21 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
       .select("user_id, rol");
 
     if (upErr || !data || data.length === 0) {
-      setToast(`No se pudo guardar el rol: ${upErr?.message || "verificá permisos RLS en Supabase."}`);
+      setToast(
+        `No se pudo guardar el rol: ${upErr?.message || "verificá permisos RLS en Supabase."}`,
+      );
       return;
     }
 
     setOrganizers((prev) =>
-      prev.map((o) => (o.user_id === targetUserId ? { ...o, rol: nuevoRol } : o))
+      prev.map((o) => (o.user_id === targetUserId ? { ...o, rol: nuevoRol } : o)),
     );
 
     if (nuevoRol === "planillero" && commit) {
       commit((prev) => ({
         ...prev,
         leagues: prev.leagues.map((l) =>
-          l.organizador_id === targetUserId ? { ...l, organizador_id: null } : l
+          l.organizador_id === targetUserId ? { ...l, organizador_id: null } : l,
         ),
       }));
     }
@@ -170,13 +182,13 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     }
 
     setOrganizers((prev) =>
-      prev.map((o) => (o.user_id === targetUserId ? { ...o, rol: "organizador" } : o))
+      prev.map((o) => (o.user_id === targetUserId ? { ...o, rol: "organizador" } : o)),
     );
 
     commit((prev) => ({
       ...prev,
       leagues: prev.leagues.map((l) =>
-        l.id === targetLigaId ? { ...l, organizador_id: targetUserId } : l
+        l.id === targetLigaId ? { ...l, organizador_id: targetUserId } : l,
       ),
     }));
     setToast("Liga asignada al organizador.");
@@ -187,7 +199,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     commit((prev) => ({
       ...prev,
       leagues: prev.leagues.map((l) =>
-        l.id === targetLigaId ? { ...l, organizador_id: null } : l
+        l.id === targetLigaId ? { ...l, organizador_id: null } : l,
       ),
     }));
     setToast("Liga desvinculada.");
@@ -213,12 +225,15 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
       const creado = listaActualizada.find((o) => (o.email || "").toLowerCase() === cleanEmail);
 
       if (creado && rolInicial === "organizador") {
-        await supabase.from("organizers").update({ rol: "organizador" }).eq("user_id", creado.user_id);
+        await supabase
+          .from("organizers")
+          .update({ rol: "organizador" })
+          .eq("user_id", creado.user_id);
         if (ligaInicial && commit) {
           commit((prev) => ({
             ...prev,
             leagues: prev.leagues.map((l) =>
-              l.id === ligaInicial ? { ...l, organizador_id: creado.user_id } : l
+              l.id === ligaInicial ? { ...l, organizador_id: creado.user_id } : l,
             ),
           }));
         }
@@ -230,7 +245,9 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
       setPassword("");
       setRolInicial("planillero");
       setLigaInicial("");
-      setToast(`${rolInicial === "organizador" ? "Organizador" : "Planillero"} ${cleanEmail} habilitado.`);
+      setToast(
+        `${rolInicial === "organizador" ? "Organizador" : "Planillero"} ${cleanEmail} habilitado.`,
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -246,9 +263,17 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     }
     setBusyAction(true);
     try {
-      await callAdminFn({ action: "reset_password", user_id: resetTarget.user_id, password: newPass });
+      await callAdminFn({
+        action: "reset_password",
+        user_id: resetTarget.user_id,
+        password: newPass,
+      });
       setToast(`Contraseña actualizada para ${resetTarget.email}.`);
-      setUltimoCreado({ email: resetTarget.email, password: newPass, rol: resetTarget.rol || "planillero" });
+      setUltimoCreado({
+        email: resetTarget.email,
+        password: newPass,
+        rol: resetTarget.rol || "planillero",
+      });
       setResetTarget(null);
       setNewPass("");
     } catch (err) {
@@ -267,7 +292,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
         commit((prev) => ({
           ...prev,
           leagues: prev.leagues.map((l) =>
-            l.organizador_id === deleteTarget.user_id ? { ...l, organizador_id: null } : l
+            l.organizador_id === deleteTarget.user_id ? { ...l, organizador_id: null } : l,
           ),
         }));
       }
@@ -294,17 +319,46 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
         onBack={() => setView({ name: "home" })}
         title="Organizadores y Planilleros"
         right={
-          <span className="font-mono-tech" style={{ padding: "4px 10px", fontSize: 11, fontWeight: 800, background: `${FLUOR}1A`, color: FLUOR, border: `1px solid ${FLUOR}` }}>
+          <span
+            className="font-mono-tech"
+            style={{
+              padding: "4px 10px",
+              fontSize: 11,
+              fontWeight: 800,
+              background: `${FLUOR}1A`,
+              color: FLUOR,
+              border: `1px solid ${FLUOR}`,
+            }}
+          >
             ADMIN // {userEmail}
           </span>
         }
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: 20, alignItems: "start" }}>
-        <form onSubmit={crearUsuario} className="col-span-12 lg:col-span-5" style={{ ...cardStyle, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
+          gap: 20,
+          alignItems: "start",
+        }}
+      >
+        <form
+          onSubmit={crearUsuario}
+          className="col-span-12 lg:col-span-5"
+          style={{ ...cardStyle, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}
+        >
           <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
-            <p className="font-mono-tech" style={{ fontSize: 10, color: FLUOR, letterSpacing: "0.1em" }}>[01] ALTA DE CUENTA</p>
-            <h2 className="font-display" style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase", marginTop: 2 }}>
+            <p
+              className="font-mono-tech"
+              style={{ fontSize: 10, color: FLUOR, letterSpacing: "0.1em" }}
+            >
+              [01] ALTA DE CUENTA
+            </p>
+            <h2
+              className="font-display"
+              style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase", marginTop: 2 }}
+            >
               NUEVO USUARIO
             </h2>
           </div>
@@ -315,7 +369,11 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               value={rolInicial}
               onChange={(e) => setRolInicial(e.target.value)}
               className="font-mono-tech"
-              style={{ ...inputStyle, fontWeight: 700, color: rolInicial === "organizador" ? FLUOR : "#F4F4F6" }}
+              style={{
+                ...inputStyle,
+                fontWeight: 700,
+                color: rolInicial === "organizador" ? FLUOR : "#F4F4F6",
+              }}
             >
               <option value="planillero">PLANILLERO (Carga puntos en cancha)</option>
               <option value="organizador">ORGANIZADOR (Gestiona liga y fixture)</option>
@@ -332,7 +390,9 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               >
                 <option value="">Seleccionar liga más tarde...</option>
                 {ligas.map((l) => (
-                  <option key={l.id} value={l.id}>{l.nombre}</option>
+                  <option key={l.id} value={l.id}>
+                    {l.nombre}
+                  </option>
                 ))}
               </select>
             </div>
@@ -351,13 +411,31 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           </div>
 
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <label style={{ ...labelStyle, marginBottom: 0 }}>Contraseña (mín. 6 caracteres)</label>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginBottom: 6,
+              }}
+            >
+              <label style={{ ...labelStyle, marginBottom: 0 }}>
+                Contraseña (mín. 6 caracteres)
+              </label>
               <button
                 type="button"
                 onClick={generarClave}
                 className="font-mono-tech"
-                style={{ background: "transparent", border: "none", padding: 0, fontSize: 10, fontWeight: 800, color: FLUOR, cursor: "pointer", textDecoration: "underline" }}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: FLUOR,
+                  cursor: "pointer",
+                  textDecoration: "underline",
+                }}
               >
                 [GENERAR CLAVE]
               </button>
@@ -370,13 +448,25 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                style={{ ...inputStyle, paddingRight: 40, fontFamily: "'JetBrains Mono', monospace" }}
+                style={{
+                  ...inputStyle,
+                  paddingRight: 40,
+                  fontFamily: "'JetBrains Mono', monospace",
+                }}
               />
               <button
                 type="button"
                 onClick={() => setShowPass((v) => !v)}
                 aria-label={showPass ? "Ocultar contraseña" : "Ver contraseña"}
-                style={{ position: "absolute", right: 8, background: "transparent", border: "none", color: MUTED, cursor: "pointer", padding: 4 }}
+                style={{
+                  position: "absolute",
+                  right: 8,
+                  background: "transparent",
+                  border: "none",
+                  color: MUTED,
+                  cursor: "pointer",
+                  padding: 4,
+                }}
               >
                 {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -384,50 +474,123 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           </div>
 
           {error && (
-            <div className="font-mono-tech" style={{ border: `1px solid ${RED}`, background: "#2A1010", padding: "10px 12px", fontSize: 11, color: RED, wordBreak: "break-word" }}>
+            <div
+              className="font-mono-tech"
+              style={{
+                border: `1px solid ${RED}`,
+                background: "#2A1010",
+                padding: "10px 12px",
+                fontSize: 11,
+                color: RED,
+                wordBreak: "break-word",
+              }}
+            >
               [ERR] {error}
             </div>
           )}
 
-          <button type="submit" disabled={creating} style={{ ...btnPrimary, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", padding: "12px 16px", opacity: creating ? 0.6 : 1 }}>
+          <button
+            type="submit"
+            disabled={creating}
+            style={{
+              ...btnPrimary,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              width: "100%",
+              padding: "12px 16px",
+              opacity: creating ? 0.6 : 1,
+            }}
+          >
             <UserPlus size={15} /> {creating ? "CREANDO CUENTA..." : "CREAR Y HABILITAR"}
           </button>
 
           {ultimoCreado && (
             <div style={{ border: `1px solid ${FLUOR}`, background: INK, padding: 12 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <span className="font-mono-tech" style={{ fontSize: 10, fontWeight: 800, color: FLUOR }}>CREDENCIALES LISTAS</span>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 6,
+                }}
+              >
+                <span
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: FLUOR }}
+                >
+                  CREDENCIALES LISTAS
+                </span>
                 <button
                   type="button"
                   onClick={() => copiarCredenciales(ultimoCreado)}
                   className="font-mono-tech"
-                  style={{ display: "flex", alignItems: "center", gap: 4, background: FLUOR, color: INK, border: "none", padding: "4px 8px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    background: FLUOR,
+                    color: INK,
+                    border: "none",
+                    padding: "4px 8px",
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
                 >
                   <Copy size={11} /> COPIAR
                 </button>
               </div>
-              <p className="font-mono-tech" style={{ fontSize: 12, color: "#F4F4F6" }}>Email: <strong>{ultimoCreado.email}</strong></p>
-              <p className="font-mono-tech" style={{ fontSize: 12, color: FLUOR }}>Clave: <strong>{ultimoCreado.password}</strong></p>
+              <p className="font-mono-tech" style={{ fontSize: 12, color: "#F4F4F6" }}>
+                Email: <strong>{ultimoCreado.email}</strong>
+              </p>
+              <p className="font-mono-tech" style={{ fontSize: 12, color: FLUOR }}>
+                Clave: <strong>{ultimoCreado.password}</strong>
+              </p>
             </div>
           )}
         </form>
 
         <div className="col-span-12 lg:col-span-7" style={cardStyle}>
-          <div style={{ borderBottom: `1px solid ${LINE}`, padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div
+            style={{
+              borderBottom: `1px solid ${LINE}`,
+              padding: "14px 18px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
             <div>
-              <p className="font-mono-tech" style={{ fontSize: 10, color: MUTED, letterSpacing: "0.1em" }}>[02] TABLA PUBLIC.ORGANIZERS</p>
-              <h2 className="font-display" style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase", marginTop: 2 }}>
+              <p
+                className="font-mono-tech"
+                style={{ fontSize: 10, color: MUTED, letterSpacing: "0.1em" }}
+              >
+                [02] TABLA PUBLIC.ORGANIZERS
+              </p>
+              <h2
+                className="font-display"
+                style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase", marginTop: 2 }}
+              >
                 CUENTAS HABILITADAS ({organizers.length})
               </h2>
             </div>
-            <button type="button" onClick={cargarOrganizadores} disabled={loading} style={{ ...btnGhost, padding: "6px 10px", fontSize: 11 }}>
+            <button
+              type="button"
+              onClick={cargarOrganizadores}
+              disabled={loading}
+              style={{ ...btnGhost, padding: "6px 10px", fontSize: 11 }}
+            >
               {loading ? "..." : "ACTUALIZAR"}
             </button>
           </div>
 
           {loading ? (
             <div style={{ padding: 28, textAlign: "center" }}>
-              <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED }}>CARGANDO USUARIOS...</p>
+              <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED }}>
+                CARGANDO USUARIOS...
+              </p>
             </div>
           ) : organizers.length === 0 ? (
             <div style={{ padding: 18 }}>
@@ -437,7 +600,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
             <div>
               {organizers.map((org, idx) => {
                 const esPrincipal = isSuperAdmin(org.email);
-                const rolActual = esPrincipal ? "admin" : (org.rol || "planillero");
+                const rolActual = esPrincipal ? "admin" : org.rol || "planillero";
                 const ligasACargo = ligas.filter((l) => l.organizador_id === org.user_id);
                 const ligasLibres = ligas.filter((l) => l.organizador_id !== org.user_id);
 
@@ -450,26 +613,76 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                       gap: 10,
                       padding: "14px 18px",
                       borderBottom: idx === organizers.length - 1 ? "none" : `1px solid ${LINE}`,
-                      background: esPrincipal ? ELEVATED : rolActual === "organizador" ? `${FLUOR}08` : "transparent",
+                      background: esPrincipal
+                        ? ELEVATED
+                        : rolActual === "organizador"
+                          ? `${FLUOR}08`
+                          : "transparent",
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        flexWrap: "wrap",
+                      }}
+                    >
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                          <span style={{ fontWeight: 700, fontSize: 14, color: "#F4F4F6", wordBreak: "break-all" }}>{org.email}</span>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              fontSize: 14,
+                              color: "#F4F4F6",
+                              wordBreak: "break-all",
+                            }}
+                          >
+                            {org.email}
+                          </span>
                           {esPrincipal && (
-                            <span className="font-mono-tech" style={{ fontSize: 10, fontWeight: 800, background: FLUOR, color: INK, padding: "2px 6px" }}>
+                            <span
+                              className="font-mono-tech"
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                background: FLUOR,
+                                color: INK,
+                                padding: "2px 6px",
+                              }}
+                            >
                               ADMIN PRINCIPAL
                             </span>
                           )}
                         </div>
-                        <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED, marginTop: 4 }}>
-                          ID: {org.user_id.slice(0, 8)}… · Último acceso: {org.last_sign_in_at ? fmtFecha(org.last_sign_in_at.slice(0, 10)) : "Nunca"}
+                        <p
+                          className="font-mono-tech"
+                          style={{ fontSize: 11, color: MUTED, marginTop: 4 }}
+                        >
+                          ID: {org.user_id.slice(0, 8)}… · Último acceso:{" "}
+                          {org.last_sign_in_at
+                            ? fmtFecha(org.last_sign_in_at.slice(0, 10))
+                            : "Nunca"}
                         </p>
                       </div>
 
                       {!esPrincipal && (
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            flexWrap: "wrap",
+                          }}
+                        >
                           <select
                             value={rolActual}
                             onChange={(e) => cambiarRolUsuario(org.user_id, e.target.value)}
@@ -490,10 +703,24 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
 
                           <button
                             type="button"
-                            onClick={() => { setResetTarget(org); setNewPass(""); }}
+                            onClick={() => {
+                              setResetTarget(org);
+                              setNewPass("");
+                            }}
                             title="Cambiar contraseña"
                             className="font-mono-tech"
-                            style={{ display: "flex", alignItems: "center", gap: 4, padding: "7px 10px", fontSize: 11, fontWeight: 700, background: ELEVATED, color: "#F4F4F6", border: `1px solid ${LINE}`, cursor: "pointer" }}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 4,
+                              padding: "7px 10px",
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: ELEVATED,
+                              color: "#F4F4F6",
+                              border: `1px solid ${LINE}`,
+                              cursor: "pointer",
+                            }}
                           >
                             <KeyRound size={13} /> CLAVE
                           </button>
@@ -501,7 +728,12 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                             type="button"
                             onClick={() => setDeleteTarget(org)}
                             title="Revocar acceso y eliminar usuario"
-                            style={{ padding: "7px 10px", background: "transparent", border: `1px solid ${LINE}`, cursor: "pointer" }}
+                            style={{
+                              padding: "7px 10px",
+                              background: "transparent",
+                              border: `1px solid ${LINE}`,
+                              cursor: "pointer",
+                            }}
                           >
                             <Trash2 size={14} color={RED} />
                           </button>
@@ -510,19 +742,61 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                     </div>
 
                     {!esPrincipal && rolActual === "organizador" && (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", paddingTop: 8, borderTop: `1px dashed ${LINE}` }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>LIGAS A CARGO:</span>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          paddingTop: 8,
+                          borderTop: `1px dashed ${LINE}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+                            LIGAS A CARGO:
+                          </span>
                           {ligasACargo.length === 0 ? (
-                            <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>Ninguna asignada</span>
+                            <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>
+                              Ninguna asignada
+                            </span>
                           ) : (
                             ligasACargo.map((l) => (
-                              <span key={l.id} className="font-mono-tech" style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, background: `${FLUOR}1A`, color: FLUOR, border: `1px solid ${FLUOR}`, padding: "2px 6px" }}>
+                              <span
+                                key={l.id}
+                                className="font-mono-tech"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  fontSize: 10,
+                                  fontWeight: 800,
+                                  background: `${FLUOR}1A`,
+                                  color: FLUOR,
+                                  border: `1px solid ${FLUOR}`,
+                                  padding: "2px 6px",
+                                }}
+                              >
                                 {l.nombre}
                                 <button
                                   type="button"
                                   onClick={() => quitarLigaDeOrganizador(l.id)}
-                                  style={{ background: "transparent", border: "none", color: FLUOR, cursor: "pointer", padding: 0, fontWeight: 900 }}
+                                  style={{
+                                    background: "transparent",
+                                    border: "none",
+                                    color: FLUOR,
+                                    cursor: "pointer",
+                                    padding: 0,
+                                    fontWeight: 900,
+                                  }}
                                   title="Quitar liga"
                                 >
                                   ×
@@ -535,13 +809,25 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                         {ligasLibres.length > 0 && (
                           <select
                             value=""
-                            onChange={(e) => { if (e.target.value) asignarLigaAOrganizador(org.user_id, e.target.value); }}
+                            onChange={(e) => {
+                              if (e.target.value)
+                                asignarLigaAOrganizador(org.user_id, e.target.value);
+                            }}
                             className="font-mono-tech"
-                            style={{ padding: "4px 8px", fontSize: 11, background: INK, color: "#F4F4F6", border: `1px solid ${LINE}`, cursor: "pointer" }}
+                            style={{
+                              padding: "4px 8px",
+                              fontSize: 11,
+                              background: INK,
+                              color: "#F4F4F6",
+                              border: `1px solid ${LINE}`,
+                              cursor: "pointer",
+                            }}
                           >
                             <option value="">+ Asignar liga...</option>
                             {ligasLibres.map((l) => (
-                              <option key={l.id} value={l.id}>{l.nombre}</option>
+                              <option key={l.id} value={l.id}>
+                                {l.nombre}
+                              </option>
                             ))}
                           </select>
                         )}
@@ -557,11 +843,15 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
 
       {resetTarget && (
         <Modal onClose={() => setResetTarget(null)}>
-          <h3 className="font-display" style={{ marginBottom: 6, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 6, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
             Cambiar contraseña
           </h3>
           <p style={{ marginBottom: 14, fontSize: 13, color: MUTED }}>
-            Nueva clave de acceso para <strong style={{ color: "#F4F4F6" }}>{resetTarget.email}</strong>:
+            Nueva clave de acceso para{" "}
+            <strong style={{ color: "#F4F4F6" }}>{resetTarget.email}</strong>:
           </p>
           <input
             type="text"
@@ -574,8 +864,15 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
             style={{ ...inputStyle, fontFamily: "'JetBrains Mono', monospace" }}
           />
           <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button type="button" onClick={() => setResetTarget(null)} style={btnGhost}>Cancelar</button>
-            <button type="button" disabled={busyAction} onClick={guardarNuevaClave} style={btnPrimary}>
+            <button type="button" onClick={() => setResetTarget(null)} style={btnGhost}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={guardarNuevaClave}
+              style={btnPrimary}
+            >
               {busyAction ? "GUARDANDO..." : "ACTUALIZAR CLAVE"}
             </button>
           </div>
@@ -584,14 +881,21 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
 
       {deleteTarget && (
         <Modal onClose={() => setDeleteTarget(null)}>
-          <h3 className="font-display" style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
             ¿Eliminar usuario?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se revocará el permiso de edición y se eliminará la cuenta de <strong style={{ color: "#F4F4F6" }}>{deleteTarget.email}</strong>. Los partidos que haya cargado no se borran.
+            Se revocará el permiso de edición y se eliminará la cuenta de{" "}
+            <strong style={{ color: "#F4F4F6" }}>{deleteTarget.email}</strong>. Los partidos que
+            haya cargado no se borran.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>Cancelar</button>
+            <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>
+              Cancelar
+            </button>
             <button type="button" disabled={busyAction} onClick={eliminarUsuario} style={btnDanger}>
               {busyAction ? "ELIMINANDO..." : "ELIMINAR USUARIO"}
             </button>
