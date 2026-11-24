@@ -61,8 +61,7 @@ El backlog completo está en `feature_list.json`.
 ## Evidencia (Evidence of Completion)
 
 - feat-004 y feat-005: ver `evidence` en `feature_list.json`.
-- PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI #27, Deploy #26 y Seguridad #27
-  en verde.
+- PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI, Deploy y Seguridad en verde.
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
