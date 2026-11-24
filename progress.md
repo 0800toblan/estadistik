@@ -6,7 +6,7 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** ninguna (feat-004 y feat-005 terminadas)
+**Tarea activa:** ninguna (revisión de las PRs de Dependabot: #20, #21 y este PR abiertos)
 **Rama:** `main`
 
 ### Hecho (What's Done)
@@ -19,16 +19,25 @@ El backlog completo está en `feature_list.json`.
 - `App.jsx` modularizado (PRs #14, #15 y #16).
 - Harness (PR #17): `AGENTS.md`, `feature_list.json`, `init.sh` con los mismos chequeos que el CI, skills en
   `.agents/skills/` con `.claude/skills` como enlace local.
+- Dependabot: se revisaron las PR #18 (actions) y #19 (npm). La #19 se cerró (no instalaba: ERESOLVE de ESLint 10
+  contra `eslint-plugin-react`) y se reemplazó por #20 (supabase-js + lucide-react) y #21 (React 19 + Vite 8).
+  Este PR deja `feat-022` como bloqueada y agrega los `ignore` de majors en `dependabot.yml`.
 
 ### Próximo (What's Next)
 
-1. Probar a mano en producción con Vite 6 (login, partido en vivo, planilla): el CI no cubre el navegador.
-2. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
-3. feat-021: test de `COLUMNS` contra las migraciones.
+1. Revisar y mergear #20 y #21 (apiladas: de #20 a #21, con merge commit). Con #21, QA manual en celu y escritorio
+   con React 19 y Vite 8: login, partido en vivo, planilla, posiciones.
+2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
+   deje de fallar en los PRs de Dependabot; después mergear #18.
+3. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+4. feat-021: test de `COLUMNS` contra las migraciones.
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
 - feat-016 bloqueada: el código de la Edge Function `manage-organizers` solo está en Supabase.
+- feat-022 bloqueada: ESLint 10 no instala mientras `eslint-plugin-react` no publique soporte (ver `dependabot.yml`).
+- Los PRs de Dependabot dejan `Preview` en rojo: los workflows disparados por Dependabot no leen los secrets de
+  Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
 
