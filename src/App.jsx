@@ -39,7 +39,14 @@ import {
 } from "./lib/helpers";
 // ---------- root ----------
 
-export default function App({ canEdit = false, userEmail = null, userId = null, userRol = "planillero", onLogin, onLogout }) {
+export default function App({
+  canEdit = false,
+  userEmail = null,
+  userId = null,
+  userRol = "planillero",
+  onLogin,
+  onLogout,
+}) {
   const [db, setDb] = useState(null);
   const [status, setStatus] = useState("loading");
   const [loadError, setLoadError] = useState("");
@@ -48,44 +55,52 @@ export default function App({ canEdit = false, userEmail = null, userId = null, 
   const [saveError, setSaveError] = useState("");
   const [ligaId, setLigaId] = useState(null);
   const [view, _setView] = useState(() => {
-  // Si ya hay un estado guardado en el historial al recargar, lo recupera
-  return window.history.state?.view || { name: "home" };
-});
-
-// Envolvemos setView para que cada cambio de vista registre una entrada en el historial
-const setView = useCallback((nextViewOrUpdater) => {
-  _setView((prev) => {
-    const next = typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
-    const isSame =
-      prev?.name === next?.name &&
-      prev?.matchId === next?.matchId &&
-      prev?.teamId === next?.teamId;
-
-    if (!isSame) {
-      const hash = next?.name === "home" ? "" : `#${next.name}${next.matchId ? `/${next.matchId}` : next.teamId ? `/${next.teamId}` : ""}`;
-      window.history.pushState({ view: next }, "", `${window.location.pathname}${window.location.search}${hash}`);
-    }
-    return next;
+    // Si ya hay un estado guardado en el historial al recargar, lo recupera
+    return window.history.state?.view || { name: "home" };
   });
-}, []);
 
-// Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
-useEffect(() => {
-  if (!window.history.state?.view) {
-    window.history.replaceState({ view: { name: "home" } }, "", window.location.href);
-  }
+  // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
+  const setView = useCallback((nextViewOrUpdater) => {
+    _setView((prev) => {
+      const next =
+        typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
+      const isSame =
+        prev?.name === next?.name &&
+        prev?.matchId === next?.matchId &&
+        prev?.teamId === next?.teamId;
 
-  const onPopState = (event) => {
-    if (event.state?.view) {
-      _setView(event.state.view);
-    } else {
-      _setView({ name: "home" });
+      if (!isSame) {
+        const hash =
+          next?.name === "home"
+            ? ""
+            : `#${next.name}${next.matchId ? `/${next.matchId}` : next.teamId ? `/${next.teamId}` : ""}`;
+        window.history.pushState(
+          { view: next },
+          "",
+          `${window.location.pathname}${window.location.search}${hash}`,
+        );
+      }
+      return next;
+    });
+  }, []);
+
+  // Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
+  useEffect(() => {
+    if (!window.history.state?.view) {
+      window.history.replaceState({ view: { name: "home" } }, "", window.location.href);
     }
-  };
 
-  window.addEventListener("popstate", onPopState);
-  return () => window.removeEventListener("popstate", onPopState);
-}, []);
+    const onPopState = (event) => {
+      if (event.state?.view) {
+        _setView(event.state.view);
+      } else {
+        _setView({ name: "home" });
+      }
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // isAdmin: true únicamente para toblanqui@outlook.com
   const isAdmin = canEdit && isSuperAdmin(userEmail);
@@ -101,7 +116,10 @@ useEffect(() => {
       try {
         const raw = await loadDb();
         if (cancelled) return;
-        if (!raw) { setStatus("error"); return; }
+        if (!raw) {
+          setStatus("error");
+          return;
+        }
         syncedRef.current = raw;
         const migrated = migrate(raw);
         setDb(migrated);
@@ -114,7 +132,9 @@ useEffect(() => {
         setStatus("error");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const flush = useCallback(async () => {
@@ -123,7 +143,8 @@ useEffect(() => {
     if (data === null) return;
     savingRef.current = true;
     pendingRef.current = null;
-    let ok = false, lastErr = null;
+    let ok = false,
+      lastErr = null;
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
       try {
         await saveDiff(syncedRef.current, data);
@@ -160,9 +181,15 @@ useEffect(() => {
       if (timerRef.current) clearTimeout(timerRef.current);
       flush();
     };
-    const alOcultar = () => { if (document.visibilityState === "hidden") guardarYa(); };
+    const alOcultar = () => {
+      if (document.visibilityState === "hidden") guardarYa();
+    };
     const alCerrar = (e) => {
-      if (pendingRef.current !== null || savingRef.current) { guardarYa(); e.preventDefault(); e.returnValue = ""; }
+      if (pendingRef.current !== null || savingRef.current) {
+        guardarYa();
+        e.preventDefault();
+        e.returnValue = "";
+      }
     };
     document.addEventListener("visibilitychange", alOcultar);
     window.addEventListener("pagehide", guardarYa);
@@ -178,19 +205,30 @@ useEffect(() => {
     if (canEdit && pendingRef.current !== null && !savingRef.current) flush();
   }, [canEdit, flush]);
 
-  const commit = useCallback((updater) => {
-    if (!canEdit) { setToast("Ingresá como organizador o planillero para editar."); return; }
-    setDb((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      pendingRef.current = next;
-      setSaveState("pending");
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(flush, SAVE_DELAY);
-      return next;
-    });
-  }, [flush, canEdit]);
+  const commit = useCallback(
+    (updater) => {
+      if (!canEdit) {
+        setToast("Ingresá como organizador o planillero para editar.");
+        return;
+      }
+      setDb((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        pendingRef.current = next;
+        setSaveState("pending");
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(flush, SAVE_DELAY);
+        return next;
+      });
+    },
+    [flush, canEdit],
+  );
 
-  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
@@ -199,11 +237,36 @@ useEffect(() => {
 
   if (status === "error") {
     return (
-      <div style={{ background: INK, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <div style={{ maxWidth: 480, border: `1px solid ${LINE}`, background: SURFACE, padding: 28 }}>
-          <p className="font-mono-tech" style={{ fontSize: 11, color: RED, letterSpacing: "0.12em" }}>SYS.ERROR // CONNECTION_FAILED</p>
-          <p style={{ marginTop: 8, fontSize: 15, color: TEXT }}>No se pudieron cargar los datos de Supabase. Revisá tu conexión y recargá la página.</p>
-          {loadError && <p className="font-mono-tech" style={{ marginTop: 12, fontSize: 12, color: RED, wordBreak: "break-word" }}>{loadError}</p>}
+      <div
+        style={{
+          background: INK,
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+        }}
+      >
+        <div
+          style={{ maxWidth: 480, border: `1px solid ${LINE}`, background: SURFACE, padding: 28 }}
+        >
+          <p
+            className="font-mono-tech"
+            style={{ fontSize: 11, color: RED, letterSpacing: "0.12em" }}
+          >
+            SYS.ERROR // CONNECTION_FAILED
+          </p>
+          <p style={{ marginTop: 8, fontSize: 15, color: TEXT }}>
+            No se pudieron cargar los datos de Supabase. Revisá tu conexión y recargá la página.
+          </p>
+          {loadError && (
+            <p
+              className="font-mono-tech"
+              style={{ marginTop: 12, fontSize: 12, color: RED, wordBreak: "break-word" }}
+            >
+              {loadError}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -211,10 +274,34 @@ useEffect(() => {
 
   if (status === "loading" || !db) {
     return (
-      <div style={{ background: INK, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 32 }}>
+      <div
+        style={{
+          background: INK,
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+        }}
+      >
         <div style={{ textAlign: "center" }}>
-          <div className="animate-spin" style={{ margin: "0 auto 16px", height: 36, width: 36, borderRadius: 9999, border: `2px solid ${FLUOR}`, borderTopColor: "transparent" }} />
-          <p className="font-mono-tech" style={{ fontSize: 12, letterSpacing: "0.14em", color: MUTED }}>SYNCING SUPABASE_DB...</p>
+          <div
+            className="animate-spin"
+            style={{
+              margin: "0 auto 16px",
+              height: 36,
+              width: 36,
+              borderRadius: 9999,
+              border: `2px solid ${FLUOR}`,
+              borderTopColor: "transparent",
+            }}
+          />
+          <p
+            className="font-mono-tech"
+            style={{ fontSize: 12, letterSpacing: "0.14em", color: MUTED }}
+          >
+            SYNCING SUPABASE_DB...
+          </p>
         </div>
       </div>
     );
@@ -224,8 +311,9 @@ useEffect(() => {
 
   const isLigaOrganizer =
     isAdmin ||
-    (canEdit && Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
-  
+    (canEdit &&
+      Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
+
   const handleGenerateCupMatches = (cruces) => {
     if (!isLigaOrganizer) return;
     const nuevos = cruces.map((c) => ({
@@ -245,7 +333,19 @@ useEffect(() => {
     setToast(`${nuevos.length} partido(s) de Copa generados.`);
   };
 
-  const ctx = { db, commit, setView, setToast, liga, ligaId: liga.id, canEdit, isAdmin, isLigaOrganizer, userEmail, userId };
+  const ctx = {
+    db,
+    commit,
+    setView,
+    setToast,
+    liga,
+    ligaId: liga.id,
+    canEdit,
+    isAdmin,
+    isLigaOrganizer,
+    userEmail,
+    userId,
+  };
 
   return (
     <div style={{ background: INK, minHeight: "100dvh", color: TEXT }}>
@@ -263,7 +363,14 @@ useEffect(() => {
         onLogin={onLogin}
         onLogout={onLogout}
       />
-      <main style={{ width: "100%", maxWidth: view.name === "home" ? 1560 : 1380, margin: "0 auto", padding: "24px clamp(16px, 3vw, 48px) 64px",}}>
+      <main
+        style={{
+          width: "100%",
+          maxWidth: view.name === "home" ? 1560 : 1380,
+          margin: "0 auto",
+          padding: "24px clamp(16px, 3vw, 48px) 64px",
+        }}
+      >
         {view.name === "home" && (
           <HomeView
             {...ctx}
@@ -275,29 +382,126 @@ useEffect(() => {
         {view.name === "new" && (canEdit ? <NewMatchView {...ctx} /> : <HomeView {...ctx} />)}
         {view.name === "matches" && <MatchesView {...ctx} />}
         {view.name === "match" && <MatchView {...ctx} matchId={view.matchId} />}
-        {view.name === "teams" && <TeamsView {...ctx} teamId={view.teamId} teamsOf={teamsOf} uid={uid} />}
-        {view.name === "stats" && <StatsView {...ctx} matchesOf={matchesOf} teamsOf={teamsOf} teamName={teamName} matchScore={matchScore} readStat={readStat} efectividad={efectividad} />}
-        {view.name === "standings" && <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />}
-        {view.name === "leagues" && <LeaguesView {...ctx} setLigaId={setLigaId} teamsOf={teamsOf} matchesOf={matchesOf} uid={uid} />}
+        {view.name === "teams" && (
+          <TeamsView {...ctx} teamId={view.teamId} teamsOf={teamsOf} uid={uid} />
+        )}
+        {view.name === "stats" && (
+          <StatsView
+            {...ctx}
+            matchesOf={matchesOf}
+            teamsOf={teamsOf}
+            teamName={teamName}
+            matchScore={matchScore}
+            readStat={readStat}
+            efectividad={efectividad}
+          />
+        )}
+        {view.name === "standings" && (
+          <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />
+        )}
+        {view.name === "leagues" && (
+          <LeaguesView
+            {...ctx}
+            setLigaId={setLigaId}
+            teamsOf={teamsOf}
+            matchesOf={matchesOf}
+            uid={uid}
+          />
+        )}
         {view.name === "users" && (isAdmin ? <UsersAdminView {...ctx} /> : <HomeView {...ctx} />)}
-        {view.name === "fixture" && (isLigaOrganizer ? <FixtureGeneratorView {...ctx} teamsOf={teamsOf} teamName={teamName} uid={uid} /> : <HomeView {...ctx} />)}
-        {view.name === "tournament" && (<TournamentView liga={liga} teams={teamsOf(db, ligaId)} matches={matchesOf(db, ligaId)} getScore={(matchId, teamId) => matchScore(db, matchId, teamId)} canEdit={canEdit} onOpenMatch={(matchId) => setView({ name: "match", matchId })} />)}
+        {view.name === "fixture" &&
+          (isLigaOrganizer ? (
+            <FixtureGeneratorView {...ctx} teamsOf={teamsOf} teamName={teamName} uid={uid} />
+          ) : (
+            <HomeView {...ctx} />
+          ))}
+        {view.name === "tournament" && (
+          <TournamentView
+            liga={liga}
+            teams={teamsOf(db, ligaId)}
+            matches={matchesOf(db, ligaId)}
+            getScore={(matchId, teamId) => matchScore(db, matchId, teamId)}
+            canEdit={canEdit}
+            onOpenMatch={(matchId) => setView({ name: "match", matchId })}
+          />
+        )}
       </main>
 
       {saveState === "error" && (
-        <div role="alert" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 55, maxWidth: 560, margin: "0 auto", border: `1px solid ${RED}`, background: "#1F0D0D", color: "white", padding: "14px 16px" }}>
-          <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>SYNC_ERROR // CAMBIOS PENDIENTES</p>
+        <div
+          role="alert"
+          style={{
+            position: "fixed",
+            left: 12,
+            right: 12,
+            bottom: 12,
+            zIndex: 55,
+            maxWidth: 560,
+            margin: "0 auto",
+            border: `1px solid ${RED}`,
+            background: "#1F0D0D",
+            color: "white",
+            padding: "14px 16px",
+          }}
+        >
+          <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>
+            SYNC_ERROR // CAMBIOS PENDIENTES
+          </p>
           <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveError}</p>
           <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button type="button" onClick={() => { if (timerRef.current) clearTimeout(timerRef.current); flush(); }} style={{ ...btnPrimary, padding: "8px 14px" }}>Reintentar ahora</button>
-            <button type="button" onClick={() => { if (window.confirm("Se van a perder los cambios que no se guardaron. ¿Recargar igual?")) { pendingRef.current = null; window.location.reload(); } }} style={btnGhost}>Descartar y recargar</button>
+            <button
+              type="button"
+              onClick={() => {
+                if (timerRef.current) clearTimeout(timerRef.current);
+                flush();
+              }}
+              style={{ ...btnPrimary, padding: "8px 14px" }}
+            >
+              Reintentar ahora
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Se van a perder los cambios que no se guardaron. ¿Recargar igual?",
+                  )
+                ) {
+                  pendingRef.current = null;
+                  window.location.reload();
+                }
+              }}
+              style={btnGhost}
+            >
+              Descartar y recargar
+            </button>
           </div>
         </div>
       )}
 
       {toast && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 16, display: "flex", justifyContent: "center", padding: "0 16px", zIndex: 50 }}>
-          <div className="font-mono-tech" style={{ border: `1px solid ${FLUOR}`, background: INK, padding: "10px 16px", fontSize: 12, color: FLUOR }}>
+        <div
+          style={{
+            position: "fixed",
+            left: 0,
+            right: 0,
+            bottom: 16,
+            display: "flex",
+            justifyContent: "center",
+            padding: "0 16px",
+            zIndex: 50,
+          }}
+        >
+          <div
+            className="font-mono-tech"
+            style={{
+              border: `1px solid ${FLUOR}`,
+              background: INK,
+              padding: "10px 16px",
+              fontSize: 12,
+              color: FLUOR,
+            }}
+          >
             [SYS] {toast}
           </div>
         </div>

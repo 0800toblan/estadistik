@@ -1,0 +1,6 @@
+dist
+node_modules
+package-lock.json
+coverage
+# CLAUDE.md es un symlink a AGENTS.md: prettier le agregaría un \n y rompería el link
+CLAUDE.md
