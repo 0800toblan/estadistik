@@ -6,7 +6,7 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** ninguna (revisión de las PRs de Dependabot: #20, #21 y este PR abiertos)
+**Tarea activa:** ninguna (PR #23 de Dependabot en verde, pendiente de merge)
 **Rama:** `main`
 
 ### Hecho (What's Done)
@@ -20,13 +20,15 @@ El backlog completo está en `feature_list.json`.
 - Harness (PR #17): `AGENTS.md`, `feature_list.json`, `init.sh` con los mismos chequeos que el CI, skills en
   `.agents/skills/` con `.claude/skills` como enlace local.
 - Dependabot: se revisaron las PR #18 (actions) y #19 (npm). La #19 se cerró (no instalaba: ERESOLVE de ESLint 10
-  contra `eslint-plugin-react`) y se reemplazó por #20 (supabase-js + lucide-react) y #21 (React 19 + Vite 8).
-  Este PR deja `feat-022` como bloqueada y agrega los `ignore` de majors en `dependabot.yml`.
+  contra `eslint-plugin-react`) y se reemplazó por #20 (supabase-js + lucide-react) y #23 (React 19 + Vite 8 +
+  plugin-react 6). En #23 se dejó `eslint-plugin-react-hooks` en 5.2.0: la 7 activa `react-hooks/set-state-in-effect`
+  y da 10 errores en efectos existentes (queda como feat-023); Dependabot ignora ese major. CI, Deploy y Seguridad
+  en verde.
 
 ### Próximo (What's Next)
 
-1. Revisar y mergear #20 y #21 (apiladas: de #20 a #21, con merge commit). Con #21, QA manual en celu y escritorio
-   con React 19 y Vite 8: login, partido en vivo, planilla, posiciones.
+1. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
+   posiciones.
 2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
    deje de fallar en los PRs de Dependabot; después mergear #18.
 3. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
@@ -36,6 +38,8 @@ El backlog completo está en `feature_list.json`.
 
 - feat-016 bloqueada: el código de la Edge Function `manage-organizers` solo está en Supabase.
 - feat-022 bloqueada: ESLint 10 no instala mientras `eslint-plugin-react` no publique soporte (ver `dependabot.yml`).
+- feat-023 pendiente: `eslint-plugin-react-hooks` 7 marca 10 `setState` dentro de `useEffect`; hay que refactorizar
+  esos efectos antes de subir el plugin.
 - Los PRs de Dependabot dejan `Preview` en rojo: los workflows disparados por Dependabot no leen los secrets de
   Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
@@ -57,6 +61,8 @@ El backlog completo está en `feature_list.json`.
 ## Evidencia (Evidence of Completion)
 
 - feat-004 y feat-005: ver `evidence` en `feature_list.json`.
+- PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI #27, Deploy #26 y Seguridad #27
+  en verde.
 
 ## Notas para la próxima sesión (Notes for Next Session)
 

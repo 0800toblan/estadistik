@@ -181,7 +181,7 @@
       "name": "Actualizar eslint-plugin-react-hooks a 7",
       "description": "La versión 7 activa la regla del React Compiler react-hooks/set-state-in-effect, que marca 10 setState dentro de useEffect que hoy funcionan (por ejemplo cargarOrganizadores en UsersAdminView). Requiere refactorizar esos efectos antes de subir el plugin. Mientras tanto queda en 5.2.0 y dependabot.yml ignora el major.",
       "dependencies": [],
-      "status": "blocked",
+      "status": "not-started",
       "evidence": "PR #23 (2026-11-24): con eslint-plugin-react-hooks@7.1.1 el CI falla con 10 errores de lint; con 5.2.0 lint limpio y React 19 + Vite 8 compilan y los 32 tests pasan."
     }
   ]
