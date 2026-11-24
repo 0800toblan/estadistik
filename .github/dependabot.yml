@@ -13,6 +13,14 @@ updates:
     groups:
       dependencias:
         patterns: ["*"]
+    ignore:
+      # ESLint 10 todavía no instala: eslint-plugin-react@7.37.5 tiene peer
+      # eslint ^3...^9.7 y npm ci falla con ERESOLVE (ver feat-022).
+      # Borrar este ignore cuando publiquen soporte de ESLint 10.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

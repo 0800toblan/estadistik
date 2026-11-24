@@ -167,6 +167,14 @@
       "dependencies": ["feat-005"],
       "status": "not-started",
       "evidence": ""
+    },
+    {
+      "id": "feat-022",
+      "name": "Actualizar ESLint a 10",
+      "description": "eslint y @eslint/js a 10.x. Bloqueado: eslint-plugin-react@7.37.5 (la última publicada) tiene peer eslint ^3...^9.7, así que npm ci falla con ERESOLVE y el build de Vercel también rompería. dependabot.yml lleva ignore de majors hasta que publiquen soporte. Al liberarse: pasar settings.react.version a 10 y revisar las reglas de eslint-plugin-react-hooks 7 (set del React Compiler), que hoy dan 10 errores en el código existente.",
+      "dependencies": [],
+      "status": "blocked",
+      "evidence": "Revisión de las PRs de Dependabot #18 y #19 (2026-11-24): npm ci ERESOLVE con eslint@10.15.0 y 10 errores de lint con eslint-plugin-react-hooks@7.1.1 (probado en un worktree con los majors del resto del grupo)."
     }
   ]
 }
