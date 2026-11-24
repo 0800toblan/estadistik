@@ -70,6 +70,8 @@ Stack: Vite 5 + React 18 + Tailwind v4 + Supabase (auth, Postgres, RLS). Deploy 
 - Deploy: lo hace GitHub Actions (`deploy.yml`) con el token del dueño de Vercel, no la integración Git de
   Vercel (apagada en `vercel.json`). Producción sale solo si `CI` pasó en `main`; cada PR tiene su preview
   (URL en el resumen del job). Las variables de entorno se siguen cargando en el panel de Vercel.
+  El workflow borra `.git` antes de usar la CLI: si no, Vercel bloquea el deploy cuando el autor del commit no
+  es miembro del equipo y el job queda colgado en "Building…".
 - Merge con squash; borrar la rama después. Las migraciones se aplican en Supabase al mergear.
 
 ## Pendiente (en este orden)
