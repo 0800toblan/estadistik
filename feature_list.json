@@ -183,6 +183,14 @@
       "dependencies": [],
       "status": "not-started",
       "evidence": "PR #23 (2026-11-24): con eslint-plugin-react-hooks@7.1.1 el CI falla con 10 errores de lint; con 5.2.0 lint limpio y React 19 + Vite 8 compilan y los 32 tests pasan."
+    },
+    {
+      "id": "feat-024",
+      "name": "Aviso de privacidad y uso de datos",
+      "description": "Aviso bloqueante después del splash inicial y antes de la vista principal: qué datos se publican, cuentas de organizador, terceros, almacenamiento local, menores y derechos (Ley 25.326). La aceptación se guarda en localStorage con versión; se puede releer desde el pie de Inicio y el menú.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "Rama feature/aviso-privacidad. ./init.sh OK (formato, 0 errores de lint / 21 warnings preexistentes, 38 tests, build). 6 tests nuevos en src/lib/consent.test.js. Smoke real con Chrome headless sobre npm run preview: gate después del splash, aria-modal=true, foco dentro, body sin scroll, un solo botón; al confirmar se guarda {\"version\":1,\"acceptedAt\":...} en localStorage y aparece la app; al recargar entra directo; el link PRIVACIDAD del pie abre y Cerrar aviso cierra. Layout medido en 390x844 (panel 390x844, pie dentro del viewport, scroll 3144px) y 1440x900 (panel 768px centrado, sin overflow horizontal). El texto legal conviene revisarlo con asesoramiento jurídico antes de publicar."
     }
   ]
 }

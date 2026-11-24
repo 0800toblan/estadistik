@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu as MenuIcon,
   X,
+  FileText,
 } from "lucide-react";
 import { INK, SURFACE, ELEVATED, LINE, FLUOR, MUTED, FAINT, RED, TEXT } from "../lib/constants";
 
@@ -31,6 +32,7 @@ export default function TopNav({
   userEmail,
   onLogin,
   onLogout,
+  onOpenPrivacy,
 }) {
   const items = [
     { name: "home", label: "Inicio", icon: Home },
@@ -269,6 +271,28 @@ export default function TopNav({
             >
               {rolEtiqueta}
             </span>
+          )}
+          {onOpenPrivacy && (
+            <button
+              type="button"
+              onClick={onOpenPrivacy}
+              aria-label="Aviso de privacidad y uso de datos"
+              title="Aviso de privacidad"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: 36,
+                width: 36,
+                flexShrink: 0,
+                border: `1px solid ${LINE}`,
+                background: "transparent",
+                color: MUTED,
+                cursor: "pointer",
+              }}
+            >
+              <FileText size={15} />
+            </button>
           )}
           <button
             type="button"
@@ -552,6 +576,35 @@ export default function TopNav({
               );
             })}
           </nav>
+
+          {onOpenPrivacy && (
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenPrivacy();
+              }}
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                minHeight: 50,
+                marginTop: 16,
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                color: MUTED,
+                fontSize: 13,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                cursor: "pointer",
+              }}
+            >
+              <FileText size={16} />
+              <span>PRIVACIDAD Y DATOS</span>
+            </button>
+          )}
 
           <button
             type="button"
