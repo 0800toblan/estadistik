@@ -1,0 +1,26 @@
+# Modo silencioso: como mucho un PR por mes para npm y otro para las actions,
+# con todas las actualizaciones agrupadas. Si molesta, se borra este archivo.
+# (Las alertas de seguridad se manejan aparte, en Settings → Code security.)
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "chore"
+    groups:
+      dependencias:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "chore"
+    groups:
+      actions:
+        patterns: ["*"]

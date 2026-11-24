@@ -1,0 +1,89 @@
+name: Deploy
+
+# Deploy a Vercel desde GitHub Actions con el token del dueño del proyecto.
+# Así el deploy no depende de quién escribió el commit (en el plan Hobby,
+# Vercel solo despliega commits de miembros del equipo). Ver AGENTS.md.
+#
+# IMPORTANTE: se borra .git antes de usar la CLI. Si no, la CLI le manda a Vercel el
+# autor del commit del checkout y, si no es miembro del equipo, Vercel bloquea el deploy:
+# queda en "Building…" para siempre y el job muere por timeout. En un PR el checkout es
+# el commit de merge que arma GitHub, cuyo autor es quien abrió el PR (aunque los
+# commits sean de otra persona); en main, el autor del merge.
+on:
+  # Producción: solo cuando el workflow CI terminó en verde sobre main.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # Preview: en cada PR (en repos privados, los forks no reciben los secretos).
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  VERCEL_CLI: vercel@65.12.1
+
+jobs:
+  produccion:
+    name: Producción
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: produccion
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: deploy-produccion
+      cancel-in-progress: false # nunca cortar un deploy a producción a la mitad
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # exactamente el commit que pasó el CI
+          persist-credentials: false
+
+      - name: Quitar .git (evita el bloqueo de Vercel por autor del commit)
+        run: rm -rf .git
+
+      - name: Vincular el proyecto de Vercel
+        run: npx --yes $VERCEL_CLI pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      # Sin --prebuilt: compila Vercel en sus servidores, igual que la integración Git.
+      - name: Deploy
+        id: deploy
+        run: |
+          if ! url=$(timeout 10m npx --yes $VERCEL_CLI deploy --prod --yes --token=${{ secrets.VERCEL_TOKEN }}); then
+            echo "::error::El deploy a producción falló o no terminó en 10 minutos. Revisar el deployment en Vercel."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Producción: $url (commit ${{ github.event.workflow_run.head_sha }})" >> "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Quitar .git (evita el bloqueo de Vercel por autor del commit)
+        run: rm -rf .git
+
+      - name: Vincular el proyecto de Vercel
+        run: npx --yes $VERCEL_CLI pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy
+        run: |
+          if ! url=$(timeout 10m npx --yes $VERCEL_CLI deploy --yes --token=${{ secrets.VERCEL_TOKEN }}); then
+            echo "::error::El deploy de preview falló o no terminó en 10 minutos. Revisar el deployment en Vercel."
+            exit 1
+          fi
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"

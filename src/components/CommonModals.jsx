@@ -3,7 +3,16 @@ import { LINE, SURFACE } from "../lib/constants";
 
 export function EmptyState({ text, action }) {
   return (
-    <div style={{ border: `1px dashed ${LINE}`, background: SURFACE, padding: 28, textAlign: "center", fontSize: 14, color: "#8E939E" }}>
+    <div
+      style={{
+        border: `1px dashed ${LINE}`,
+        background: SURFACE,
+        padding: 28,
+        textAlign: "center",
+        fontSize: 14,
+        color: "#8E939E",
+      }}
+    >
       <p>{text}</p>
       {action}
     </div>
