@@ -21,6 +21,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@eslint/js"
         update-types: ["version-update:semver-major"]
+      # eslint-plugin-react-hooks 7 activa react-hooks/set-state-in-effect y
+      # marca 10 setState dentro de useEffect del código actual (ver feat-023).
+      # Borrar este ignore cuando esos efectos estén refactorizados.
+      - dependency-name: "eslint-plugin-react-hooks"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
