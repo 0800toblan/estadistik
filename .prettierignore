@@ -2,5 +2,6 @@ dist
 node_modules
 package-lock.json
 coverage
-# CLAUDE.md es un symlink a AGENTS.md: prettier le agregaría un \n y rompería el link
-CLAUDE.md
+# Skills de agentes: código de terceros, se versiona tal cual lo instala npx skills
+.agents
+skills-lock.json

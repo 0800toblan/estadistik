@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "harness-creator": {
+      "source": "walkinglabs/learn-harness-engineering",
+      "commit": "fe2c4ebd2010aa877b504e141437729296c934e8",
+      "sourceType": "github",
+      "skillPath": "skills/harness-creator/SKILL.md",
+      "computedHash": "d8a360dd66f7f1c345d093606839036e72325a3feef57a3e0f3260313ec864c3"
+    }
+  }
+}
