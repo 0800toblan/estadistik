@@ -3,3 +3,9 @@ dist
 .env
 .env.local
 desktop.ini
+# Reportes de la skill harness-creator (se generan localmente)
+harness-benchmark.json
+harness-assessment.html
+
+# Enlace local a .agents/skills/ que crea init.sh (sin barra final: en Mac/Linux es un symlink, no una carpeta)
+.claude/skills

@@ -1,0 +1,156 @@
+{
+  "features": [
+    {
+      "id": "feat-001",
+      "name": "Migraciones faltantes",
+      "description": "Crear en el repo las columnas y la tabla que el código ya usaba (organizador_id, sexo, cambios_a/b, hora_inicio_real, reloj, estado pendiente, extras de stats, organizers.rol, match_events).",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "PR #8 (7437509): supabase/migrations/0004_columnas_faltantes.sql."
+    },
+    {
+      "id": "feat-002",
+      "name": "Persistir reloj e inicio real",
+      "description": "Agregar hora_inicio_real y las columnas del reloj a COLUMNS.matches en src/lib/syncDb.js.",
+      "dependencies": ["feat-001"],
+      "status": "done",
+      "evidence": "PR #9 (a68a915)."
+    },
+    {
+      "id": "feat-003",
+      "name": "RLS por rol",
+      "description": "Separar en la base los permisos de planillero, organizador de liga y admin.",
+      "dependencies": ["feat-001"],
+      "status": "done",
+      "evidence": "PR #12 (191559c): supabase/migrations/0005_rls_por_rol.sql."
+    },
+    {
+      "id": "feat-004",
+      "name": "Harness inicial para agentes",
+      "description": "AGENTS.md con arranque, definición de terminado y cierre de sesión; feature_list.json, progress.md, session-handoff.md e init.sh; CLAUDE.md como @AGENTS.md; .gitattributes para scripts .sh; skills en .agents/skills/ y .claude/skills como enlace local a esa carpeta, creado por init.sh.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "2026-11-24: ./init.sh pasa por los dos caminos (dependencias al día, y npm ci tras touch package-lock.json; build OK). validate-harness.mjs: 96/100, único FAIL 'Test command documented' (no hay pruebas todavía: feat-005)."
+    },
+    {
+      "id": "feat-005",
+      "name": "Verificación automática: lint, pruebas y chequeo de columnas",
+      "description": "Sumar ESLint (no-undef, reglas de hooks), Vitest para las funciones puras de src/lib (standings, bracketClincher, formatters, saveDiff con Supabase simulado) y un script que verifique que cada columna de COLUMNS en syncDb.js exista en supabase/migrations. Integrar todo en init.sh. Justificar las dependencias nuevas en el PR.",
+      "dependencies": ["feat-004"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-006",
+      "name": "Un cambio rechazado no bloquea el guardado",
+      "description": "En App.jsx (flush, ~línea 340), un error de permisos deja el cambio rechazado en el diff y todos los guardados siguientes fallan hasta 'Descartar y recargar'. Hecho cuando: tras un rechazo de RLS, los cambios posteriores permitidos se guardan y el usuario ve qué cambio se descartó.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-007",
+      "name": "Renombrar liga como organizador",
+      "description": "Verificar primero: con un organizador no admin, renombrar su liga desde LeaguesView. saveDiff usa upsert y Postgres evalúa la política de INSERT ('admin crea ligas', 0005) también cuando el upsert actualiza. Si falla, guardar las ediciones de filas existentes con update en vez de upsert (o ajustar la política) sin abrir el alta de ligas.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-008",
+      "name": "Partido en vivo para el público",
+      "description": "Hoy la base se carga una sola vez (App.jsx ~298): marcador y reloj quedan congelados para el público y solo el minuto a minuto se refresca por polling. Suscribirse con Supabase Realtime a matches, stats y match_events del partido abierto.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-009",
+      "name": "Planilla desde varios dispositivos",
+      "description": "saveDiff sube filas completas (gana el último): dos dispositivos se pisan el reloj y cambios_a/b de la fila del partido, y finalize calcula el resultado con stats locales. Mandar solo las columnas modificadas y recalcular el resultado con datos frescos.",
+      "dependencies": ["feat-008"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-010",
+      "name": "Vista Copa funcional",
+      "description": "Abrir partido usa {id} en vez de {matchId} (App.jsx ~484); onGenerateCupMatches no se pasa a TournamentView; fase y ronda no existen en la base ni en COLUMNS; bracketClincher asume ida y vuelta. Requiere migración para fase/ronda.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-011",
+      "name": "Minuto a minuto confiable",
+      "description": "registrarEvento ignora errores del insert (App.jsx ~1619) y descontar un gol no lo saca del registro (RLS no permite borrar). Avisar si falla el insert y registrar las correcciones (evento de anulación o política de borrado para gestión).",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-012",
+      "name": "IDs válidos fuera de HTTPS",
+      "description": "uid() (App.jsx ~177) genera un id que no es UUID cuando no existe crypto.randomUUID (http por IP de la red local, navegadores viejos) y la base lo rechaza. Generar un UUID v4 válido con crypto.getRandomValues.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-013",
+      "name": "Fecha por defecto en hora local",
+      "description": "new Date().toISOString().slice(0, 10) usa UTC: después de las 21 h en Argentina propone el día siguiente (App.jsx ~1238 y ~436, FixtureGeneratorView.jsx ~52). Usar un helper de fecha local en formatters.js.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-014",
+      "name": "RLS: partidos finalizados y dueño de liga",
+      "description": "Un planillero puede modificar cualquier partido y sus stats, incluso finalizados; un organizador puede cambiar organizador_id de su liga. Migración nueva con trigger o políticas que lo impidan. Explicar el cambio en el PR.",
+      "dependencies": ["feat-003"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-015",
+      "name": "Admin por rol en vez de email fijo",
+      "description": "El admin se detecta por un email escrito en constants.js, 0002 y 0005 (y queda en el bundle público). Pasar a organizers.rol = 'admin' en SQL y en useAuth.",
+      "dependencies": ["feat-014"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-016",
+      "name": "Versionar la Edge Function manage-organizers",
+      "description": "UsersAdminView y LeaguesView la usan pero no está en el repo. Requiere que una persona con acceso a Supabase baje el código a supabase/functions/manage-organizers/.",
+      "dependencies": [],
+      "status": "blocked",
+      "evidence": "Bloqueada: el código solo está en el proyecto de Supabase."
+    },
+    {
+      "id": "feat-017",
+      "name": "Ocultar edición sin permisos y modularizar App.jsx",
+      "description": "Pendiente heredado de AGENTS.md: terminar de ocultar acciones de edición sin permisos y extraer vistas de App.jsx (2.682 líneas) a src/views/, empezando por MatchView. Quitar los estilos duplicados de constants.js.",
+      "dependencies": ["feat-005"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-018",
+      "name": "Estilos inline a Tailwind",
+      "description": "Pendiente heredado de AGENTS.md: migrar estilos inline a clases de Tailwind, de a una vista por PR.",
+      "dependencies": ["feat-017"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-019",
+      "name": "Documentación al día",
+      "description": "README: pasos con todas las migraciones, crear .env.example (lo mencionan README y AGENTS.md pero no existe), estructura actual. Decidir si @vercel/analytics se usa o se quita. Corregir el comentario de syncDb.js que apunta a App.jsx.",
+      "dependencies": [],
+      "status": "not-started",
+      "evidence": ""
+    }
+  ]
+}
