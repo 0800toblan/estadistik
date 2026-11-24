@@ -8,7 +8,19 @@
     transform: translateX(-50%);
   }
 }
+.home-bento-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
 
+@media (min-width: 1024px) {
+  .home-bento-grid {
+    grid-template-columns: minmax(380px, 0.95fr) minmax(520px, 1.25fr);
+    gap: 40px;
+    align-items: stretch;
+  }
+}
 .estadistik-marquee-track {
   display: inline-flex;
   white-space: nowrap;
@@ -25,8 +37,8 @@
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
-  border-bottom: 1px solid #22262e;
-  padding: 12px 4px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line, #262626);
   cursor: pointer;
   user-select: none;
   transition:
