@@ -4,14 +4,22 @@ import { EmptyState } from "../components/CommonModals";
 import { computeStandings } from "../lib/standings";
 import { LINE, SURFACE, FLUOR, MUTED, FAINT, RED, TEXT } from "../lib/constants";
 
-export default function StandingsView({ db, setView, ligaId, liga, teamsOf, matchesOf, matchScore }) {
+export default function StandingsView({
+  db,
+  setView,
+  ligaId,
+  liga,
+  teamsOf,
+  matchesOf,
+  matchScore,
+}) {
   const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
   const equipos = useMemo(() => teamsOf(db, ligaId), [db, ligaId, teamsOf]);
   const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId, matchesOf]);
 
   const tabla = useMemo(
     () => computeStandings(equipos, partidosLiga, (mId, tId) => matchScore(db, mId, tId)),
-    [equipos, partidosLiga, db, matchScore]
+    [equipos, partidosLiga, db, matchScore],
   );
 
   const partidosFinalizados = partidosLiga.filter((m) => m.estado === "finalizado").length;
@@ -39,7 +47,8 @@ export default function StandingsView({ db, setView, ligaId, liga, teamsOf, matc
       />
 
       <p style={{ marginBottom: 16, fontSize: 14, color: MUTED }}>
-        Tabla calculada automáticamente en base a los partidos finalizados de la liga (3 puntos por victoria, 1 por empate).
+        Tabla calculada automáticamente en base a los partidos finalizados de la liga (3 puntos por
+        victoria, 1 por empate).
       </p>
 
       {equipos.length === 0 ? (
@@ -94,25 +103,41 @@ export default function StandingsView({ db, setView, ligaId, liga, teamsOf, matc
                   >
                     {i + 1}
                   </td>
-                  <td style={{ padding: "12px 16px", fontWeight: 800, color: TEXT }}>
-                    {r.nombre}
-                  </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td style={{ padding: "12px 16px", fontWeight: 800, color: TEXT }}>{r.nombre}</td>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.pj}
                   </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.pg}
                   </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.pe}
                   </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.pp}
                   </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.gf}
                   </td>
-                  <td className="font-mono-tech tabular-nums" style={{ padding: 10, textAlign: "center" }}>
+                  <td
+                    className="font-mono-tech tabular-nums"
+                    style={{ padding: 10, textAlign: "center" }}
+                  >
                     {r.gc}
                   </td>
                   <td
@@ -144,7 +169,8 @@ export default function StandingsView({ db, setView, ligaId, liga, teamsOf, matc
         </div>
       )}
       <p className="font-mono-tech" style={{ marginTop: 10, fontSize: 11, color: FAINT }}>
-        [CRITERIO] 3 PTS POR VICTORIA · 1 PT POR EMPATE · DESEMPATE POR DIFERENCIA DE GOLES Y GOLES A FAVOR.
+        [CRITERIO] 3 PTS POR VICTORIA · 1 PT POR EMPATE · DESEMPATE POR DIFERENCIA DE GOLES Y GOLES
+        A FAVOR.
       </p>
     </div>
   );

@@ -1,12 +1,5 @@
 import { useState, useMemo } from "react";
-import {
-  Calendar,
-  MapPin,
-  Pencil,
-  Trash2,
-  Sparkles,
-  Plus,
-} from "lucide-react";
+import { Calendar, MapPin, Pencil, Trash2, Sparkles, Plus } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
@@ -34,46 +27,188 @@ export function MatchCard({ db, match, onClick, onEdit, onDelete }) {
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
   const pendiente = match.estado === "pendiente";
   const finalized = match.estado === "finalizado";
-  
 
   return (
     <div style={{ ...cardStyle, padding: 16 }}>
-      <div className="font-mono-tech" style={{ marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: MUTED }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 5 }}><Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}</span>
+      <div
+        className="font-mono-tech"
+        style={{
+          marginBottom: 10,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          fontSize: 11,
+          color: MUTED,
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}
+        </span>
         <span
-  className="font-mono-tech"
-  style={{
-    padding: "4px 10px",
-    fontSize: 11,
-    fontWeight: 700,
-    background: finalized ? SURFACE : pendiente ? `${ORANGE}1A` : `${FLUOR}1A`,
-    color: finalized ? MUTED : pendiente ? ORANGE : FLUOR,
-    border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : FLUOR}`,
-  }}
->
-  {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN CURSO"}
-</span>
+          className="font-mono-tech"
+          style={{
+            padding: "4px 10px",
+            fontSize: 11,
+            fontWeight: 700,
+            background: finalized ? SURFACE : pendiente ? `${ORANGE}1A` : `${FLUOR}1A`,
+            color: finalized ? MUTED : pendiente ? ORANGE : FLUOR,
+            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : FLUOR}`,
+          }}
+        >
+          {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN CURSO"}
+        </span>
       </div>
-      <button type="button" onClick={onClick} style={{ display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: 0, cursor: "pointer" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-          <span className="font-display" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 16, fontWeight: 800, color: COLOR_A.text }}>{teamName(db, match.equipo_a_id)}</span>
-          <span className="font-mono-tech tabular-nums" style={{ flexShrink: 0, border: `1px solid ${LINE}`, background: INK, padding: "5px 12px", fontSize: 15, fontWeight: 800, color: TEXT }}>{scoreA} - {scoreB}</span>
-          <span className="font-display" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "right", fontSize: 16, fontWeight: 800, color: COLOR_B.text }}>{teamName(db, match.equipo_b_id)}</span>
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          display: "block",
+          width: "100%",
+          textAlign: "left",
+          background: "transparent",
+          border: "none",
+          padding: 0,
+          cursor: "pointer",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+          }}
+        >
+          <span
+            className="font-display"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 16,
+              fontWeight: 800,
+              color: COLOR_A.text,
+            }}
+          >
+            {teamName(db, match.equipo_a_id)}
+          </span>
+          <span
+            className="font-mono-tech tabular-nums"
+            style={{
+              flexShrink: 0,
+              border: `1px solid ${LINE}`,
+              background: INK,
+              padding: "5px 12px",
+              fontSize: 15,
+              fontWeight: 800,
+              color: TEXT,
+            }}
+          >
+            {scoreA} - {scoreB}
+          </span>
+          <span
+            className="font-display"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "right",
+              fontSize: 16,
+              fontWeight: 800,
+              color: COLOR_B.text,
+            }}
+          >
+            {teamName(db, match.equipo_b_id)}
+          </span>
         </div>
-        {match.lugar && <div className="font-mono-tech" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: MUTED }}><MapPin size={12} /> {match.lugar}</div>}
+        {match.lugar && (
+          <div
+            className="font-mono-tech"
+            style={{
+              marginTop: 10,
+              display: "flex",
+              alignItems: "center",
+              gap: 5,
+              fontSize: 11,
+              color: MUTED,
+            }}
+          >
+            <MapPin size={12} /> {match.lugar}
+          </div>
+        )}
       </button>
       {(onEdit || onDelete) && (
-        <div style={{ marginTop: 12, display: "flex", gap: 8, borderTop: `1px solid ${LINE}`, paddingTop: 10 }}>
-          {onEdit && <button type="button" onClick={onEdit} className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 10px", fontSize: 11, fontWeight: 700, color: TEXT, background: ELEVATED, border: `1px solid ${LINE}`, cursor: "pointer" }}><Pencil size={13} /> EDITAR</button>}
-          {onDelete && <button type="button" onClick={onDelete} className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 4, padding: "6px 10px", fontSize: 11, fontWeight: 700, background: "transparent", color: RED, border: `1px solid ${LINE}`, cursor: "pointer" }}><Trash2 size={13} /> BORRAR</button>}
+        <div
+          style={{
+            marginTop: 12,
+            display: "flex",
+            gap: 8,
+            borderTop: `1px solid ${LINE}`,
+            paddingTop: 10,
+          }}
+        >
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "6px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                color: TEXT,
+                background: ELEVATED,
+                border: `1px solid ${LINE}`,
+                cursor: "pointer",
+              }}
+            >
+              <Pencil size={13} /> EDITAR
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                padding: "6px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                background: "transparent",
+                color: RED,
+                border: `1px solid ${LINE}`,
+                cursor: "pointer",
+              }}
+            >
+              <Trash2 size={13} /> BORRAR
+            </button>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-
-export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAdmin, isLigaOrganizer, setToast }) {
+export default function MatchesView({
+  db,
+  commit,
+  setView,
+  ligaId,
+  canEdit,
+  isAdmin,
+  isLigaOrganizer,
+  setToast,
+}) {
   const [filter, setFilter] = useState("todos");
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -84,7 +219,11 @@ export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAd
   const filtrados = useMemo(() => {
     return partidosLiga
       .filter((m) => (filter === "todos" ? true : m.estado === filter))
-      .sort((a, b) => `${a.fecha || "9999-99-99"}${a.hora || "99:99"}`.localeCompare(`${b.fecha || "9999-99-99"}${b.hora || "99:99"}`));
+      .sort((a, b) =>
+        `${a.fecha || "9999-99-99"}${a.hora || "99:99"}`.localeCompare(
+          `${b.fecha || "9999-99-99"}${b.hora || "99:99"}`,
+        ),
+      );
   }, [partidosLiga, filter]);
 
   const porFecha = useMemo(() => {
@@ -120,7 +259,13 @@ export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAd
                 <button
                   type="button"
                   onClick={() => setView({ name: "fixture" })}
-                  style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6, padding: "8px 12px" }}
+                  style={{
+                    ...btnGhost,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                  }}
                 >
                   <Sparkles size={14} /> GENERAR FIXTURE
                 </button>
@@ -128,13 +273,18 @@ export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAd
               <button
                 type="button"
                 onClick={() => setView({ name: "new" })}
-                style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6, padding: "8px 14px" }}
+                style={{
+                  ...btnPrimary,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 14px",
+                }}
               >
                 <Plus size={15} /> NUEVO PARTIDO
               </button>
             </div>
           )
-          
         }
       />
 
@@ -189,7 +339,16 @@ export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAd
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {porFecha.map(([fecha, lista]) => (
             <div key={fecha}>
-              <p className="font-mono-tech" style={{ marginBottom: 8, fontSize: 11, fontWeight: 800, color: MUTED, letterSpacing: "0.08em" }}>
+              <p
+                className="font-mono-tech"
+                style={{
+                  marginBottom: 8,
+                  fontSize: 11,
+                  fontWeight: 800,
+                  color: MUTED,
+                  letterSpacing: "0.08em",
+                }}
+              >
                 {fecha === "Sin fecha" ? "SIN FECHA PROGRAMADA" : fmtFecha(fecha).toUpperCase()}
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -226,4 +385,3 @@ export default function MatchesView({ db, commit, setView, ligaId, canEdit, isAd
     </div>
   );
 }
-

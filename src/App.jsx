@@ -114,8 +114,10 @@ const esErrorDePermiso = (e) =>
   /jwt|row-level security|permission denied/i.test(e?.message || "");
 
 const explicarError = (e) => {
-  if (esErrorDePermiso(e)) return "No tenés permiso para esta acción o tu sesión venció. Revisá tu rol o volvé a iniciar sesión.";
-  if (/failed to fetch|network|load failed/i.test(e?.message || "")) return "Sin conexión. Se reintenta solo cuando vuelva internet.";
+  if (esErrorDePermiso(e))
+    return "No tenés permiso para esta acción o tu sesión venció. Revisá tu rol o volvé a iniciar sesión.";
+  if (/failed to fetch|network|load failed/i.test(e?.message || ""))
+    return "Sin conexión. Se reintenta solo cuando vuelva internet.";
   return `Error de la base de datos: ${e?.message || "desconocido"}.`;
 };
 
@@ -185,22 +187,41 @@ const uid = () =>
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 const emptyStat = (partidoId, jugadorId) => {
-  const s = { id: uid("s"), partido_id: partidoId, jugador_id: jugadorId, dorsal: null, en_cancha: false, zona: null };
-  STAT_FIELDS.forEach((f) => { s[f.key] = 0; });
-  EXTRA_FIELDS.forEach((k) => { s[k] = 0; });
+  const s = {
+    id: uid("s"),
+    partido_id: partidoId,
+    jugador_id: jugadorId,
+    dorsal: null,
+    en_cancha: false,
+    zona: null,
+  };
+  STAT_FIELDS.forEach((f) => {
+    s[f.key] = 0;
+  });
+  EXTRA_FIELDS.forEach((k) => {
+    s[k] = 0;
+  });
   return s;
 };
 
 const readStat = (s) => {
   if (!s) {
     const e = { en_cancha: false, zona: null };
-    STAT_FIELDS.forEach((f) => { e[f.key] = 0; });
-    EXTRA_FIELDS.forEach((k) => { e[k] = 0; });
+    STAT_FIELDS.forEach((f) => {
+      e[f.key] = 0;
+    });
+    EXTRA_FIELDS.forEach((k) => {
+      e[k] = 0;
+    });
     return e;
   }
   const out = { ...s, en_cancha: !!s.en_cancha, zona: s.zona ?? null };
-  STAT_FIELDS.forEach((f) => { if (typeof out[f.key] !== "number") out[f.key] = 0; });
-  EXTRA_FIELDS.forEach((k) => { if (typeof out[k] !== "number") out[k] = 0; });
+  STAT_FIELDS.forEach((f) => {
+    if (typeof out[f.key] !== "number") out[f.key] = 0;
+  });
+  EXTRA_FIELDS.forEach((k) => {
+    if (typeof out[k] !== "number") out[k] = 0;
+  });
   if (typeof s.tiros !== "number") out.tiros = s.puntos || 0;
   return out;
 };
@@ -244,7 +265,14 @@ const migrate = (db) => {
 
 // ---------- root ----------
 
-export default function App({ canEdit = false, userEmail = null, userId = null, userRol = "planillero", onLogin, onLogout }) {
+export default function App({
+  canEdit = false,
+  userEmail = null,
+  userId = null,
+  userRol = "planillero",
+  onLogin,
+  onLogout,
+}) {
   const [db, setDb] = useState(null);
   const [status, setStatus] = useState("loading");
   const [loadError, setLoadError] = useState("");
@@ -253,44 +281,52 @@ export default function App({ canEdit = false, userEmail = null, userId = null, 
   const [saveError, setSaveError] = useState("");
   const [ligaId, setLigaId] = useState(null);
   const [view, _setView] = useState(() => {
-  // Si ya hay un estado guardado en el historial al recargar, lo recupera
-  return window.history.state?.view || { name: "home" };
-});
-
-// Envolvemos setView para que cada cambio de vista registre una entrada en el historial
-const setView = useCallback((nextViewOrUpdater) => {
-  _setView((prev) => {
-    const next = typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
-    const isSame =
-      prev?.name === next?.name &&
-      prev?.matchId === next?.matchId &&
-      prev?.teamId === next?.teamId;
-
-    if (!isSame) {
-      const hash = next?.name === "home" ? "" : `#${next.name}${next.matchId ? `/${next.matchId}` : next.teamId ? `/${next.teamId}` : ""}`;
-      window.history.pushState({ view: next }, "", `${window.location.pathname}${window.location.search}${hash}`);
-    }
-    return next;
+    // Si ya hay un estado guardado en el historial al recargar, lo recupera
+    return window.history.state?.view || { name: "home" };
   });
-}, []);
 
-// Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
-useEffect(() => {
-  if (!window.history.state?.view) {
-    window.history.replaceState({ view: { name: "home" } }, "", window.location.href);
-  }
+  // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
+  const setView = useCallback((nextViewOrUpdater) => {
+    _setView((prev) => {
+      const next =
+        typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
+      const isSame =
+        prev?.name === next?.name &&
+        prev?.matchId === next?.matchId &&
+        prev?.teamId === next?.teamId;
 
-  const onPopState = (event) => {
-    if (event.state?.view) {
-      _setView(event.state.view);
-    } else {
-      _setView({ name: "home" });
+      if (!isSame) {
+        const hash =
+          next?.name === "home"
+            ? ""
+            : `#${next.name}${next.matchId ? `/${next.matchId}` : next.teamId ? `/${next.teamId}` : ""}`;
+        window.history.pushState(
+          { view: next },
+          "",
+          `${window.location.pathname}${window.location.search}${hash}`,
+        );
+      }
+      return next;
+    });
+  }, []);
+
+  // Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
+  useEffect(() => {
+    if (!window.history.state?.view) {
+      window.history.replaceState({ view: { name: "home" } }, "", window.location.href);
     }
-  };
 
-  window.addEventListener("popstate", onPopState);
-  return () => window.removeEventListener("popstate", onPopState);
-}, []);
+    const onPopState = (event) => {
+      if (event.state?.view) {
+        _setView(event.state.view);
+      } else {
+        _setView({ name: "home" });
+      }
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // isAdmin: true únicamente para toblanqui@outlook.com
   const isAdmin = canEdit && isSuperAdmin(userEmail);
@@ -306,7 +342,10 @@ useEffect(() => {
       try {
         const raw = await loadDb();
         if (cancelled) return;
-        if (!raw) { setStatus("error"); return; }
+        if (!raw) {
+          setStatus("error");
+          return;
+        }
         syncedRef.current = raw;
         const migrated = migrate(raw);
         setDb(migrated);
@@ -319,7 +358,9 @@ useEffect(() => {
         setStatus("error");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const flush = useCallback(async () => {
@@ -328,7 +369,8 @@ useEffect(() => {
     if (data === null) return;
     savingRef.current = true;
     pendingRef.current = null;
-    let ok = false, lastErr = null;
+    let ok = false,
+      lastErr = null;
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
       try {
         await saveDiff(syncedRef.current, data);
@@ -365,9 +407,15 @@ useEffect(() => {
       if (timerRef.current) clearTimeout(timerRef.current);
       flush();
     };
-    const alOcultar = () => { if (document.visibilityState === "hidden") guardarYa(); };
+    const alOcultar = () => {
+      if (document.visibilityState === "hidden") guardarYa();
+    };
     const alCerrar = (e) => {
-      if (pendingRef.current !== null || savingRef.current) { guardarYa(); e.preventDefault(); e.returnValue = ""; }
+      if (pendingRef.current !== null || savingRef.current) {
+        guardarYa();
+        e.preventDefault();
+        e.returnValue = "";
+      }
     };
     document.addEventListener("visibilitychange", alOcultar);
     window.addEventListener("pagehide", guardarYa);
@@ -383,19 +431,30 @@ useEffect(() => {
     if (canEdit && pendingRef.current !== null && !savingRef.current) flush();
   }, [canEdit, flush]);
 
-  const commit = useCallback((updater) => {
-    if (!canEdit) { setToast("Ingresá como organizador o planillero para editar."); return; }
-    setDb((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      pendingRef.current = next;
-      setSaveState("pending");
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(flush, SAVE_DELAY);
-      return next;
-    });
-  }, [flush, canEdit]);
+  const commit = useCallback(
+    (updater) => {
+      if (!canEdit) {
+        setToast("Ingresá como organizador o planillero para editar.");
+        return;
+      }
+      setDb((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        pendingRef.current = next;
+        setSaveState("pending");
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(flush, SAVE_DELAY);
+        return next;
+      });
+    },
+    [flush, canEdit],
+  );
 
-  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
@@ -404,11 +463,36 @@ useEffect(() => {
 
   if (status === "error") {
     return (
-      <div style={{ background: INK, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 32 }}>
-        <div style={{ maxWidth: 480, border: `1px solid ${LINE}`, background: SURFACE, padding: 28 }}>
-          <p className="font-mono-tech" style={{ fontSize: 11, color: RED, letterSpacing: "0.12em" }}>SYS.ERROR // CONNECTION_FAILED</p>
-          <p style={{ marginTop: 8, fontSize: 15, color: TEXT }}>No se pudieron cargar los datos de Supabase. Revisá tu conexión y recargá la página.</p>
-          {loadError && <p className="font-mono-tech" style={{ marginTop: 12, fontSize: 12, color: RED, wordBreak: "break-word" }}>{loadError}</p>}
+      <div
+        style={{
+          background: INK,
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+        }}
+      >
+        <div
+          style={{ maxWidth: 480, border: `1px solid ${LINE}`, background: SURFACE, padding: 28 }}
+        >
+          <p
+            className="font-mono-tech"
+            style={{ fontSize: 11, color: RED, letterSpacing: "0.12em" }}
+          >
+            SYS.ERROR // CONNECTION_FAILED
+          </p>
+          <p style={{ marginTop: 8, fontSize: 15, color: TEXT }}>
+            No se pudieron cargar los datos de Supabase. Revisá tu conexión y recargá la página.
+          </p>
+          {loadError && (
+            <p
+              className="font-mono-tech"
+              style={{ marginTop: 12, fontSize: 12, color: RED, wordBreak: "break-word" }}
+            >
+              {loadError}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -416,10 +500,34 @@ useEffect(() => {
 
   if (status === "loading" || !db) {
     return (
-      <div style={{ background: INK, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 32 }}>
+      <div
+        style={{
+          background: INK,
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 32,
+        }}
+      >
         <div style={{ textAlign: "center" }}>
-          <div className="animate-spin" style={{ margin: "0 auto 16px", height: 36, width: 36, borderRadius: 9999, border: `2px solid ${FLUOR}`, borderTopColor: "transparent" }} />
-          <p className="font-mono-tech" style={{ fontSize: 12, letterSpacing: "0.14em", color: MUTED }}>SYNCING SUPABASE_DB...</p>
+          <div
+            className="animate-spin"
+            style={{
+              margin: "0 auto 16px",
+              height: 36,
+              width: 36,
+              borderRadius: 9999,
+              border: `2px solid ${FLUOR}`,
+              borderTopColor: "transparent",
+            }}
+          />
+          <p
+            className="font-mono-tech"
+            style={{ fontSize: 12, letterSpacing: "0.14em", color: MUTED }}
+          >
+            SYNCING SUPABASE_DB...
+          </p>
         </div>
       </div>
     );
@@ -429,8 +537,9 @@ useEffect(() => {
 
   const isLigaOrganizer =
     isAdmin ||
-    (canEdit && Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
-  
+    (canEdit &&
+      Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
+
   const handleGenerateCupMatches = (cruces) => {
     if (!isLigaOrganizer) return;
     const nuevos = cruces.map((c) => ({
@@ -450,7 +559,19 @@ useEffect(() => {
     setToast(`${nuevos.length} partido(s) de Copa generados.`);
   };
 
-  const ctx = { db, commit, setView, setToast, liga, ligaId: liga.id, canEdit, isAdmin, isLigaOrganizer, userEmail, userId };
+  const ctx = {
+    db,
+    commit,
+    setView,
+    setToast,
+    liga,
+    ligaId: liga.id,
+    canEdit,
+    isAdmin,
+    isLigaOrganizer,
+    userEmail,
+    userId,
+  };
 
   return (
     <div style={{ background: INK, minHeight: "100dvh", color: TEXT }}>
@@ -468,7 +589,14 @@ useEffect(() => {
         onLogin={onLogin}
         onLogout={onLogout}
       />
-      <main style={{ width: "100%", maxWidth: view.name === "home" ? 1560 : 1380, margin: "0 auto", padding: "24px clamp(16px, 3vw, 48px) 64px",}}>
+      <main
+        style={{
+          width: "100%",
+          maxWidth: view.name === "home" ? 1560 : 1380,
+          margin: "0 auto",
+          padding: "24px clamp(16px, 3vw, 48px) 64px",
+        }}
+      >
         {view.name === "home" && (
           <HomeView
             {...ctx}
@@ -480,29 +608,126 @@ useEffect(() => {
         {view.name === "new" && (canEdit ? <NewMatchView {...ctx} /> : <HomeView {...ctx} />)}
         {view.name === "matches" && <MatchesView {...ctx} />}
         {view.name === "match" && <MatchView {...ctx} matchId={view.matchId} />}
-        {view.name === "teams" && <TeamsView {...ctx} teamId={view.teamId} teamsOf={teamsOf} uid={uid} />}
-        {view.name === "stats" && <StatsView {...ctx} matchesOf={matchesOf} teamsOf={teamsOf} teamName={teamName} matchScore={matchScore} readStat={readStat} efectividad={efectividad} />}
-        {view.name === "standings" && <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />}
-        {view.name === "leagues" && <LeaguesView {...ctx} setLigaId={setLigaId} teamsOf={teamsOf} matchesOf={matchesOf} uid={uid} />}
+        {view.name === "teams" && (
+          <TeamsView {...ctx} teamId={view.teamId} teamsOf={teamsOf} uid={uid} />
+        )}
+        {view.name === "stats" && (
+          <StatsView
+            {...ctx}
+            matchesOf={matchesOf}
+            teamsOf={teamsOf}
+            teamName={teamName}
+            matchScore={matchScore}
+            readStat={readStat}
+            efectividad={efectividad}
+          />
+        )}
+        {view.name === "standings" && (
+          <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />
+        )}
+        {view.name === "leagues" && (
+          <LeaguesView
+            {...ctx}
+            setLigaId={setLigaId}
+            teamsOf={teamsOf}
+            matchesOf={matchesOf}
+            uid={uid}
+          />
+        )}
         {view.name === "users" && (isAdmin ? <UsersAdminView {...ctx} /> : <HomeView {...ctx} />)}
-        {view.name === "fixture" && (isLigaOrganizer ? <FixtureGeneratorView {...ctx} teamsOf={teamsOf} teamName={teamName} uid={uid} /> : <HomeView {...ctx} />)}
-        {view.name === "tournament" && (<TournamentView liga={liga} teams={teamsOf(db, ligaId)} matches={matchesOf(db, ligaId)} getScore={(matchId, teamId) => matchScore(db, matchId, teamId)} canEdit={canEdit} onOpenMatch={(matchId) => setView({ name: "match", matchId })} />)}
+        {view.name === "fixture" &&
+          (isLigaOrganizer ? (
+            <FixtureGeneratorView {...ctx} teamsOf={teamsOf} teamName={teamName} uid={uid} />
+          ) : (
+            <HomeView {...ctx} />
+          ))}
+        {view.name === "tournament" && (
+          <TournamentView
+            liga={liga}
+            teams={teamsOf(db, ligaId)}
+            matches={matchesOf(db, ligaId)}
+            getScore={(matchId, teamId) => matchScore(db, matchId, teamId)}
+            canEdit={canEdit}
+            onOpenMatch={(matchId) => setView({ name: "match", matchId })}
+          />
+        )}
       </main>
 
       {saveState === "error" && (
-        <div role="alert" style={{ position: "fixed", left: 12, right: 12, bottom: 12, zIndex: 55, maxWidth: 560, margin: "0 auto", border: `1px solid ${RED}`, background: "#1F0D0D", color: "white", padding: "14px 16px" }}>
-          <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>SYNC_ERROR // CAMBIOS PENDIENTES</p>
+        <div
+          role="alert"
+          style={{
+            position: "fixed",
+            left: 12,
+            right: 12,
+            bottom: 12,
+            zIndex: 55,
+            maxWidth: 560,
+            margin: "0 auto",
+            border: `1px solid ${RED}`,
+            background: "#1F0D0D",
+            color: "white",
+            padding: "14px 16px",
+          }}
+        >
+          <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>
+            SYNC_ERROR // CAMBIOS PENDIENTES
+          </p>
           <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveError}</p>
           <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
-            <button type="button" onClick={() => { if (timerRef.current) clearTimeout(timerRef.current); flush(); }} style={{ ...btnPrimary, padding: "8px 14px" }}>Reintentar ahora</button>
-            <button type="button" onClick={() => { if (window.confirm("Se van a perder los cambios que no se guardaron. ¿Recargar igual?")) { pendingRef.current = null; window.location.reload(); } }} style={btnGhost}>Descartar y recargar</button>
+            <button
+              type="button"
+              onClick={() => {
+                if (timerRef.current) clearTimeout(timerRef.current);
+                flush();
+              }}
+              style={{ ...btnPrimary, padding: "8px 14px" }}
+            >
+              Reintentar ahora
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Se van a perder los cambios que no se guardaron. ¿Recargar igual?",
+                  )
+                ) {
+                  pendingRef.current = null;
+                  window.location.reload();
+                }
+              }}
+              style={btnGhost}
+            >
+              Descartar y recargar
+            </button>
           </div>
         </div>
       )}
 
       {toast && (
-        <div style={{ position: "fixed", left: 0, right: 0, bottom: 16, display: "flex", justifyContent: "center", padding: "0 16px", zIndex: 50 }}>
-          <div className="font-mono-tech" style={{ border: `1px solid ${FLUOR}`, background: INK, padding: "10px 16px", fontSize: 12, color: FLUOR }}>
+        <div
+          style={{
+            position: "fixed",
+            left: 0,
+            right: 0,
+            bottom: 16,
+            display: "flex",
+            justifyContent: "center",
+            padding: "0 16px",
+            zIndex: 50,
+          }}
+        >
+          <div
+            className="font-mono-tech"
+            style={{
+              border: `1px solid ${FLUOR}`,
+              background: INK,
+              padding: "10px 16px",
+              fontSize: 12,
+              color: FLUOR,
+            }}
+          >
             [SYS] {toast}
           </div>
         </div>
@@ -530,7 +755,16 @@ const resumenStats = (x) => {
   const partes = [];
   if (x.puntos) partes.push(`${x.puntos} pts`);
   if (x.tiros) partes.push(`tiros ${x.puntos}/${x.tiros}`);
-  [[x.asistencias, "as"], [x.rebotes, "reb"], [x.robos, "rob"], [x.perdidas, "pér"], [x.free_pass, "FP"], [x.penales, "pen"]].forEach(([n, l]) => { if (n) partes.push(`${n} ${l}`); });
+  [
+    [x.asistencias, "as"],
+    [x.rebotes, "reb"],
+    [x.robos, "rob"],
+    [x.perdidas, "pér"],
+    [x.free_pass, "FP"],
+    [x.penales, "pen"],
+  ].forEach(([n, l]) => {
+    if (n) partes.push(`${n} ${l}`);
+  });
   return partes.length ? partes.join(" · ") : "Sin acciones";
 };
 
@@ -559,7 +793,13 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       setSegundosNetos(calcularSegundosActuales(match));
     }, 1000);
     return () => clearInterval(id);
-  }, [match?.id, match?.reloj_corriendo, match?.reloj_segundos, match?.reloj_actualizado_en, match?.estado]);
+  }, [
+    match?.id,
+    match?.reloj_corriendo,
+    match?.reloj_segundos,
+    match?.reloj_actualizado_en,
+    match?.estado,
+  ]);
 
   const cargarLogEventos = useCallback(async () => {
     if (!matchId) return;
@@ -583,7 +823,13 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
     return () => clearInterval(poll);
   }, [cargarLogEventos, finalized]);
 
-  const registrarEvento = async ({ jugadorId = null, equipoId = null, tipo, detalle, segOverride = null }) => {
+  const registrarEvento = async ({
+    jugadorId = null,
+    equipoId = null,
+    tipo,
+    detalle,
+    segOverride = null,
+  }) => {
     const seg = segOverride !== null ? segOverride : calcularSegundosActuales(match);
     const nuevo = {
       id: uid(),
@@ -600,7 +846,12 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
   };
 
   if (!match) {
-    return (<div><BackBar onBack={() => setView({ name: "matches" })} title="Partido" /><EmptyState text="Este partido ya no existe." /></div>);
+    return (
+      <div>
+        <BackBar onBack={() => setView({ name: "matches" })} title="Partido" />
+        <EmptyState text="Este partido ya no existe." />
+      </div>
+    );
   }
 
   const iniciarPartidoManual = () => {
@@ -623,10 +874,14 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
               reloj_corriendo: true,
               reloj_actualizado_en: isoAhora,
             }
-          : m
+          : m,
       ),
     }));
-    registrarEvento({ tipo: "INICIO", detalle: `Inicio del partido (${horaReal} hs)`, segOverride: 0 });
+    registrarEvento({
+      tipo: "INICIO",
+      detalle: `Inicio del partido (${horaReal} hs)`,
+      segOverride: 0,
+    });
     setToast(`Partido iniciado a las ${horaReal} hs.`);
   };
 
@@ -646,7 +901,7 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
               reloj_corriendo: proximoEstado,
               reloj_actualizado_en: isoAhora,
             }
-          : m
+          : m,
       ),
     }));
   };
@@ -666,7 +921,7 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
               reloj_segundos: nuevoTotal,
               reloj_actualizado_en: isoAhora,
             }
-          : m
+          : m,
       ),
     }));
     setSegundosNetos(nuevoTotal);
@@ -676,23 +931,31 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
 
-  const getStat = (jugadorId) => readStat(db.stats.find((st) => st.partido_id === matchId && st.jugador_id === jugadorId));
+  const getStat = (jugadorId) =>
+    readStat(db.stats.find((st) => st.partido_id === matchId && st.jugador_id === jugadorId));
 
-  const dorsalDe = (pl) => db.stats.find((st) => st.partido_id === matchId && st.jugador_id === pl.id)?.dorsal ?? pl.numero ?? null;
-  const otrosDe = (pl) => db.players.filter((o) => o.equipo_id === pl.equipo_id && o.id !== pl.id)
-    .map((o) => ({ nombre: o.nombre, dorsal: dorsalDe(o) })).filter((o) => o.dorsal !== null);
+  const dorsalDe = (pl) =>
+    db.stats.find((st) => st.partido_id === matchId && st.jugador_id === pl.id)?.dorsal ??
+    pl.numero ??
+    null;
+  const otrosDe = (pl) =>
+    db.players
+      .filter((o) => o.equipo_id === pl.equipo_id && o.id !== pl.id)
+      .map((o) => ({ nombre: o.nombre, dorsal: dorsalDe(o) }))
+      .filter((o) => o.dorsal !== null);
 
-  const setDorsal = (jugadorId, dorsal) => commit((prev) => {
-    const stats = [...prev.stats];
-    const idx = stats.findIndex((st) => st.partido_id === matchId && st.jugador_id === jugadorId);
-    if (idx === -1) {
-      if (dorsal === null) return prev;
-      stats.push({ ...emptyStat(matchId, jugadorId), dorsal });
-    } else {
-      stats[idx] = { ...readStat(stats[idx]), dorsal };
-    }
-    return { ...prev, stats };
-  });
+  const setDorsal = (jugadorId, dorsal) =>
+    commit((prev) => {
+      const stats = [...prev.stats];
+      const idx = stats.findIndex((st) => st.partido_id === matchId && st.jugador_id === jugadorId);
+      if (idx === -1) {
+        if (dorsal === null) return prev;
+        stats.push({ ...emptyStat(matchId, jugadorId), dorsal });
+      } else {
+        stats[idx] = { ...readStat(stats[idx]), dorsal };
+      }
+      return { ...prev, stats };
+    });
 
   const bump = (jugadorId, field, delta) => {
     if (finalized || pendiente) return;
@@ -700,7 +963,7 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
     if (!jugador) return;
 
     const teamPlayerIds = new Set(
-      db.players.filter((p) => p.equipo_id === jugador.equipo_id).map((p) => p.id)
+      db.players.filter((p) => p.equipo_id === jugador.equipo_id).map((p) => p.id),
     );
     let teamPuntos = 0;
     let teamAsistencias = 0;
@@ -713,7 +976,9 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
     }
 
     if (field === "asistencias" && delta > 0 && teamAsistencias + delta > teamPuntos) {
-      setToast(`No puede haber más asistencias (${teamAsistencias + delta}) que puntos del equipo (${teamPuntos}).`);
+      setToast(
+        `No puede haber más asistencias (${teamAsistencias + delta}) que puntos del equipo (${teamPuntos}).`,
+      );
       return;
     }
 
@@ -722,7 +987,9 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       const nextPuntos = Math.max(0, cur.puntos + delta);
       const realDelta = nextPuntos - cur.puntos;
       if (realDelta < 0 && teamPuntos + realDelta < teamAsistencias) {
-        setToast(`No podés restar el gol: el equipo tiene ${teamAsistencias} asistencia(s) y quedaría con ${teamPuntos + realDelta} punto(s). Restá una asistencia primero.`);
+        setToast(
+          `No podés restar el gol: el equipo tiene ${teamAsistencias} asistencia(s) y quedaría con ${teamPuntos + realDelta} punto(s). Restá una asistencia primero.`,
+        );
         return;
       }
     }
@@ -770,7 +1037,8 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
         base.zona = null;
       }
 
-      if (idx === -1) stats.push(base); else stats[idx] = base;
+      if (idx === -1) stats.push(base);
+      else stats[idx] = base;
       return { ...prev, stats };
     });
   };
@@ -797,7 +1065,9 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
           .filter((st) => st.partido_id === matchId && st.en_cancha && st.jugador_id !== jugadorId)
           .map((st) => {
             const pl = prev.players.find((x) => x.id === st.jugador_id);
-            return pl && pl.equipo_id === jugador?.equipo_id ? { zona: st.zona, sexo: pl.sexo } : null;
+            return pl && pl.equipo_id === jugador?.equipo_id
+              ? { zona: st.zona, sexo: pl.sexo }
+              : null;
           })
           .filter(Boolean);
 
@@ -816,7 +1086,7 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       setToast(
         reingresoCancha
           ? `Expulsión revertida: ${verNombre(jugador.nombre)} vuelve a cancha.`
-          : `Expulsión revertida: ${verNombre(jugador.nombre)} habilitado en banco (cancha completa).`
+          : `Expulsión revertida: ${verNombre(jugador.nombre)} habilitado en banco (cancha completa).`,
       );
     }
   };
@@ -826,7 +1096,9 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
     commit((prev) => ({
       ...prev,
       stats: prev.stats.map((st) =>
-        st.partido_id === matchId && st.jugador_id === jugadorId ? { ...st, en_cancha: false, zona: null } : st
+        st.partido_id === matchId && st.jugador_id === jugadorId
+          ? { ...st, en_cancha: false, zona: null }
+          : st,
       ),
     }));
   };
@@ -851,19 +1123,21 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
 
     commit((prev) => {
       const stats = [...prev.stats];
-      const buscar = (pid) => stats.findIndex((st) => st.partido_id === matchId && st.jugador_id === pid);
+      const buscar = (pid) =>
+        stats.findIndex((st) => st.partido_id === matchId && st.jugador_id === pid);
       const tocar = (pid, cambios) => {
         const i = buscar(pid);
         const base = i === -1 ? emptyStat(matchId, pid) : readStat(stats[i]);
         const nuevo = { ...base, ...cambios };
-        if (i === -1) stats.push(nuevo); else stats[i] = nuevo;
+        if (i === -1) stats.push(nuevo);
+        else stats[i] = nuevo;
       };
       const jugador = prev.players.find((x) => x.id === jugadorId);
       let zona = zonaDestino;
 
       if (saleId) {
         const i = buscar(saleId);
-        zona = zona ?? (i === -1 ? null : stats[i].zona ?? null);
+        zona = zona ?? (i === -1 ? null : (stats[i].zona ?? null));
         tocar(saleId, { en_cancha: false, zona: null });
       }
       if (!zona) {
@@ -871,7 +1145,9 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
           .filter((st) => st.partido_id === matchId && st.en_cancha)
           .map((st) => {
             const pl = prev.players.find((x) => x.id === st.jugador_id);
-            return pl && pl.equipo_id === jugador?.equipo_id ? { zona: st.zona, sexo: pl.sexo } : null;
+            return pl && pl.equipo_id === jugador?.equipo_id
+              ? { zona: st.zona, sexo: pl.sexo }
+              : null;
           })
           .filter(Boolean);
         zona = elegirZona(adentro, jugador?.sexo);
@@ -894,7 +1170,10 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       stats: prev.stats.map((st) => {
         if (st.partido_id !== matchId || !st.en_cancha) return st;
         if (prev.players.find((x) => x.id === st.jugador_id)?.equipo_id !== teamId) return st;
-        return { ...st, zona: st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona };
+        return {
+          ...st,
+          zona: st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona,
+        };
       }),
     }));
   };
@@ -903,20 +1182,34 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
     if (finalized) return;
     commit((prev) => ({
       ...prev,
-      stats: prev.stats.map((st) => (st.partido_id === matchId && st.jugador_id === jugadorId ? { ...st, zona: st.zona === "ataque" ? "defensa" : "ataque" } : st)),
+      stats: prev.stats.map((st) =>
+        st.partido_id === matchId && st.jugador_id === jugadorId
+          ? { ...st, zona: st.zona === "ataque" ? "defensa" : "ataque" }
+          : st,
+      ),
     }));
   };
 
   const setSexo = (jugadorId, sexo) => {
     if (!gestionaLiga) return;
-    commit((prev) => ({ ...prev, players: prev.players.map((x) => (x.id === jugadorId ? { ...x, sexo } : x)) }));
+    commit((prev) => ({
+      ...prev,
+      players: prev.players.map((x) => (x.id === jugadorId ? { ...x, sexo } : x)),
+    }));
   };
 
   const ajustarCambios = (equipoKey, delta) => {
     if (finalized) return;
     commit((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) => (m.id === matchId ? { ...m, [`cambios_${equipoKey}`]: Math.max(0, (m[`cambios_${equipoKey}`] || 0) + delta) } : m)),
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              [`cambios_${equipoKey}`]: Math.max(0, (m[`cambios_${equipoKey}`] || 0) + delta),
+            }
+          : m,
+      ),
     }));
   };
 
@@ -926,20 +1219,32 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
 
     commit((prev) => ({
       ...prev,
-      stats: prev.stats.map((st) => (st.partido_id === matchId ? { ...st, en_cancha: false, zona: null, dorsal: st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null } : st)),
+      stats: prev.stats.map((st) =>
+        st.partido_id === matchId
+          ? {
+              ...st,
+              en_cancha: false,
+              zona: null,
+              dorsal:
+                st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null,
+            }
+          : st,
+      ),
     }));
     commit((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) => m.id === matchId
-        ? {
-            ...m,
-            estado: "finalizado",
-            reloj_segundos: segFinal,
-            reloj_corriendo: false,
-            resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
-            resultado_equipo_b: matchScore(prev, matchId, m.equipo_b_id),
-          }
-        : m),
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              estado: "finalizado",
+              reloj_segundos: segFinal,
+              reloj_corriendo: false,
+              resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
+              resultado_equipo_b: matchScore(prev, matchId, m.equipo_b_id),
+            }
+          : m,
+      ),
     }));
     setConfirmOpen(false);
   };
@@ -949,65 +1254,226 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       setToast("Solo el organizador o administrador puede reabrir un partido finalizado.");
       return;
     }
-    commit((prev) => ({ ...prev, matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)) }));
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)),
+    }));
   };
 
   return (
     <div>
-      <BackBar onBack={() => setView({ name: "matches" })}
+      <BackBar
+        onBack={() => setView({ name: "matches" })}
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span className="font-mono-tech" style={{ padding: "4px 10px", fontSize: 11, fontWeight: 700, background: finalized ? SURFACE : `${FLUOR}1A`, color: finalized ? MUTED : FLUOR, border: `1px solid ${finalized ? LINE : FLUOR}` }}>
+            <span
+              className="font-mono-tech"
+              style={{
+                padding: "4px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                background: finalized ? SURFACE : `${FLUOR}1A`,
+                color: finalized ? MUTED : FLUOR,
+                border: `1px solid ${finalized ? LINE : FLUOR}`,
+              }}
+            >
               {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN CURSO"}
             </span>
             {gestionaLiga && finalized && (
-              <button type="button" onClick={reabrir} title="Reabrir para editar estadísticas" className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", fontSize: 11, fontWeight: 700, color: INK, background: FLUOR, border: "none", cursor: "pointer" }}>
+              <button
+                type="button"
+                onClick={reabrir}
+                title="Reabrir para editar estadísticas"
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "7px 10px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: INK,
+                  background: FLUOR,
+                  border: "none",
+                  cursor: "pointer",
+                }}
+              >
                 <Unlock size={13} /> REABRIR
               </button>
             )}
             {canEditMatchMeta && (
-              <button type="button" onClick={() => setEditOpen(true)} title="Editar datos del partido" style={{ padding: 8, background: SURFACE, color: TEXT, border: `1px solid ${LINE}`, cursor: "pointer" }}>
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                title="Editar datos del partido"
+                style={{
+                  padding: 8,
+                  background: SURFACE,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                  cursor: "pointer",
+                }}
+              >
                 <Pencil size={15} />
               </button>
             )}
             {gestionaLiga && (
-              <button type="button" onClick={() => setDeleteOpen(true)} title="Borrar partido" style={{ padding: 8, background: "transparent", border: `1px solid ${LINE}`, cursor: "pointer" }}>
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(true)}
+                title="Borrar partido"
+                style={{
+                  padding: 8,
+                  background: "transparent",
+                  border: `1px solid ${LINE}`,
+                  cursor: "pointer",
+                }}
+              >
                 <Trash2 size={15} color={RED} />
               </button>
             )}
           </div>
-        } />
+        }
+      />
 
-      <div className="live-scoreboard" style={{ marginBottom: 16, border: `1px solid ${LINE}`, background: SURFACE }}>
-        <div className="font-mono-tech" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${LINE}`, padding: "6px 16px", fontSize: 11, color: MUTED }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}><Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}</span>
-          {match.lugar && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><MapPin size={12} /> {match.lugar}</span>}
+      <div
+        className="live-scoreboard"
+        style={{ marginBottom: 16, border: `1px solid ${LINE}`, background: SURFACE }}
+      >
+        <div
+          className="font-mono-tech"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderBottom: `1px solid ${LINE}`,
+            padding: "6px 16px",
+            fontSize: 11,
+            color: MUTED,
+          }}
+        >
+          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}
+          </span>
+          {match.lugar && (
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <MapPin size={12} /> {match.lugar}
+            </span>
+          )}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 12, padding: "14px 16px" }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr auto 1fr",
+            alignItems: "center",
+            gap: 12,
+            padding: "14px 16px",
+          }}
+        >
           <div style={{ textAlign: "left", minWidth: 0 }}>
-            <p className="font-display" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 20, fontWeight: 900, textTransform: "uppercase", color: COLOR_A.text }}>{teamName(db, match.equipo_a_id)}</p>
+            <p
+              className="font-display"
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 20,
+                fontWeight: 900,
+                textTransform: "uppercase",
+                color: COLOR_A.text,
+              }}
+            >
+              {teamName(db, match.equipo_a_id)}
+            </p>
           </div>
-          <div className="font-mono-tech tabular-nums" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, border: `1px solid ${LINE}`, background: INK, padding: "6px 16px" }}>
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>{scoreA}</span>
+          <div
+            className="font-mono-tech tabular-nums"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 14,
+              border: `1px solid ${LINE}`,
+              background: INK,
+              padding: "6px 16px",
+            }}
+          >
+            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+              {scoreA}
+            </span>
             <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>{scoreB}</span>
+            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+              {scoreB}
+            </span>
           </div>
           <div style={{ textAlign: "right", minWidth: 0 }}>
-            <p className="font-display" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 20, fontWeight: 900, textTransform: "uppercase", color: COLOR_B.text }}>{teamName(db, match.equipo_b_id)}</p>
+            <p
+              className="font-display"
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 20,
+                fontWeight: 900,
+                textTransform: "uppercase",
+                color: COLOR_B.text,
+              }}
+            >
+              {teamName(db, match.equipo_b_id)}
+            </p>
           </div>
         </div>
       </div>
 
       {/* PANEL DE RELOJ NETO E INICIO MANUAL */}
-      <div style={{ marginBottom: 16, border: `1px solid ${enCurso ? FLUOR : LINE}`, background: SURFACE, padding: "12px 16px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+      <div
+        style={{
+          marginBottom: 16,
+          border: `1px solid ${enCurso ? FLUOR : LINE}`,
+          background: SURFACE,
+          padding: "12px 16px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ border: `1px solid ${LINE}`, background: INK, padding: "6px 14px", display: "flex", alignItems: "center", gap: 8 }}>
+            <div
+              style={{
+                border: `1px solid ${LINE}`,
+                background: INK,
+                padding: "6px 14px",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
               <Clock size={16} color={match.reloj_corriendo ? FLUOR : MUTED} />
-              <span className="font-mono-tech tabular-nums" style={{ fontSize: 26, fontWeight: 900, color: match.reloj_corriendo ? FLUOR : TEXT, lineHeight: 1 }}>
+              <span
+                className="font-mono-tech tabular-nums"
+                style={{
+                  fontSize: 26,
+                  fontWeight: 900,
+                  color: match.reloj_corriendo ? FLUOR : TEXT,
+                  lineHeight: 1,
+                }}
+              >
                 {fmtRelojNeto(segundosNetos)}
               </span>
-              <span className="font-mono-tech" style={{ fontSize: 10, fontWeight: 700, color: match.reloj_corriendo ? FLUOR : GOLD }}>
+              <span
+                className="font-mono-tech"
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: match.reloj_corriendo ? FLUOR : GOLD,
+                }}
+              >
                 {pendiente ? "SIN INICIAR" : match.reloj_corriendo ? "NETO ●" : "PAUSADO"}
               </span>
             </div>
@@ -1025,7 +1491,13 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
                 <button
                   type="button"
                   onClick={iniciarPartidoManual}
-                  style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6, padding: "10px 16px" }}
+                  style={{
+                    ...btnPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "10px 16px",
+                  }}
                 >
                   <Play size={15} /> INICIAR PARTIDO AHORA
                 </button>
@@ -1036,13 +1508,27 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
                     onClick={toggleReloj}
                     className="font-mono-tech"
                     style={{
-                      display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: "pointer",
                       background: match.reloj_corriendo ? "#2E200B" : FLUOR,
                       color: match.reloj_corriendo ? GOLD : INK,
                       border: `1px solid ${match.reloj_corriendo ? GOLD : FLUOR}`,
                     }}
                   >
-                    {match.reloj_corriendo ? <><Pause size={14} /> PARAR RELOJ</> : <><Play size={14} /> REANUDAR</>}
+                    {match.reloj_corriendo ? (
+                      <>
+                        <Pause size={14} /> PARAR RELOJ
+                      </>
+                    ) : (
+                      <>
+                        <Play size={14} /> REANUDAR
+                      </>
+                    )}
                   </button>
 
                   {[
@@ -1056,7 +1542,15 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
                       type="button"
                       onClick={() => sumarTiempoReloj(adj.seg)}
                       className="font-mono-tech tabular-nums"
-                      style={{ padding: "8px 9px", fontSize: 11, fontWeight: 800, background: INK, color: TEXT, border: `1px solid ${LINE}`, cursor: "pointer" }}
+                      style={{
+                        padding: "8px 9px",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        background: INK,
+                        color: TEXT,
+                        border: `1px solid ${LINE}`,
+                        cursor: "pointer",
+                      }}
                     >
                       {adj.label}
                     </button>
@@ -1074,15 +1568,42 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
           type="button"
           onClick={() => setVistaLog(false)}
           className="font-mono-tech"
-          style={{ flex: 1, padding: "9px 12px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", cursor: "pointer", background: !vistaLog ? FLUOR : SURFACE, color: !vistaLog ? INK : MUTED, border: `1px solid ${!vistaLog ? FLUOR : LINE}` }}
+          style={{
+            flex: 1,
+            padding: "9px 12px",
+            fontSize: 11,
+            fontWeight: 800,
+            textTransform: "uppercase",
+            cursor: "pointer",
+            background: !vistaLog ? FLUOR : SURFACE,
+            color: !vistaLog ? INK : MUTED,
+            border: `1px solid ${!vistaLog ? FLUOR : LINE}`,
+          }}
         >
           PLANILLA Y JUGADORES
         </button>
         <button
           type="button"
-          onClick={() => { setVistaLog(true); cargarLogEventos(); }}
+          onClick={() => {
+            setVistaLog(true);
+            cargarLogEventos();
+          }}
           className="font-mono-tech"
-          style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "9px 12px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", cursor: "pointer", background: vistaLog ? FLUOR : SURFACE, color: vistaLog ? INK : MUTED, border: `1px solid ${vistaLog ? FLUOR : LINE}` }}
+          style={{
+            flex: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+            padding: "9px 12px",
+            fontSize: 11,
+            fontWeight: 800,
+            textTransform: "uppercase",
+            cursor: "pointer",
+            background: vistaLog ? FLUOR : SURFACE,
+            color: vistaLog ? INK : MUTED,
+            border: `1px solid ${vistaLog ? FLUOR : LINE}`,
+          }}
         >
           <Activity size={14} /> MINUTO A MINUTO ({eventos.length})
         </button>
@@ -1090,17 +1611,39 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
 
       {vistaLog ? (
         <div style={cardStyle}>
-          <div style={{ borderBottom: `1px solid ${LINE}`, padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}>
+          <div
+            style={{
+              borderBottom: `1px solid ${LINE}`,
+              padding: "12px 16px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <span
+              className="font-mono-tech"
+              style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}
+            >
               CRÓNICA DEL PARTIDO · AUTO-REFRESH 60S
             </span>
-            <button type="button" onClick={cargarLogEventos} disabled={cargandoEventos} style={{ ...btnGhost, padding: "5px 10px", fontSize: 10 }}>
+            <button
+              type="button"
+              onClick={cargarLogEventos}
+              disabled={cargandoEventos}
+              style={{ ...btnGhost, padding: "5px 10px", fontSize: 10 }}
+            >
               {cargandoEventos ? "ACTUALIZANDO..." : "ACTUALIZAR"}
             </button>
           </div>
           {eventos.length === 0 ? (
             <div style={{ padding: 20 }}>
-              <EmptyState text={pendiente ? "El partido aún no fue iniciado manualmente." : "Todavía no hay incidencias registradas en el cronómetro."} />
+              <EmptyState
+                text={
+                  pendiente
+                    ? "El partido aún no fue iniciado manualmente."
+                    : "Todavía no hay incidencias registradas en el cronómetro."
+                }
+              />
             </div>
           ) : (
             <div>
@@ -1110,14 +1653,44 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
                 const colEquipo = esA ? COLOR_A.text : esB ? COLOR_B.text : FLUOR;
                 const minDisplay = `${Math.floor((ev.segundo_neto || 0) / 60) + 1}'`;
                 return (
-                  <div key={ev.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 16px", borderBottom: i === eventos.length - 1 ? "none" : `1px solid ${LINE}` }}>
-                    <div className="font-mono-tech tabular-nums" style={{ minWidth: 64, textAlign: "center", border: `1px solid ${LINE}`, background: INK, padding: "4px 6px" }}>
-                      <div style={{ fontSize: 13, fontWeight: 900, color: FLUOR }}>{minDisplay}</div>
-                      <div style={{ fontSize: 9, color: MUTED }}>{fmtRelojNeto(ev.segundo_neto)}</div>
+                  <div
+                    key={ev.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      padding: "11px 16px",
+                      borderBottom: i === eventos.length - 1 ? "none" : `1px solid ${LINE}`,
+                    }}
+                  >
+                    <div
+                      className="font-mono-tech tabular-nums"
+                      style={{
+                        minWidth: 64,
+                        textAlign: "center",
+                        border: `1px solid ${LINE}`,
+                        background: INK,
+                        padding: "4px 6px",
+                      }}
+                    >
+                      <div style={{ fontSize: 13, fontWeight: 900, color: FLUOR }}>
+                        {minDisplay}
+                      </div>
+                      <div style={{ fontSize: 9, color: MUTED }}>
+                        {fmtRelojNeto(ev.segundo_neto)}
+                      </div>
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {ev.equipo_id && (
-                        <p className="font-mono-tech" style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: colEquipo }}>
+                        <p
+                          className="font-mono-tech"
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 800,
+                            textTransform: "uppercase",
+                            color: colEquipo,
+                          }}
+                        >
                           {teamName(db, ev.equipo_id)}
                         </p>
                       )}
@@ -1133,21 +1706,56 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
         <>
           {canEdit && enCurso && (
             <p className="font-mono-tech" style={{ marginBottom: 12, fontSize: 11, color: MUTED }}>
-              [TIP] TOCÁ UN JUGADOR EN CANCHA Y LUEGO LA ACCIÓN EN EL PAD INFERIOR. TOCÁ &quot;CAMBIO&quot; EN CANCHA PARA ENVIARLO AL BANCO Y ELEGIR SU REEMPLAZO.
+              [TIP] TOCÁ UN JUGADOR EN CANCHA Y LUEGO LA ACCIÓN EN EL PAD INFERIOR. TOCÁ
+              &quot;CAMBIO&quot; EN CANCHA PARA ENVIARLO AL BANCO Y ELEGIR SU REEMPLAZO.
             </p>
           )}
 
           {canEdit && finalized && !gestionaLiga && (
-            <div className="font-mono-tech" style={{ marginBottom: 14, border: `1px solid ${GOLD}`, background: `${GOLD}14`, padding: "10px 14px", fontSize: 11, color: GOLD }}>
-              [PARTIDO CERRADO] ESTA PLANILLA YA FUE FINALIZADA. SI NECESITÁS REABRIRLA PARA CORREGIR ALGÚN DATO, PEDISELO AL ORGANIZADOR DE LA LIGA O AL ADMINISTRADOR.
+            <div
+              className="font-mono-tech"
+              style={{
+                marginBottom: 14,
+                border: `1px solid ${GOLD}`,
+                background: `${GOLD}14`,
+                padding: "10px 14px",
+                fontSize: 11,
+                color: GOLD,
+              }}
+            >
+              [PARTIDO CERRADO] ESTA PLANILLA YA FUE FINALIZADA. SI NECESITÁS REABRIRLA PARA
+              CORREGIR ALGÚN DATO, PEDISELO AL ORGANIZADOR DE LA LIGA O AL ADMINISTRADOR.
             </div>
           )}
 
           <div className="team-tabs" role="tablist">
-            {[["a", match.equipo_a_id, COLOR_A], ["b", match.equipo_b_id, COLOR_B]].map(([k, tid, col]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            {[
+              ["a", match.equipo_a_id, COLOR_A],
+              ["b", match.equipo_b_id, COLOR_B],
+            ].map(([k, tid, col]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
                 className="font-display"
-                style={{ flex: 1, minWidth: 0, minHeight: 44, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", padding: "0 10px", fontWeight: 800, textTransform: "uppercase", cursor: "pointer", border: tab === k ? `1px solid ${col.ring}` : `1px solid ${LINE}`, background: tab === k ? col.bg : SURFACE, color: tab === k ? col.text : MUTED }}>
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  minHeight: 44,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  padding: "0 10px",
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  cursor: "pointer",
+                  border: tab === k ? `1px solid ${col.ring}` : `1px solid ${LINE}`,
+                  background: tab === k ? col.bg : SURFACE,
+                  color: tab === k ? col.text : MUTED,
+                }}
+              >
                 {teamName(db, tid)}
               </button>
             ))}
@@ -1155,12 +1763,52 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
 
           <div className="grid gap-6 lg:grid-cols-2" style={{ alignItems: "start" }}>
             <div className="team-panel" data-active={tab === "a"}>
-              <LiveTeamPanel db={db} match={match} teamId={match.equipo_a_id} equipoKey="a" color={COLOR_A} readOnly={finalized || !canEdit} canAddPlayers={canEdit} isAdmin={gestionaLiga}
-                getStat={getStat} bump={bump} entrar={entrar} mandarABanca={mandarABanca} revertirExpulsion={revertirExpulsion} ajustarCambios={ajustarCambios} onEditDorsal={setDorsalTarget} setView={setView} setToast={setToast} rotarZonas={rotarZonas} moverZona={moverZona} setSexo={setSexo} />
+              <LiveTeamPanel
+                db={db}
+                match={match}
+                teamId={match.equipo_a_id}
+                equipoKey="a"
+                color={COLOR_A}
+                readOnly={finalized || !canEdit}
+                canAddPlayers={canEdit}
+                isAdmin={gestionaLiga}
+                getStat={getStat}
+                bump={bump}
+                entrar={entrar}
+                mandarABanca={mandarABanca}
+                revertirExpulsion={revertirExpulsion}
+                ajustarCambios={ajustarCambios}
+                onEditDorsal={setDorsalTarget}
+                setView={setView}
+                setToast={setToast}
+                rotarZonas={rotarZonas}
+                moverZona={moverZona}
+                setSexo={setSexo}
+              />
             </div>
             <div className="team-panel" data-active={tab === "b"}>
-              <LiveTeamPanel db={db} match={match} teamId={match.equipo_b_id} equipoKey="b" color={COLOR_B} readOnly={finalized || !canEdit} canAddPlayers={canEdit} isAdmin={gestionaLiga}
-                getStat={getStat} bump={bump} entrar={entrar} mandarABanca={mandarABanca} revertirExpulsion={revertirExpulsion} ajustarCambios={ajustarCambios} onEditDorsal={setDorsalTarget} setView={setView} setToast={setToast} rotarZonas={rotarZonas} moverZona={moverZona} setSexo={setSexo} />
+              <LiveTeamPanel
+                db={db}
+                match={match}
+                teamId={match.equipo_b_id}
+                equipoKey="b"
+                color={COLOR_B}
+                readOnly={finalized || !canEdit}
+                canAddPlayers={canEdit}
+                isAdmin={gestionaLiga}
+                getStat={getStat}
+                bump={bump}
+                entrar={entrar}
+                mandarABanca={mandarABanca}
+                revertirExpulsion={revertirExpulsion}
+                ajustarCambios={ajustarCambios}
+                onEditDorsal={setDorsalTarget}
+                setView={setView}
+                setToast={setToast}
+                rotarZonas={rotarZonas}
+                moverZona={moverZona}
+                setSexo={setSexo}
+              />
             </div>
           </div>
         </>
@@ -1169,12 +1817,33 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
       <div style={{ marginTop: 32, display: "flex", justifyContent: "center" }}>
         {!canEdit ? null : finalized ? (
           gestionaLiga ? (
-            <button type="button" onClick={reabrir} style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 8, padding: "12px 20px" }}>
+            <button
+              type="button"
+              onClick={reabrir}
+              style={{
+                ...btnGhost,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "12px 20px",
+              }}
+            >
               <Unlock size={16} /> Reabrir para corregir estadísticas
             </button>
           ) : null
         ) : enCurso ? (
-          <button type="button" onClick={() => setConfirmOpen(true)} style={{ ...btnDanger, display: "flex", alignItems: "center", gap: 8, padding: "14px 24px", fontSize: 13 }}>
+          <button
+            type="button"
+            onClick={() => setConfirmOpen(true)}
+            style={{
+              ...btnDanger,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "14px 24px",
+              fontSize: 13,
+            }}
+          >
             <Trophy size={16} /> Finalizar partido
           </button>
         ) : null}
@@ -1182,34 +1851,86 @@ function MatchView({ db, commit, matchId, setView, canEdit, isAdmin, isLigaOrgan
 
       {confirmOpen && (
         <Modal onClose={() => setConfirmOpen(false)}>
-          <h3 className="font-display" style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>¿Finalizar el partido?</h3>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            ¿Finalizar el partido?
+          </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
             {gestionaLiga
               ? "Las estadísticas quedarán guardadas en Supabase. Si necesitás corregir algo más adelante, vas a poder reabrirlo desde esta pantalla."
               : "Las estadísticas quedarán cerradas oficialmente. Una vez finalizado, solo el organizador o administrador podrá reabrirlo."}
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-            <button type="button" onClick={() => setConfirmOpen(false)} style={btnGhost}>Cancelar</button>
-            <button type="button" onClick={finalize} style={btnDanger}>Finalizar partido</button>
+            <button type="button" onClick={() => setConfirmOpen(false)} style={btnGhost}>
+              Cancelar
+            </button>
+            <button type="button" onClick={finalize} style={btnDanger}>
+              Finalizar partido
+            </button>
           </div>
         </Modal>
       )}
       {dorsalTarget && (
-        <DorsalModal player={dorsalTarget} habitual={dorsalTarget.numero} actual={db.stats.find((st) => st.partido_id === matchId && st.jugador_id === dorsalTarget.id)?.dorsal ?? null}
-          otros={otrosDe(dorsalTarget)} onClose={() => setDorsalTarget(null)}
-          onSave={(d) => { setDorsal(dorsalTarget.id, d); setDorsalTarget(null); }} />
+        <DorsalModal
+          player={dorsalTarget}
+          habitual={dorsalTarget.numero}
+          actual={
+            db.stats.find((st) => st.partido_id === matchId && st.jugador_id === dorsalTarget.id)
+              ?.dorsal ?? null
+          }
+          otros={otrosDe(dorsalTarget)}
+          onClose={() => setDorsalTarget(null)}
+          onSave={(d) => {
+            setDorsal(dorsalTarget.id, d);
+            setDorsalTarget(null);
+          }}
+        />
       )}
-      {editOpen && <EditMatchModal db={db} match={match} commit={commit} onClose={() => setEditOpen(false)} onReopen={reabrir} isAdmin={gestionaLiga} setToast={setToast}/>}
-      {deleteOpen && gestionaLiga && <DeleteMatchModal db={db} match={match} commit={commit} onClose={() => setDeleteOpen(false)} afterDelete={() => setView({ name: "matches" })} />}
+      {editOpen && (
+        <EditMatchModal
+          db={db}
+          match={match}
+          commit={commit}
+          onClose={() => setEditOpen(false)}
+          onReopen={reabrir}
+          isAdmin={gestionaLiga}
+          setToast={setToast}
+        />
+      )}
+      {deleteOpen && gestionaLiga && (
+        <DeleteMatchModal
+          db={db}
+          match={match}
+          commit={commit}
+          onClose={() => setDeleteOpen(false)}
+          afterDelete={() => setView({ name: "matches" })}
+        />
+      )}
     </div>
   );
 }
 
 function Tarjetas({ s }) {
   if (!s.amarillas && !s.rojas) return null;
-  const carta = (bg, k) => <span key={k} style={{ display: "inline-block", width: 8, height: 12, background: bg, border: "1px solid rgba(255,255,255,0.3)" }} />;
+  const carta = (bg, k) => (
+    <span
+      key={k}
+      style={{
+        display: "inline-block",
+        width: 8,
+        height: 12,
+        background: bg,
+        border: "1px solid rgba(255,255,255,0.3)",
+      }}
+    />
+  );
   return (
-    <span style={{ display: "inline-flex", gap: 3, marginLeft: 6, verticalAlign: "middle" }} aria-label={`${s.amarillas} amarilla(s), ${s.rojas} roja(s)`}>
+    <span
+      style={{ display: "inline-flex", gap: 3, marginLeft: 6, verticalAlign: "middle" }}
+      aria-label={`${s.amarillas} amarilla(s), ${s.rojas} roja(s)`}
+    >
       {Array.from({ length: s.amarillas }, (_, i) => carta("#FACC15", `a${i}`))}
       {Array.from({ length: s.rojas }, (_, i) => carta("#EF4444", `r${i}`))}
     </span>
@@ -1236,7 +1957,19 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
     border: cambiado ? `1px solid ${GOLD}` : `1px solid ${LINE}`,
   };
   return (
-    <div onClick={onSelect} tabIndex={onSelect ? 0 : undefined} onKeyDown={onSelect ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); } } : undefined}
+    <div
+      onClick={onSelect}
+      tabIndex={onSelect ? 0 : undefined}
+      onKeyDown={
+        onSelect
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelect();
+              }
+            }
+          : undefined
+      }
       style={{
         display: "flex",
         alignItems: "center",
@@ -1247,18 +1980,58 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
         opacity: atenuado ? 0.65 : 1,
         border: selected ? `1px solid ${FLUOR}` : `1px solid ${LINE}`,
         background: selected ? ELEVATED : INK,
-      }}>
+      }}
+    >
       {onEditDorsal ? (
-        <button type="button" onClick={(e) => { e.stopPropagation(); onEditDorsal(p); }} title="Cambiar el dorsal solo en este partido" aria-label={`Dorsal de ${verNombre(p.nombre)}: tocar para cambiarlo`} style={{ ...badge, cursor: "pointer" }}>{dorsal ?? "–"}</button>
-      ) : <span style={badge}>{dorsal ?? "–"}</span>}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEditDorsal(p);
+          }}
+          title="Cambiar el dorsal solo en este partido"
+          aria-label={`Dorsal de ${verNombre(p.nombre)}: tocar para cambiarlo`}
+          style={{ ...badge, cursor: "pointer" }}
+        >
+          {dorsal ?? "–"}
+        </button>
+      ) : (
+        <span style={badge}>{dorsal ?? "–"}</span>
+      )}
       <div style={{ minWidth: 0, flex: 1 }}>
-        <p style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14, fontWeight: 700, color: TEXT }}>
-          {SEXO[p.sexo] && <span aria-label={SEXO[p.sexo].nombre} style={{ marginRight: 5, color: SEXO[p.sexo].color, fontWeight: 800 }}>{SEXO[p.sexo].sim}</span>}
+        <p
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontSize: 14,
+            fontWeight: 700,
+            color: TEXT,
+          }}
+        >
+          {SEXO[p.sexo] && (
+            <span
+              aria-label={SEXO[p.sexo].nombre}
+              style={{ marginRight: 5, color: SEXO[p.sexo].color, fontWeight: 800 }}
+            >
+              {SEXO[p.sexo].sim}
+            </span>
+          )}
           {verNombre(p.nombre)}
           <Tarjetas s={s} />
         </p>
-        <p className="font-mono-tech tabular-nums" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, color: MUTED }}>
-          {cambiado ? `hab. ${p.numero ?? "–"} · ` : ""}{resumenStats(s)}
+        <p
+          className="font-mono-tech tabular-nums"
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontSize: 11,
+            color: MUTED,
+          }}
+        >
+          {cambiado ? `hab. ${p.numero ?? "–"} · ` : ""}
+          {resumenStats(s)}
         </p>
       </div>
       {right}
@@ -1267,9 +2040,26 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
 }
 
 function LiveTeamPanel({
-  db, match, teamId, equipoKey, color, readOnly, canAddPlayers, isAdmin,
-  getStat, bump, entrar, mandarABanca, revertirExpulsion,
-  ajustarCambios, onEditDorsal, setView, setToast, rotarZonas, moverZona, setSexo
+  db,
+  match,
+  teamId,
+  equipoKey,
+  color,
+  readOnly,
+  canAddPlayers,
+  isAdmin,
+  getStat,
+  bump,
+  entrar,
+  mandarABanca,
+  revertirExpulsion,
+  ajustarCambios,
+  onEditDorsal,
+  setView,
+  setToast,
+  rotarZonas,
+  moverZona,
+  setSexo,
 }) {
   const [selId, setSelId] = useState(null);
   const [corregir, setCorregir] = useState(false);
@@ -1291,8 +2081,13 @@ function LiveTeamPanel({
   const defensa = enCancha.filter((x) => x.s.zona === "defensa");
   const sinZona = enCancha.filter((x) => x.s.zona !== "ataque" && x.s.zona !== "defensa");
   const tot = info.reduce(
-    (a, x) => ({ fp: a.fp + x.s.free_pass, pen: a.pen + x.s.penales, am: a.am + x.s.amarillas, ro: a.ro + x.s.rojas }),
-    { fp: 0, pen: 0, am: 0, ro: 0 }
+    (a, x) => ({
+      fp: a.fp + x.s.free_pass,
+      pen: a.pen + x.s.penales,
+      am: a.am + x.s.amarillas,
+      ro: a.ro + x.s.rojas,
+    }),
+    { fp: 0, pen: 0, am: 0, ro: 0 },
   );
 
   const teamPuntos = info.reduce((sum, x) => sum + x.s.puntos, 0);
@@ -1347,26 +2142,69 @@ function LiveTeamPanel({
     }
   };
 
-  const chico = { display: "flex", alignItems: "center", justifyContent: "center", height: 30, width: 30, border: `1px solid ${LINE}`, background: SURFACE, color: TEXT, cursor: "pointer" };
+  const chico = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    height: 30,
+    width: 30,
+    border: `1px solid ${LINE}`,
+    background: SURFACE,
+    color: TEXT,
+    cursor: "pointer",
+  };
 
   const filaEnCancha = (x) => (
-    <FilaJugador key={x.p.id} p={x.p} s={x.s} color={color} selected={sel?.p.id === x.p.id}
-      onSelect={readOnly ? undefined : () => setSelId(sel?.p.id === x.p.id ? null : x.p.id)} onEditDorsal={readOnly ? undefined : onEditDorsal}
-      right={readOnly ? null : (
-        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-          <button type="button" aria-label={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"} a ${verNombre(x.p.nombre)}`} title={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"}`} onClick={(e) => { e.stopPropagation(); moverZona(x.p.id); }} style={chico}><ArrowUpDown size={14} /></button>
-          <button
-            type="button"
-            aria-label={`Cambiar a ${verNombre(x.p.nombre)}`}
-            title="Enviar a la banca y pedir reemplazo"
-            onClick={(e) => { e.stopPropagation(); iniciarCambio(x); }}
-            className="font-mono-tech"
-            style={{ height: 30, padding: "0 8px", border: `1px solid ${LINE}`, background: ELEVATED, color: FLUOR, fontSize: 10, fontWeight: 800, textTransform: "uppercase", cursor: "pointer" }}
-          >
-            CAMBIO
-          </button>
-        </span>
-      )} />
+    <FilaJugador
+      key={x.p.id}
+      p={x.p}
+      s={x.s}
+      color={color}
+      selected={sel?.p.id === x.p.id}
+      onSelect={readOnly ? undefined : () => setSelId(sel?.p.id === x.p.id ? null : x.p.id)}
+      onEditDorsal={readOnly ? undefined : onEditDorsal}
+      right={
+        readOnly ? null : (
+          <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+            <button
+              type="button"
+              aria-label={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"} a ${verNombre(x.p.nombre)}`}
+              title={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                moverZona(x.p.id);
+              }}
+              style={chico}
+            >
+              <ArrowUpDown size={14} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Cambiar a ${verNombre(x.p.nombre)}`}
+              title="Enviar a la banca y pedir reemplazo"
+              onClick={(e) => {
+                e.stopPropagation();
+                iniciarCambio(x);
+              }}
+              className="font-mono-tech"
+              style={{
+                height: 30,
+                padding: "0 8px",
+                border: `1px solid ${LINE}`,
+                background: ELEVATED,
+                color: FLUOR,
+                fontSize: 10,
+                fontWeight: 800,
+                textTransform: "uppercase",
+                cursor: "pointer",
+              }}
+            >
+              CAMBIO
+            </button>
+          </span>
+        )
+      }
+    />
   );
 
   const bloque = (titulo, lista, conTope = true) => {
@@ -1376,11 +2214,33 @@ function LiveTeamPanel({
     const excedido = lista.length > POR_ZONA || v > POR_SEXO || m > POR_SEXO;
     return (
       <div key={titulo}>
-        <p className="font-mono-tech tabular-nums" style={{ margin: "2px 2px 6px", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: MUTED }}>
-          <span>{titulo}{conTope ? ` (${lista.length}/${POR_ZONA})` : ""}</span>
-          {conTope && <span style={{ color: excedido ? RED : completo ? FLUOR : MUTED }}>{SEXO.varon.sim} {v}/{POR_SEXO} · {SEXO.mujer.sim} {m}/{POR_SEXO}</span>}
+        <p
+          className="font-mono-tech tabular-nums"
+          style={{
+            margin: "2px 2px 6px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            color: MUTED,
+          }}
+        >
+          <span>
+            {titulo}
+            {conTope ? ` (${lista.length}/${POR_ZONA})` : ""}
+          </span>
+          {conTope && (
+            <span style={{ color: excedido ? RED : completo ? FLUOR : MUTED }}>
+              {SEXO.varon.sim} {v}/{POR_SEXO} · {SEXO.mujer.sim} {m}/{POR_SEXO}
+            </span>
+          )}
         </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{lista.map(filaEnCancha)}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {lista.map(filaEnCancha)}
+        </div>
       </div>
     );
   };
@@ -1389,38 +2249,137 @@ function LiveTeamPanel({
   const mismoSexoEntra = (x) => !entraJugador?.sexo || !x.p.sexo || x.p.sexo === entraJugador.sexo;
   const candidatosSalida = verTodos ? enCancha : enCancha.filter(mismoSexoEntra);
 
-  const suplentesHabilitados = resto.filter((x) => !estaExpulsado(x.s) && x.p.id !== cambioPendiente?.sale.id);
-  const mismoSexoCambio = (x) => !cambioPendiente?.sale.sexo || !x.p.sexo || x.p.sexo === cambioPendiente.sale.sexo;
-  const candidatosIngreso = verTodos ? suplentesHabilitados : suplentesHabilitados.filter(mismoSexoCambio);
+  const suplentesHabilitados = resto.filter(
+    (x) => !estaExpulsado(x.s) && x.p.id !== cambioPendiente?.sale.id,
+  );
+  const mismoSexoCambio = (x) =>
+    !cambioPendiente?.sale.sexo || !x.p.sexo || x.p.sexo === cambioPendiente.sale.sexo;
+  const candidatosIngreso = verTodos
+    ? suplentesHabilitados
+    : suplentesHabilitados.filter(mismoSexoCambio);
 
   return (
     <div style={{ border: `1px solid ${LINE}`, background: SURFACE }}>
-      <div style={{ borderBottom: `1px solid ${LINE}`, padding: "12px 14px", background: color.bg }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <h3 className="font-display" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 18, fontWeight: 900, textTransform: "uppercase", color: color.text }}>{teamName(db, teamId)}</h3>
-          <span className="font-mono-tech tabular-nums" style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: enCancha.length < EN_CANCHA && enCancha.length > 0 ? GOLD : color.text }}>
+      <div
+        style={{ borderBottom: `1px solid ${LINE}`, padding: "12px 14px", background: color.bg }}
+      >
+        <div
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+        >
+          <h3
+            className="font-display"
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 18,
+              fontWeight: 900,
+              textTransform: "uppercase",
+              color: color.text,
+            }}
+          >
+            {teamName(db, teamId)}
+          </h3>
+          <span
+            className="font-mono-tech tabular-nums"
+            style={{
+              flexShrink: 0,
+              fontSize: 11,
+              fontWeight: 700,
+              color: enCancha.length < EN_CANCHA && enCancha.length > 0 ? GOLD : color.text,
+            }}
+          >
             CANCHA {enCancha.length}/{EN_CANCHA}
           </span>
         </div>
-        <div className="font-mono-tech tabular-nums" style={{ marginTop: 8, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 11, color: TEXT }}>
+        <div
+          className="font-mono-tech tabular-nums"
+          style={{
+            marginTop: 8,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            fontSize: 11,
+            color: TEXT,
+          }}
+        >
           <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            CAMBIOS <strong style={{ color: cambios > MAX_CAMBIOS ? RED : FLUOR }}>{cambios}/{MAX_CAMBIOS}</strong>
-            {!readOnly && <>
-              <button type="button" aria-label="Restar un cambio" disabled={cambios === 0} onClick={() => ajustarCambios(equipoKey, -1)} style={{ ...chico, opacity: cambios === 0 ? 0.35 : 1 }}><Minus size={13} /></button>
-              <button type="button" aria-label="Sumar un cambio" onClick={() => ajustarCambios(equipoKey, 1)} style={chico}><Plus size={13} /></button>
-            </>}
+            CAMBIOS{" "}
+            <strong style={{ color: cambios > MAX_CAMBIOS ? RED : FLUOR }}>
+              {cambios}/{MAX_CAMBIOS}
+            </strong>
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Restar un cambio"
+                  disabled={cambios === 0}
+                  onClick={() => ajustarCambios(equipoKey, -1)}
+                  style={{ ...chico, opacity: cambios === 0 ? 0.35 : 1 }}
+                >
+                  <Minus size={13} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Sumar un cambio"
+                  onClick={() => ajustarCambios(equipoKey, 1)}
+                  style={chico}
+                >
+                  <Plus size={13} />
+                </button>
+              </>
+            )}
           </span>
-          <span style={{ whiteSpace: "nowrap" }}>FP {tot.fp} · PEN {tot.pen} · 🟨 {tot.am} · 🟥 {tot.ro}</span>
+          <span style={{ whiteSpace: "nowrap" }}>
+            FP {tot.fp} · PEN {tot.pen} · 🟨 {tot.am} · 🟥 {tot.ro}
+          </span>
         </div>
         {!readOnly && (
           <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
             {enCancha.length > 0 && (
-              <button type="button" onClick={() => rotarZonas(teamId)} className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 6, minHeight: 34, border: `1px solid ${color.ring}`, background: INK, padding: "0 12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: color.text, cursor: "pointer" }}>
+              <button
+                type="button"
+                onClick={() => rotarZonas(teamId)}
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  minHeight: 34,
+                  border: `1px solid ${color.ring}`,
+                  background: INK,
+                  padding: "0 12px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  color: color.text,
+                  cursor: "pointer",
+                }}
+              >
                 <Repeat size={14} /> ROTAR ZONAS (ATAQUE ⇄ DEFENSA)
               </button>
             )}
             {canAddPlayers && (
-              <button type="button" onClick={() => setView({ name: "teams", teamId })} className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 34, border: `1px solid ${LINE}`, background: SURFACE, padding: "0 10px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: MUTED, cursor: "pointer" }}>
+              <button
+                type="button"
+                onClick={() => setView({ name: "teams", teamId })}
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 5,
+                  minHeight: 34,
+                  border: `1px solid ${LINE}`,
+                  background: SURFACE,
+                  padding: "0 10px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  color: MUTED,
+                  cursor: "pointer",
+                }}
+              >
                 <UserPlus size={13} /> + JUGADOR
               </button>
             )}
@@ -1430,14 +2389,28 @@ function LiveTeamPanel({
 
       {players.length === 0 ? (
         <div style={{ padding: 16 }}>
-          <EmptyState text="Este equipo todavía no tiene jugadores cargados."
-            action={canAddPlayers ? <button type="button" onClick={() => setView({ name: "teams", teamId })} style={{ ...btnPrimary, marginTop: 12 }}>Agregar jugadores</button> : null} />
+          <EmptyState
+            text="Este equipo todavía no tiene jugadores cargados."
+            action={
+              canAddPlayers ? (
+                <button
+                  type="button"
+                  onClick={() => setView({ name: "teams", teamId })}
+                  style={{ ...btnPrimary, marginTop: 12 }}
+                >
+                  Agregar jugadores
+                </button>
+              ) : null
+            }
+          />
         </div>
       ) : (
         <div style={{ padding: 12 }}>
           {enCancha.length === 0 && !readOnly && (
             <p style={{ padding: "4px 2px 12px", fontSize: 13, color: MUTED }}>
-              Elegí quiénes arrancan: tocá <strong style={{ color: TEXT }}>ENTRAR</strong> en los jugadores del banco (hasta {EN_CANCHA}: {POR_SEXO} varones y {POR_SEXO} mujeres por zona).
+              Elegí quiénes arrancan: tocá <strong style={{ color: TEXT }}>ENTRAR</strong> en los
+              jugadores del banco (hasta {EN_CANCHA}: {POR_SEXO} varones y {POR_SEXO} mujeres por
+              zona).
             </p>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -1448,44 +2421,149 @@ function LiveTeamPanel({
 
           {readOnly ? (
             <>
-              {resto.some((x) => x.jugo) && <p className="font-mono-tech" style={{ margin: "14px 2px 6px", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: MUTED }}>JUGARON</p>}
+              {resto.some((x) => x.jugo) && (
+                <p
+                  className="font-mono-tech"
+                  style={{
+                    margin: "14px 2px 6px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    textTransform: "uppercase",
+                    color: MUTED,
+                  }}
+                >
+                  JUGARON
+                </p>
+              )}
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {resto.filter((x) => x.jugo).map((x) => <FilaJugador key={x.p.id} p={x.p} s={x.s} color={color} />)}
+                {resto
+                  .filter((x) => x.jugo)
+                  .map((x) => (
+                    <FilaJugador key={x.p.id} p={x.p} s={x.s} color={color} />
+                  ))}
               </div>
-              {resto.some((x) => !x.jugo) && <p style={{ margin: "14px 2px 0", fontSize: 12, color: MUTED }}>No jugaron: {resto.filter((x) => !x.jugo).map((x) => verNombre(x.p.nombre)).join(" · ")}</p>}
+              {resto.some((x) => !x.jugo) && (
+                <p style={{ margin: "14px 2px 0", fontSize: 12, color: MUTED }}>
+                  No jugaron:{" "}
+                  {resto
+                    .filter((x) => !x.jugo)
+                    .map((x) => verNombre(x.p.nombre))
+                    .join(" · ")}
+                </p>
+              )}
             </>
           ) : (
             <>
-              <p className="font-mono-tech" style={{ margin: "16px 2px 6px", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: MUTED }}>BANCO ({resto.length})</p>
+              <p
+                className="font-mono-tech"
+                style={{
+                  margin: "16px 2px 6px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.06em",
+                  textTransform: "uppercase",
+                  color: MUTED,
+                }}
+              >
+                BANCO ({resto.length})
+              </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {resto.map((x) => {
                   const expulsado = estaExpulsado(x.s);
                   const motivoExp = x.s.rojas > 0 ? "EXPULSADO (🟥)" : "EXPULSADO (2🟨)";
                   return (
-                    <FilaJugador key={x.p.id} p={x.p} s={x.s} color={color} atenuado={expulsado} onEditDorsal={onEditDorsal}
-                      right={expulsado
-                        ? (
-                          <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                            <span className="font-mono-tech" style={{ padding: "0 4px", fontSize: 10, fontWeight: 800, color: RED }}>{motivoExp}</span>
+                    <FilaJugador
+                      key={x.p.id}
+                      p={x.p}
+                      s={x.s}
+                      color={color}
+                      atenuado={expulsado}
+                      onEditDorsal={onEditDorsal}
+                      right={
+                        expulsado ? (
+                          <span
+                            style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                          >
+                            <span
+                              className="font-mono-tech"
+                              style={{
+                                padding: "0 4px",
+                                fontSize: 10,
+                                fontWeight: 800,
+                                color: RED,
+                              }}
+                            >
+                              {motivoExp}
+                            </span>
                             <button
                               type="button"
                               onClick={() => revertirExpulsion(x.p.id)}
                               title="Revertir expulsión y reincorporar"
                               className="font-mono-tech"
-                              style={{ display: "flex", alignItems: "center", gap: 4, minHeight: 32, padding: "0 8px", border: `1px solid ${GOLD}`, background: `${GOLD}18`, color: GOLD, fontSize: 10, fontWeight: 800, textTransform: "uppercase", cursor: "pointer" }}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 4,
+                                minHeight: 32,
+                                padding: "0 8px",
+                                border: `1px solid ${GOLD}`,
+                                background: `${GOLD}18`,
+                                color: GOLD,
+                                fontSize: 10,
+                                fontWeight: 800,
+                                textTransform: "uppercase",
+                                cursor: "pointer",
+                              }}
                             >
                               <RotateCcw size={12} /> REVERTIR
                             </button>
                           </span>
-                        )
-                        : (
-                          <span style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                            {isAdmin && !x.p.sexo && ["varon", "mujer"].map((k) => (
-                              <button key={k} type="button" aria-label={`Es ${SEXO[k].nombre.toLowerCase()}`} title={`Marcar como ${SEXO[k].nombre.toLowerCase()}`} onClick={() => setSexo(x.p.id, k)} style={{ ...chico, color: SEXO[k].color, fontSize: 15, fontWeight: 800 }}>{SEXO[k].sim}</button>
-                            ))}
-                            <button type="button" onClick={() => pedirEntrada(x)} className="font-mono-tech" style={{ minHeight: 36, border: "none", padding: "0 12px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", color: "white", background: color.bar, cursor: "pointer" }}>ENTRAR</button>
+                        ) : (
+                          <span
+                            style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+                          >
+                            {isAdmin &&
+                              !x.p.sexo &&
+                              ["varon", "mujer"].map((k) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  aria-label={`Es ${SEXO[k].nombre.toLowerCase()}`}
+                                  title={`Marcar como ${SEXO[k].nombre.toLowerCase()}`}
+                                  onClick={() => setSexo(x.p.id, k)}
+                                  style={{
+                                    ...chico,
+                                    color: SEXO[k].color,
+                                    fontSize: 15,
+                                    fontWeight: 800,
+                                  }}
+                                >
+                                  {SEXO[k].sim}
+                                </button>
+                              ))}
+                            <button
+                              type="button"
+                              onClick={() => pedirEntrada(x)}
+                              className="font-mono-tech"
+                              style={{
+                                minHeight: 36,
+                                border: "none",
+                                padding: "0 12px",
+                                fontSize: 11,
+                                fontWeight: 800,
+                                textTransform: "uppercase",
+                                color: "white",
+                                background: color.bar,
+                                cursor: "pointer",
+                              }}
+                            >
+                              ENTRAR
+                            </button>
                           </span>
-                        )} />
+                        )
+                      }
+                    />
                   );
                 })}
               </div>
@@ -1495,18 +2573,71 @@ function LiveTeamPanel({
       )}
 
       {!readOnly && players.length > 0 && (
-        <div style={{ position: "sticky", bottom: 0, zIndex: 20, borderTop: `1px solid ${LINE}`, background: SURFACE, padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-            <p className="font-mono-tech" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: sel ? FLUOR : MUTED }}>
-              {sel ? <><strong>#{dorsalDe(sel)}</strong> · {verNombre(sel.p.nombre)}</> : "[SELECCIONÁ UN JUGADOR EN CANCHA]"}
+        <div
+          style={{
+            position: "sticky",
+            bottom: 0,
+            zIndex: 20,
+            borderTop: `1px solid ${LINE}`,
+            background: SURFACE,
+            padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 8,
+            }}
+          >
+            <p
+              className="font-mono-tech"
+              style={{
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontSize: 12,
+                color: sel ? FLUOR : MUTED,
+              }}
+            >
+              {sel ? (
+                <>
+                  <strong>#{dorsalDe(sel)}</strong> · {verNombre(sel.p.nombre)}
+                </>
+              ) : (
+                "[SELECCIONÁ UN JUGADOR EN CANCHA]"
+              )}
             </p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-              <span className="font-mono-tech tabular-nums" title="Asistencias registradas / Goles del equipo" style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : FLUOR }}>
+              <span
+                className="font-mono-tech tabular-nums"
+                title="Asistencias registradas / Goles del equipo"
+                style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : FLUOR }}
+              >
                 ASIST {teamAsistencias}/{teamPuntos}
               </span>
-              <button type="button" disabled={!sel} aria-pressed={corregir} onClick={() => setCorregir(!corregir)}
+              <button
+                type="button"
+                disabled={!sel}
+                aria-pressed={corregir}
+                onClick={() => setCorregir(!corregir)}
                 className="font-mono-tech"
-                style={{ minHeight: 32, padding: "0 10px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", cursor: sel ? "pointer" : "default", opacity: sel ? 1 : 0.35, border: corregir ? `1px solid ${RED}` : `1px solid ${LINE}`, background: corregir ? "#3A1212" : INK, color: corregir ? RED : TEXT }}>
+                style={{
+                  minHeight: 32,
+                  padding: "0 10px",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  cursor: sel ? "pointer" : "default",
+                  opacity: sel ? 1 : 0.35,
+                  border: corregir ? `1px solid ${RED}` : `1px solid ${LINE}`,
+                  background: corregir ? "#3A1212" : INK,
+                  color: corregir ? RED : TEXT,
+                }}
+              >
                 − CORREGIR
               </button>
             </div>
@@ -1516,15 +2647,79 @@ function LiveTeamPanel({
               const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
               const disabledBtn = !sel || bloqueadoAsist;
               const isGol = !corregir && a.tono === "gol";
-              const bg = corregir ? "#2E1111" : isGol ? FLUOR : a.tono === "amarilla" ? "#332B00" : a.tono === "roja" ? "#331111" : a.tono === "falta" ? "#2E200B" : INK;
-              const borde = corregir ? RED : isGol ? FLUOR : a.tono === "amarilla" ? "#EAB308" : a.tono === "roja" ? RED : LINE;
-              const fg = isGol ? INK : a.tono === "amarilla" ? "#FACC15" : a.tono === "roja" ? RED : TEXT;
+              const bg = corregir
+                ? "#2E1111"
+                : isGol
+                  ? FLUOR
+                  : a.tono === "amarilla"
+                    ? "#332B00"
+                    : a.tono === "roja"
+                      ? "#331111"
+                      : a.tono === "falta"
+                        ? "#2E200B"
+                        : INK;
+              const borde = corregir
+                ? RED
+                : isGol
+                  ? FLUOR
+                  : a.tono === "amarilla"
+                    ? "#EAB308"
+                    : a.tono === "roja"
+                      ? RED
+                      : LINE;
+              const fg = isGol
+                ? INK
+                : a.tono === "amarilla"
+                  ? "#FACC15"
+                  : a.tono === "roja"
+                    ? RED
+                    : TEXT;
               return (
-                <button key={a.id} type="button" disabled={disabledBtn} onClick={() => aplicar(a)}
-                  title={bloqueadoAsist ? "No puede haber más asistencias que puntos del equipo" : undefined}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minHeight: 52, minWidth: 0, padding: "4px 2px", border: `1px solid ${borde}`, background: bg, color: fg, cursor: disabledBtn ? "default" : "pointer", opacity: disabledBtn ? 0.35 : 1, touchAction: "manipulation" }}>
-                  <span className="font-mono-tech" style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", whiteSpace: "nowrap" }}>{corregir ? "− " : ""}{a.label}</span>
-                  <span className="font-mono-tech tabular-nums" style={{ fontSize: 16, fontWeight: 800 }}>{sel ? a.val(sel.s) : "–"}</span>
+                <button
+                  key={a.id}
+                  type="button"
+                  disabled={disabledBtn}
+                  onClick={() => aplicar(a)}
+                  title={
+                    bloqueadoAsist
+                      ? "No puede haber más asistencias que puntos del equipo"
+                      : undefined
+                  }
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 2,
+                    minHeight: 52,
+                    minWidth: 0,
+                    padding: "4px 2px",
+                    border: `1px solid ${borde}`,
+                    background: bg,
+                    color: fg,
+                    cursor: disabledBtn ? "default" : "pointer",
+                    opacity: disabledBtn ? 0.35 : 1,
+                    touchAction: "manipulation",
+                  }}
+                >
+                  <span
+                    className="font-mono-tech"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {corregir ? "− " : ""}
+                    {a.label}
+                  </span>
+                  <span
+                    className="font-mono-tech tabular-nums"
+                    style={{ fontSize: 16, fontWeight: 800 }}
+                  >
+                    {sel ? a.val(sel.s) : "–"}
+                  </span>
                 </button>
               );
             })}
@@ -1534,22 +2729,58 @@ function LiveTeamPanel({
 
       {cambioPendiente && (
         <Modal onClose={() => {}} disableBackdropClose>
-          <div className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 800, color: FLUOR, marginBottom: 4 }}>
+          <div
+            className="font-mono-tech"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 11,
+              fontWeight: 800,
+              color: FLUOR,
+              marginBottom: 4,
+            }}
+          >
             <AlertTriangle size={14} />
             <span>SUSTITUCIÓN EN CURSO</span>
           </div>
-          <h3 className="font-display" style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
             Salió {verNombre(cambioPendiente.sale.nombre)}
           </h3>
           <p style={{ marginBottom: 10, fontSize: 13, color: MUTED }}>
-            Pasó a la banca{cambioPendiente.zona ? <> desde <strong style={{ color: TEXT, textTransform: "uppercase" }}>{cambioPendiente.zona}</strong></> : ""}. Elegí qué jugador ingresa en su lugar:
+            Pasó a la banca
+            {cambioPendiente.zona ? (
+              <>
+                {" "}
+                desde{" "}
+                <strong style={{ color: TEXT, textTransform: "uppercase" }}>
+                  {cambioPendiente.zona}
+                </strong>
+              </>
+            ) : (
+              ""
+            )}
+            . Elegí qué jugador ingresa en su lugar:
           </p>
 
           {suplentesHabilitados.length === 0 ? (
-            <div style={{ border: `1px solid ${GOLD}`, background: `${GOLD}18`, padding: 12, marginBottom: 14 }}>
-              <p className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800, color: GOLD }}>SIN SUPLENTES DISPONIBLES</p>
+            <div
+              style={{
+                border: `1px solid ${GOLD}`,
+                background: `${GOLD}18`,
+                padding: 12,
+                marginBottom: 14,
+              }}
+            >
+              <p className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800, color: GOLD }}>
+                SIN SUPLENTES DISPONIBLES
+              </p>
               <p style={{ fontSize: 13, color: TEXT, marginTop: 4 }}>
-                No quedan jugadores habilitados en la banca. El equipo continuará jugando con uno menos ({enCancha.length}/{EN_CANCHA}).
+                No quedan jugadores habilitados en la banca. El equipo continuará jugando con uno
+                menos ({enCancha.length}/{EN_CANCHA}).
               </p>
             </div>
           ) : (
@@ -1557,7 +2788,20 @@ function LiveTeamPanel({
               {candidatosIngreso.length < suplentesHabilitados.length && (
                 <p style={{ marginBottom: 10, fontSize: 12, color: MUTED }}>
                   Filtrado por mismo sexo ({SEXO[cambioPendiente.sale.sexo]?.sim}).{" "}
-                  <button type="button" onClick={() => setVerTodos(true)} className="font-mono-tech" style={{ border: "none", background: "transparent", padding: 0, fontWeight: 700, color: FLUOR, textDecoration: "underline", cursor: "pointer" }}>
+                  <button
+                    type="button"
+                    onClick={() => setVerTodos(true)}
+                    className="font-mono-tech"
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      padding: 0,
+                      fontWeight: 700,
+                      color: FLUOR,
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
                     VER TODOS ({suplentesHabilitados.length})
                   </button>
                 </p>
@@ -1565,19 +2809,62 @@ function LiveTeamPanel({
 
               {candidatosIngreso.length === 0 ? (
                 <p style={{ fontSize: 13, color: GOLD, marginBottom: 12 }}>
-                  No hay suplentes del mismo sexo disponibles. Tocá &quot;VER TODOS&quot; o confirmá jugar con uno menos.
+                  No hay suplentes del mismo sexo disponibles. Tocá &quot;VER TODOS&quot; o confirmá
+                  jugar con uno menos.
                 </p>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 260, overflowY: "auto", marginBottom: 14 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    maxHeight: 260,
+                    overflowY: "auto",
+                    marginBottom: 14,
+                  }}
+                >
                   {candidatosIngreso.map((x) => (
-                    <button key={x.p.id} type="button" onClick={() => confirmarIngresoCambio(x.p.id)}
-                      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 46, border: `1px solid ${LINE}`, background: INK, color: TEXT, padding: "0 12px", textAlign: "left", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                      <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>#{dorsalDe(x)}</span>
-                      <span style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {SEXO[x.p.sexo] && <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>{SEXO[x.p.sexo].sim}</span>}
+                    <button
+                      key={x.p.id}
+                      type="button"
+                      onClick={() => confirmarIngresoCambio(x.p.id)}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        minHeight: 46,
+                        border: `1px solid ${LINE}`,
+                        background: INK,
+                        color: TEXT,
+                        padding: "0 12px",
+                        textAlign: "left",
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>
+                        #{dorsalDe(x)}
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          flex: 1,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {SEXO[x.p.sexo] && (
+                          <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>
+                            {SEXO[x.p.sexo].sim}
+                          </span>
+                        )}
                         Entra {verNombre(x.p.nombre)}
                       </span>
-                      <span className="font-mono-tech" style={{ fontSize: 10, color: FLUOR }}>INGRESAR →</span>
+                      <span className="font-mono-tech" style={{ fontSize: 10, color: FLUOR }}>
+                        INGRESAR →
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -1585,16 +2872,32 @@ function LiveTeamPanel({
             </>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              borderTop: `1px solid ${LINE}`,
+              paddingTop: 12,
+            }}
+          >
             <button
               type="button"
               onClick={() => {
-                setToast?.(`${teamName(db, teamId)} continúa con ${enCancha.length} jugadores en cancha.`);
+                setToast?.(
+                  `${teamName(db, teamId)} continúa con ${enCancha.length} jugadores en cancha.`,
+                );
                 setCambioPendiente(null);
               }}
-              style={suplentesHabilitados.length === 0 ? { ...btnPrimary, width: "100%" } : { ...btnGhost, width: "100%", color: GOLD, borderColor: GOLD }}
+              style={
+                suplentesHabilitados.length === 0
+                  ? { ...btnPrimary, width: "100%" }
+                  : { ...btnGhost, width: "100%", color: GOLD, borderColor: GOLD }
+              }
             >
-              {suplentesHabilitados.length === 0 ? "CONFIRMAR JUGAR CON UNO MENOS" : `JUGAR CON UNO MENOS (${enCancha.length}/${EN_CANCHA})`}
+              {suplentesHabilitados.length === 0
+                ? "CONFIRMAR JUGAR CON UNO MENOS"
+                : `JUGAR CON UNO MENOS (${enCancha.length}/${EN_CANCHA})`}
             </button>
             <button type="button" onClick={anularCambio} style={{ ...btnGhost, width: "100%" }}>
               ANULAR CAMBIO (REINGRESAR A #{cambioPendiente.sale.numero ?? "–"})
@@ -1605,31 +2908,95 @@ function LiveTeamPanel({
 
       {entraJugador && (
         <Modal onClose={() => setEntraId(null)}>
-          <h3 className="font-display" style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>Sustitución</h3>
-          <p style={{ marginBottom: 4, fontSize: 14 }}>Entra <strong>{verNombre(entraJugador.nombre)}</strong>. ¿Quién sale?</p>
-          <p className="font-mono-tech" style={{ marginBottom: 12, fontSize: 12, color: cambios >= MAX_CAMBIOS ? RED : MUTED }}>
-            CAMBIOS: {cambios}/{MAX_CAMBIOS}{cambios >= MAX_CAMBIOS ? " (LÍMITE ALCANZADO)" : ""}
+          <h3
+            className="font-display"
+            style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            Sustitución
+          </h3>
+          <p style={{ marginBottom: 4, fontSize: 14 }}>
+            Entra <strong>{verNombre(entraJugador.nombre)}</strong>. ¿Quién sale?
+          </p>
+          <p
+            className="font-mono-tech"
+            style={{ marginBottom: 12, fontSize: 12, color: cambios >= MAX_CAMBIOS ? RED : MUTED }}
+          >
+            CAMBIOS: {cambios}/{MAX_CAMBIOS}
+            {cambios >= MAX_CAMBIOS ? " (LÍMITE ALCANZADO)" : ""}
           </p>
           {candidatosSalida.length < enCancha.length && (
             <p style={{ marginBottom: 10, fontSize: 13, color: MUTED }}>
               Filtrado por mismo sexo ({SEXO[entraJugador.sexo]?.sim}).{" "}
-              <button type="button" onClick={() => setVerTodos(true)} className="font-mono-tech" style={{ border: "none", background: "transparent", padding: 0, fontWeight: 700, color: FLUOR, textDecoration: "underline", cursor: "pointer" }}>VER TODOS</button>
+              <button
+                type="button"
+                onClick={() => setVerTodos(true)}
+                className="font-mono-tech"
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  padding: 0,
+                  fontWeight: 700,
+                  color: FLUOR,
+                  textDecoration: "underline",
+                  cursor: "pointer",
+                }}
+              >
+                VER TODOS
+              </button>
             </p>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {candidatosSalida.map((x) => (
-              <button key={x.p.id} type="button" onClick={() => { entrar(entraJugador.id, x.p.id); setSelId(entraJugador.id); setEntraId(null); }}
-                style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 46, border: `1px solid ${LINE}`, background: INK, color: TEXT, padding: "0 12px", textAlign: "left", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>#{dorsalDe(x)}</span>
-                <span style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {SEXO[x.p.sexo] && <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>{SEXO[x.p.sexo].sim}</span>}
-                  Sale {verNombre(x.p.nombre)}{x.s.zona ? ` · ${x.s.zona}` : ""}
+              <button
+                key={x.p.id}
+                type="button"
+                onClick={() => {
+                  entrar(entraJugador.id, x.p.id);
+                  setSelId(entraJugador.id);
+                  setEntraId(null);
+                }}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  minHeight: 46,
+                  border: `1px solid ${LINE}`,
+                  background: INK,
+                  color: TEXT,
+                  padding: "0 12px",
+                  textAlign: "left",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>
+                  #{dorsalDe(x)}
+                </span>
+                <span
+                  style={{
+                    minWidth: 0,
+                    flex: 1,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {SEXO[x.p.sexo] && (
+                    <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>
+                      {SEXO[x.p.sexo].sim}
+                    </span>
+                  )}
+                  Sale {verNombre(x.p.nombre)}
+                  {x.s.zona ? ` · ${x.s.zona}` : ""}
                 </span>
               </button>
             ))}
           </div>
           <div style={{ marginTop: 14, display: "flex", justifyContent: "flex-end" }}>
-            <button type="button" onClick={() => setEntraId(null)} style={btnGhost}>Cancelar</button>
+            <button type="button" onClick={() => setEntraId(null)} style={btnGhost}>
+              Cancelar
+            </button>
           </div>
         </Modal>
       )}
@@ -1641,22 +3008,67 @@ function DorsalModal({ player, habitual, actual, otros, onSave, onClose }) {
   const [valor, setValor] = useState(actual == null ? "" : String(actual));
   const clean = valor.trim();
   const invalido = clean !== "" && !/^\d{1,3}$/.test(clean);
-  const repetidos = clean !== "" && !invalido ? otros.filter((o) => String(o.dorsal) === clean) : [];
-  const guardar = () => { if (!invalido) onSave(clean === "" ? null : clean); };
+  const repetidos =
+    clean !== "" && !invalido ? otros.filter((o) => String(o.dorsal) === clean) : [];
+  const guardar = () => {
+    if (!invalido) onSave(clean === "" ? null : clean);
+  };
   return (
     <Modal onClose={onClose}>
-      <h3 className="font-display" style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>Dorsal en este partido</h3>
-      <p style={{ marginBottom: 14, fontSize: 14, color: MUTED }}>{verNombre(player.nombre)} · habitual: <strong style={{ color: TEXT }}>{habitual ?? "sin número"}</strong>. El cambio vale solo para hoy.</p>
-      <input type="text" inputMode="numeric" maxLength={3} autoFocus value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guardar()}
-        placeholder={habitual != null ? `Habitual: ${habitual}` : "Número de hoy (ej: 00, 7)"} style={{ ...inputStyle, fontSize: 20, fontFamily: "'JetBrains Mono', monospace" }} />
-      {invalido && <p className="font-mono-tech" style={{ marginTop: 8, fontSize: 12, color: RED }}>Ingresá solo dígitos (ej: 00, 7, 14).</p>}
-      {repetidos.length > 0 && <p style={{ marginTop: 8, fontSize: 13, color: GOLD }}>Ojo: ese número ya lo usa {repetidos.map((o) => verNombre(o.nombre)).join(", ")} en este partido.</p>}
-      <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
-        <button type="button" onClick={onClose} style={btnGhost}>Cancelar</button>
-        {actual != null && <button type="button" onClick={() => onSave(null)} style={btnGhost}>Volver al habitual</button>}
-        <button type="button" onClick={guardar} style={btnPrimary}>Guardar</button>
+      <h3
+        className="font-display"
+        style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+      >
+        Dorsal en este partido
+      </h3>
+      <p style={{ marginBottom: 14, fontSize: 14, color: MUTED }}>
+        {verNombre(player.nombre)} · habitual:{" "}
+        <strong style={{ color: TEXT }}>{habitual ?? "sin número"}</strong>. El cambio vale solo
+        para hoy.
+      </p>
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={3}
+        autoFocus
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && guardar()}
+        placeholder={habitual != null ? `Habitual: ${habitual}` : "Número de hoy (ej: 00, 7)"}
+        style={{ ...inputStyle, fontSize: 20, fontFamily: "'JetBrains Mono', monospace" }}
+      />
+      {invalido && (
+        <p className="font-mono-tech" style={{ marginTop: 8, fontSize: 12, color: RED }}>
+          Ingresá solo dígitos (ej: 00, 7, 14).
+        </p>
+      )}
+      {repetidos.length > 0 && (
+        <p style={{ marginTop: 8, fontSize: 13, color: GOLD }}>
+          Ojo: ese número ya lo usa {repetidos.map((o) => verNombre(o.nombre)).join(", ")} en este
+          partido.
+        </p>
+      )}
+      <div
+        style={{
+          marginTop: 16,
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "flex-end",
+          gap: 8,
+        }}
+      >
+        <button type="button" onClick={onClose} style={btnGhost}>
+          Cancelar
+        </button>
+        {actual != null && (
+          <button type="button" onClick={() => onSave(null)} style={btnGhost}>
+            Volver al habitual
+          </button>
+        )}
+        <button type="button" onClick={guardar} style={btnPrimary}>
+          Guardar
+        </button>
       </div>
     </Modal>
   );
 }
-

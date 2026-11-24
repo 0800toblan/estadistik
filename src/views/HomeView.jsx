@@ -13,17 +13,8 @@ import {
   SURFACE,
   ORANGE,
 } from "../lib/constants";
-import {
-  fmtFecha,
-  fmtRelojNeto,
-  calcularSegundosActuales,
-} from "../lib/formatters";
-import {
-  matchesOf,
-  teamsOf,
-  teamName,
-  matchScore,
-} from "../lib/helpers";
+import { fmtFecha, fmtRelojNeto, calcularSegundosActuales } from "../lib/formatters";
+import { matchesOf, teamsOf, teamName, matchScore } from "../lib/helpers";
 
 export function FlipLink({ num, label, count, onClick }) {
   return (
@@ -40,18 +31,42 @@ export function FlipLink({ num, label, count, onClick }) {
       className="flip-link-row"
     >
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
-        <span className="font-mono-tech tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: FLUOR, flexShrink: 0 }}>
+        <span
+          className="font-mono-tech tabular-nums"
+          style={{ fontSize: 11, fontWeight: 700, color: FLUOR, flexShrink: 0 }}
+        >
           [{num}]
         </span>
-        <span className="flip-link-stack font-display" style={{ fontSize: "clamp(2rem, 6vw, 4.2rem)", fontWeight: 900, letterSpacing: "-0.03em", textTransform: "uppercase", color: TEXT }}>
+        <span
+          className="flip-link-stack font-display"
+          style={{
+            fontSize: "clamp(2rem, 6vw, 4.2rem)",
+            fontWeight: 900,
+            letterSpacing: "-0.03em",
+            textTransform: "uppercase",
+            color: TEXT,
+          }}
+        >
           <span className="flip-link-front">{label}</span>
-          <span className="flip-link-back" aria-hidden="true">{label}</span>
+          <span className="flip-link-back" aria-hidden="true">
+            {label}
+          </span>
         </span>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
         {count !== undefined && (
-          <span className="font-mono-tech tabular-nums" style={{ border: `1px solid ${LINE}`, background: INK, padding: "3px 8px", fontSize: 11, fontWeight: 700, color: MUTED }}>
+          <span
+            className="font-mono-tech tabular-nums"
+            style={{
+              border: `1px solid ${LINE}`,
+              background: INK,
+              padding: "3px 8px",
+              fontSize: 11,
+              fontWeight: 700,
+              color: MUTED,
+            }}
+          >
             {String(count).padStart(2, "0")}
           </span>
         )}
@@ -61,21 +76,31 @@ export function FlipLink({ num, label, count, onClick }) {
   );
 }
 
-
-export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onOpenLogin, onOpenAdmin }) {
+export default function HomeView({
+  db,
+  setView,
+  ligaId,
+  liga,
+  user,
+  canEdit,
+  onOpenLogin,
+  onOpenAdmin,
+}) {
   const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId]);
   const equiposLiga = useMemo(() => teamsOf(db, ligaId), [db, ligaId]);
 
   const partidoEnVivo = useMemo(
     () => partidosLiga.find((m) => m.estado === "en_curso") || null,
-    [partidosLiga]
+    [partidosLiga],
   );
 
   const proximoPartido = useMemo(() => {
     if (partidoEnVivo) return null;
     const pendientes = partidosLiga
       .filter((m) => m.estado === "pendiente")
-      .sort((a, b) => `${a.fecha || ""}${a.hora || ""}`.localeCompare(`${b.fecha || ""}${b.hora || ""}`));
+      .sort((a, b) =>
+        `${a.fecha || ""}${a.hora || ""}`.localeCompare(`${b.fecha || ""}${b.hora || ""}`),
+      );
     return pendientes[0] || null;
   }, [partidosLiga, partidoEnVivo]);
 
@@ -118,7 +143,7 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
         setUltimaAccionTexto(`[${fmtRelojNeto(ev.segundo_neto)}] ${ev.detalle.toUpperCase()}`);
       } else if (!cancelado) {
         setUltimaAccionTexto(
-          `PARTIDO EN CURSO · INICIO REAL ${partidoEnVivo.hora_inicio_real || "--:--"} HS · SEGUÍ EL MINUTO A MINUTO`
+          `PARTIDO EN CURSO · INICIO REAL ${partidoEnVivo.hora_inicio_real || "--:--"} HS · SEGUÍ EL MINUTO A MINUTO`,
         );
       }
     };
@@ -130,8 +155,12 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
     };
   }, [partidoEnVivo?.id, partidoEnVivo?.hora_inicio_real]);
 
-  const scoreVivoA = partidoEnVivo ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_a_id) : 0;
-  const scoreVivoB = partidoEnVivo ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_b_id) : 0;
+  const scoreVivoA = partidoEnVivo
+    ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_a_id)
+    : 0;
+  const scoreVivoB = partidoEnVivo
+    ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_b_id)
+    : 0;
 
   const handleSecretAccess = () => {
     const next = tapCount + 1;
@@ -151,16 +180,49 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
       {/* CABECERA BRUTALISTA DE LIGA */}
-      <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 18, display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 12 }}>
+      <div
+        style={{
+          borderBottom: `1px solid ${LINE}`,
+          paddingBottom: 18,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-end",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
         <div>
-          <p className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: FLUOR }}>
+          <p
+            className="font-mono-tech"
+            style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: FLUOR }}
+          >
             ESTADISTIK // TELEMETRÍA OFICIAL
           </p>
-          <h1 className="font-display" style={{ fontSize: "clamp(1.9rem, 4.2vw, 3.2rem)", fontWeight: 900, textTransform: "uppercase", lineHeight: 1.02, marginTop: 6, letterSpacing: "-0.02em" }}>
+          <h1
+            className="font-display"
+            style={{
+              fontSize: "clamp(1.9rem, 4.2vw, 3.2rem)",
+              fontWeight: 900,
+              textTransform: "uppercase",
+              lineHeight: 1.02,
+              marginTop: 6,
+              letterSpacing: "-0.02em",
+            }}
+          >
             {liga?.nombre || "TORNEO KORFBALL"}
           </h1>
         </div>
-        <span className="font-mono-tech tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: MUTED, border: `1px solid ${LINE}`, background: SURFACE, padding: "7px 14px" }}>
+        <span
+          className="font-mono-tech tabular-nums"
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: MUTED,
+            border: `1px solid ${LINE}`,
+            background: SURFACE,
+            padding: "7px 14px",
+          }}
+        >
           {equiposLiga.length} EQUIPOS · {partidosLiga.length} PARTIDOS
         </span>
       </div>
@@ -184,33 +246,128 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
             overflow: "hidden",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 18px", background: `${FLUOR}18`, borderBottom: `1px solid ${FLUOR}40` }}>
-            <span className="font-mono-tech" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 900, color: FLUOR, letterSpacing: "0.08em" }}>
-              <span style={{ display: "inline-block", width: 8, height: 8, background: FLUOR, boxShadow: `0 0 8px ${FLUOR}` }} />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "10px 18px",
+              background: `${FLUOR}18`,
+              borderBottom: `1px solid ${FLUOR}40`,
+            }}
+          >
+            <span
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 11,
+                fontWeight: 900,
+                color: FLUOR,
+                letterSpacing: "0.08em",
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 8,
+                  height: 8,
+                  background: FLUOR,
+                  boxShadow: `0 0 8px ${FLUOR}`,
+                }}
+              />
               EN VIVO · RELOJ NETO {fmtRelojNeto(relojVivo)}
             </span>
-            <span className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}>
+            <span
+              className="font-mono-tech"
+              style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}
+            >
               ABRIR PLANILLA →
             </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 16, padding: "22px 20px" }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
+              gap: 16,
+              padding: "22px 20px",
+            }}
+          >
             <div style={{ minWidth: 0 }}>
-              <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>LOCAL</span>
-              <p className="font-display" style={{ fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)", fontWeight: 900, textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: COLOR_A.text, marginTop: 2 }}>
+              <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+                LOCAL
+              </span>
+              <p
+                className="font-display"
+                style={{
+                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  color: COLOR_A.text,
+                  marginTop: 2,
+                }}
+              >
                 {teamName(db, partidoEnVivo.equipo_a_id)}
               </p>
             </div>
 
-            <div className="font-mono-tech tabular-nums" style={{ display: "flex", alignItems: "center", gap: 14, border: `1px solid ${LINE}`, background: INK, padding: "10px 20px" }}>
-              <span style={{ fontSize: "clamp(2rem, 4.5vw, 3rem)", fontWeight: 900, color: "white", lineHeight: 1 }}>{scoreVivoA}</span>
+            <div
+              className="font-mono-tech tabular-nums"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                border: `1px solid ${LINE}`,
+                background: INK,
+                padding: "10px 20px",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "clamp(2rem, 4.5vw, 3rem)",
+                  fontWeight: 900,
+                  color: "white",
+                  lineHeight: 1,
+                }}
+              >
+                {scoreVivoA}
+              </span>
               <span style={{ fontSize: 18, fontWeight: 700, color: FAINT }}>:</span>
-              <span style={{ fontSize: "clamp(2rem, 4.5vw, 3rem)", fontWeight: 900, color: "white", lineHeight: 1 }}>{scoreVivoB}</span>
+              <span
+                style={{
+                  fontSize: "clamp(2rem, 4.5vw, 3rem)",
+                  fontWeight: 900,
+                  color: "white",
+                  lineHeight: 1,
+                }}
+              >
+                {scoreVivoB}
+              </span>
             </div>
 
             <div style={{ minWidth: 0, textAlign: "right" }}>
-              <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>VISITANTE</span>
-              <p className="font-display" style={{ fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)", fontWeight: 900, textTransform: "uppercase", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: COLOR_B.text, marginTop: 2 }}>
+              <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+                VISITANTE
+              </span>
+              <p
+                className="font-display"
+                style={{
+                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  color: COLOR_B.text,
+                  marginTop: 2,
+                }}
+              >
                 {teamName(db, partidoEnVivo.equipo_b_id)}
               </p>
             </div>
@@ -244,7 +401,10 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
               ÚLTIMA ACCIÓN
             </span>
             <div style={{ overflow: "hidden", flex: 1 }}>
-              <div className="estadistik-marquee-track font-mono-tech" style={{ fontSize: 12, fontWeight: 700, color: TEXT }}>
+              <div
+                className="estadistik-marquee-track font-mono-tech"
+                style={{ fontSize: 12, fontWeight: 700, color: TEXT }}
+              >
                 <span style={{ paddingRight: 48 }}>
                   {ultimaAccionTexto || "SIN INCIDENCIAS REGISTRADAS TODAVÍA"} &nbsp;///&nbsp;
                 </span>
@@ -260,25 +420,87 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
           role="button"
           tabIndex={0}
           onClick={() => setView({ name: "match", matchId: proximoPartido.id })}
-          style={{ border: `1px solid ${LINE}`, background: SURFACE, padding: "18px 20px", cursor: "pointer" }}
+          style={{
+            border: `1px solid ${LINE}`,
+            background: SURFACE,
+            padding: "18px 20px",
+            cursor: "pointer",
+          }}
         >
-          <div className="font-mono-tech" style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 800, color: ORANGE, marginBottom: 12 }}>
+          <div
+            className="font-mono-tech"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: 11,
+              fontWeight: 800,
+              color: ORANGE,
+              marginBottom: 12,
+            }}
+          >
             <span>PRÓXIMO ENCUENTRO PROGRAMADO</span>
-            <span>{fmtFecha(proximoPartido.fecha)} {proximoPartido.hora ? `· ${proximoPartido.hora} HS` : ""}</span>
+            <span>
+              {fmtFecha(proximoPartido.fecha)}{" "}
+              {proximoPartido.hora ? `· ${proximoPartido.hora} HS` : ""}
+            </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <span className="font-display" style={{ fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)", fontWeight: 900, textTransform: "uppercase", color: COLOR_A.text }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span
+              className="font-display"
+              style={{
+                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontWeight: 900,
+                textTransform: "uppercase",
+                color: COLOR_A.text,
+              }}
+            >
               {teamName(db, proximoPartido.equipo_a_id)}
             </span>
-            <span className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: MUTED, padding: "4px 12px", border: `1px solid ${LINE}`, background: INK }}>
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: MUTED,
+                padding: "4px 12px",
+                border: `1px solid ${LINE}`,
+                background: INK,
+              }}
+            >
               VS
             </span>
-            <span className="font-display" style={{ fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)", fontWeight: 900, textTransform: "uppercase", color: COLOR_B.text }}>
+            <span
+              className="font-display"
+              style={{
+                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontWeight: 900,
+                textTransform: "uppercase",
+                color: COLOR_B.text,
+              }}
+            >
               {teamName(db, proximoPartido.equipo_b_id)}
             </span>
           </div>
           {proximoPartido.lugar && (
-            <div className="font-mono-tech" style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${LINE}`, display: "flex", justifyContent: "space-between", fontSize: 11, color: MUTED }}>
+            <div
+              className="font-mono-tech"
+              style={{
+                marginTop: 12,
+                paddingTop: 10,
+                borderTop: `1px solid ${LINE}`,
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: 11,
+                color: MUTED,
+              }}
+            >
               <span>{proximoPartido.lugar}</span>
               <span style={{ color: FLUOR, fontWeight: 800 }}>VER FICHA →</span>
             </div>
@@ -287,23 +509,18 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
       ) : null}
 
       {/* MENÚ DE ACCESOS CINÉTICOS FLIPLINK (ANCHO COMPLETO, ALINEADO A LA IZQUIERDA) */}
-      <nav aria-label="Navegación principal" style={{ marginTop: 8, borderTop: `1px solid ${LINE}` }}>
+      <nav
+        aria-label="Navegación principal"
+        style={{ marginTop: 8, borderTop: `1px solid ${LINE}` }}
+      >
         <FlipLink
           num="01"
           label="PARTIDOS"
           count={partidosLiga.length}
           onClick={() => setView({ name: "matches" })}
         />
-        <FlipLink
-          num="02"
-          label="ESTADISTICAS"
-          onClick={() => setView({ name: "stats" })}
-        />
-        <FlipLink
-          num="03"
-          label="POSICIONES"
-          onClick={() => setView({ name: "standings" })}
-        />
+        <FlipLink num="02" label="ESTADISTICAS" onClick={() => setView({ name: "stats" })} />
+        <FlipLink num="03" label="POSICIONES" onClick={() => setView({ name: "standings" })} />
         <FlipLink
           num="04"
           label="EQUIPOS"
@@ -313,7 +530,16 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
       </nav>
 
       {/* PIE DE PÁGINA CON ACCESO CAMUFLADO PARA ORGANIZADORES / PLANILLEROS */}
-      <footer style={{ marginTop: 12, paddingTop: 14, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <footer
+        style={{
+          marginTop: 12,
+          paddingTop: 14,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
         <button
           type="button"
           onClick={handleSecretAccess}
@@ -357,4 +583,3 @@ export default function HomeView({ db, setView, ligaId, liga, user, canEdit, onO
     </div>
   );
 }
-

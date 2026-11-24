@@ -50,8 +50,14 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
   const guardar = () => {
     if (finalized && !isAdmin) return;
     if (cambioDeEquipos && bloquearEquipos) return;
-    if (!equipoA || !equipoB) { setError("Elegí los dos equipos."); return; }
-    if (equipoA === equipoB) { setError("El equipo local y el visitante no pueden ser el mismo."); return; }
+    if (!equipoA || !equipoB) {
+      setError("Elegí los dos equipos.");
+      return;
+    }
+    if (equipoA === equipoB) {
+      setError("El equipo local y el visitante no pueden ser el mismo.");
+      return;
+    }
 
     const ahora = new Date();
     const hh = String(ahora.getHours()).padStart(2, "0");
@@ -73,8 +79,8 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
       matches: prev.matches.map((m) => {
         if (m.id === match.id) {
           const nuevaFecha = targetSwap ? targetSwap.fecha : fecha;
-          const nuevaHora = targetSwap ? (targetSwap.hora || null) : (hora || null);
-          const nuevoLugar = targetSwap ? (targetSwap.lugar || null) : (lugar || null);
+          const nuevaHora = targetSwap ? targetSwap.hora || null : hora || null;
+          const nuevoLugar = targetSwap ? targetSwap.lugar || null : lugar || null;
           const nuevoEstado = isAdmin ? estado : m.estado;
 
           let ajustesReloj = {};
@@ -131,7 +137,7 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
 
     if (targetSwap && setToast) {
       setToast(
-        `Turno intercambiado con ${teamName(db, targetSwap.equipo_a_id)} vs ${teamName(db, targetSwap.equipo_b_id)}.`
+        `Turno intercambiado con ${teamName(db, targetSwap.equipo_a_id)} vs ${teamName(db, targetSwap.equipo_b_id)}.`,
       );
     }
     onClose();
@@ -139,11 +145,24 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
 
   return (
     <Modal onClose={onClose} wide>
-      <h3 className="font-display" style={{ marginBottom: 12, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>Editar partido</h3>
+      <h3
+        className="font-display"
+        style={{ marginBottom: 12, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+      >
+        Editar partido
+      </h3>
       {finalized && !isAdmin && (
-        <div style={{ marginBottom: 16, border: `1px solid ${GOLD}`, background: `${GOLD}18`, padding: "10px 12px" }}>
+        <div
+          style={{
+            marginBottom: 16,
+            border: `1px solid ${GOLD}`,
+            background: `${GOLD}18`,
+            padding: "10px 12px",
+          }}
+        >
           <p style={{ fontSize: 13, color: GOLD }}>
-            Este partido ya fue finalizado. Solo el organizador o administrador puede reabrirlo o modificarlo.
+            Este partido ya fue finalizado. Solo el organizador o administrador puede reabrirlo o
+            modificarlo.
           </p>
         </div>
       )}
@@ -185,26 +204,73 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
 
         <div>
           <label style={labelStyle}>Equipo local</label>
-          <select value={equipoA} disabled={bloquearEquipos} onChange={(e) => setEquipoA(e.target.value)} style={inputStyle}>
-            {equipos.map((t) => <option key={t.id} value={t.id} disabled={t.id === equipoB}>{t.nombre}</option>)}
+          <select
+            value={equipoA}
+            disabled={bloquearEquipos}
+            onChange={(e) => setEquipoA(e.target.value)}
+            style={inputStyle}
+          >
+            {equipos.map((t) => (
+              <option key={t.id} value={t.id} disabled={t.id === equipoB}>
+                {t.nombre}
+              </option>
+            ))}
           </select>
         </div>
         <div>
           <label style={labelStyle}>Equipo visitante</label>
-          <select value={equipoB} disabled={bloquearEquipos} onChange={(e) => setEquipoB(e.target.value)} style={inputStyle}>
-            {equipos.map((t) => <option key={t.id} value={t.id} disabled={t.id === equipoA}>{t.nombre}</option>)}
+          <select
+            value={equipoB}
+            disabled={bloquearEquipos}
+            onChange={(e) => setEquipoB(e.target.value)}
+            style={inputStyle}
+          >
+            {equipos.map((t) => (
+              <option key={t.id} value={t.id} disabled={t.id === equipoA}>
+                {t.nombre}
+              </option>
+            ))}
           </select>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <div><label style={labelStyle}>Fecha</label><input type="date" disabled={finalized && !isAdmin} value={fecha} onChange={(e) => setFecha(e.target.value)} style={inputStyle} /></div>
-          <div><label style={labelStyle}>Hora</label><input type="time" disabled={finalized && !isAdmin} value={hora} onChange={(e) => setHora(e.target.value)} style={inputStyle} /></div>
+          <div>
+            <label style={labelStyle}>Fecha</label>
+            <input
+              type="date"
+              disabled={finalized && !isAdmin}
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>Hora</label>
+            <input
+              type="time"
+              disabled={finalized && !isAdmin}
+              value={hora}
+              onChange={(e) => setHora(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
         </div>
-        <div><label style={labelStyle}>Lugar / Cancha</label><input type="text" disabled={finalized && !isAdmin} value={lugar} onChange={(e) => setLugar(e.target.value)} style={inputStyle} /></div>
+        <div>
+          <label style={labelStyle}>Lugar / Cancha</label>
+          <input
+            type="text"
+            disabled={finalized && !isAdmin}
+            value={lugar}
+            onChange={(e) => setLugar(e.target.value)}
+            style={inputStyle}
+          />
+        </div>
 
         {isAdmin && candidatosSwap.length > 0 && (
           <div style={{ border: `1px solid ${LINE}`, background: INK, padding: "10px 12px" }}>
-            <label style={{ ...labelStyle, color: FLUOR }}>Intercambiar turno / horario con otro partido (opcional)</label>
+            <label style={{ ...labelStyle, color: FLUOR }}>
+              Intercambiar turno / horario con otro partido (opcional)
+            </label>
             <select
               value={swapMatchId}
               onChange={(e) => setSwapMatchId(e.target.value)}
@@ -213,7 +279,8 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
               <option value="">No intercambiar (usar fecha y hora de arriba)</option>
               {candidatosSwap.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {fmtFecha(m.fecha)} {m.hora ? `${m.hora} hs` : "Sin hora"} — {teamName(db, m.equipo_a_id)} vs {teamName(db, m.equipo_b_id)}
+                  {fmtFecha(m.fecha)} {m.hora ? `${m.hora} hs` : "Sin hora"} —{" "}
+                  {teamName(db, m.equipo_a_id)} vs {teamName(db, m.equipo_b_id)}
                 </option>
               ))}
             </select>
@@ -225,18 +292,34 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
           </div>
         )}
 
-        {cambioDeEquipos && <p style={{ fontSize: 12, color: GOLD, border: `1px solid ${GOLD}`, padding: "8px 10px" }}>Al cambiar los equipos se borrarán las estadísticas de los equipos que salen del partido.</p>}
-        {error && <p className="font-mono-tech" style={{ fontSize: 12, color: RED }}>{error}</p>}
+        {cambioDeEquipos && (
+          <p
+            style={{ fontSize: 12, color: GOLD, border: `1px solid ${GOLD}`, padding: "8px 10px" }}
+          >
+            Al cambiar los equipos se borrarán las estadísticas de los equipos que salen del
+            partido.
+          </p>
+        )}
+        {error && (
+          <p className="font-mono-tech" style={{ fontSize: 12, color: RED }}>
+            {error}
+          </p>
+        )}
       </div>
 
       <div style={{ marginTop: 18, display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <button type="button" onClick={onClose} style={btnGhost}>Cancelar</button>
-        {(!finalized || isAdmin) && <button type="button" onClick={guardar} style={btnPrimary}>Guardar cambios</button>}
+        <button type="button" onClick={onClose} style={btnGhost}>
+          Cancelar
+        </button>
+        {(!finalized || isAdmin) && (
+          <button type="button" onClick={guardar} style={btnPrimary}>
+            Guardar cambios
+          </button>
+        )}
       </div>
     </Modal>
   );
 }
-
 
 export function DeleteMatchModal({ db, match, commit, onClose, afterDelete }) {
   const borrar = () => {
@@ -250,15 +333,27 @@ export function DeleteMatchModal({ db, match, commit, onClose, afterDelete }) {
   };
   return (
     <Modal onClose={onClose}>
-      <h3 className="font-display" style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}>¿Borrar partido?</h3>
+      <h3
+        className="font-display"
+        style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+      >
+        ¿Borrar partido?
+      </h3>
       <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-        Se eliminará <strong style={{ color: TEXT }}>{teamName(db, match.equipo_a_id)} vs {teamName(db, match.equipo_b_id)}</strong> del {fmtFecha(match.fecha)} con todas sus estadísticas.
+        Se eliminará{" "}
+        <strong style={{ color: TEXT }}>
+          {teamName(db, match.equipo_a_id)} vs {teamName(db, match.equipo_b_id)}
+        </strong>{" "}
+        del {fmtFecha(match.fecha)} con todas sus estadísticas.
       </p>
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <button type="button" onClick={onClose} style={btnGhost}>Cancelar</button>
-        <button type="button" onClick={borrar} style={btnDanger}>Borrar partido</button>
+        <button type="button" onClick={onClose} style={btnGhost}>
+          Cancelar
+        </button>
+        <button type="button" onClick={borrar} style={btnDanger}>
+          Borrar partido
+        </button>
       </div>
     </Modal>
   );
 }
-
