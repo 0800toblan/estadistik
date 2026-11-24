@@ -39,7 +39,7 @@ jobs:
       group: deploy-produccion
       cancel-in-progress: false # nunca cortar un deploy a producción a la mitad
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }} # exactamente el commit que pasó el CI
           persist-credentials: false
@@ -70,7 +70,7 @@ jobs:
       group: deploy-preview-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
