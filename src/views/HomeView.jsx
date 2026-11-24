@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import { ChevronRight, Terminal } from "lucide-react";
+import { ChevronRight, FileText, Terminal } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import {
   COLOR_A,
@@ -85,6 +85,7 @@ export default function HomeView({
   canEdit,
   onOpenLogin,
   onOpenAdmin,
+  onOpenPrivacy,
 }) {
   const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId]);
   const equiposLiga = useMemo(() => teamsOf(db, ligaId), [db, ligaId]);
@@ -537,6 +538,7 @@ export default function HomeView({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
           gap: 12,
         }}
       >
@@ -558,27 +560,61 @@ export default function HomeView({
           {tapCount > 0 ? "[TOQUE DE NUEVO PARA ACCESO CONTROL]" : "v2.6 // ESTADISTIK_SYS"}
         </button>
 
-        <button
-          type="button"
-          onClick={() => (canEdit && onOpenAdmin ? onOpenAdmin() : onOpenLogin?.())}
-          aria-label="Acceso mesa de control"
-          title={user ? "Panel de control" : "Acceso planilleros"}
-          className="font-mono-tech"
+        <div
           style={{
-            display: "inline-flex",
+            display: "flex",
             alignItems: "center",
-            gap: 6,
-            background: "transparent",
-            border: `1px solid ${user ? `${FLUOR}55` : "transparent"}`,
-            padding: "5px 10px",
-            fontSize: 11,
-            color: user ? FLUOR : FAINT,
-            cursor: "pointer",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            gap: 8,
           }}
         >
-          <Terminal size={13} />
-          <span>{user ? "CTRL_ACTIVO" : "ACCESO_PLANILLA"}</span>
-        </button>
+          {onOpenPrivacy && (
+            <button
+              type="button"
+              onClick={onOpenPrivacy}
+              aria-label="Aviso de privacidad y uso de datos"
+              title="Aviso de privacidad"
+              className="font-mono-tech"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                minHeight: 44,
+                background: "transparent",
+                border: "1px solid transparent",
+                padding: "5px 10px",
+                fontSize: 11,
+                color: FAINT,
+                cursor: "pointer",
+              }}
+            >
+              <FileText size={13} />
+              <span>PRIVACIDAD</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => (canEdit && onOpenAdmin ? onOpenAdmin() : onOpenLogin?.())}
+            aria-label="Acceso mesa de control"
+            title={user ? "Panel de control" : "Acceso planilleros"}
+            className="font-mono-tech"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              background: "transparent",
+              border: `1px solid ${user ? `${FLUOR}55` : "transparent"}`,
+              padding: "5px 10px",
+              fontSize: 11,
+              color: user ? FLUOR : FAINT,
+              cursor: "pointer",
+            }}
+          >
+            <Terminal size={13} />
+            <span>{user ? "CTRL_ACTIVO" : "ACCESO_PLANILLA"}</span>
+          </button>
+        </div>
       </footer>
     </div>
   );

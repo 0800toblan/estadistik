@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { loadDb, saveDiff } from "./lib/syncDb";
 import TournamentView from "./components/TournamentView";
 import TopNav from "./components/TopNav";
+import PrivacyNotice from "./components/PrivacyNotice";
+import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
+import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -58,6 +61,17 @@ export default function App({
     // Si ya hay un estado guardado en el historial al recargar, lo recupera
     return window.history.state?.view || { name: "home" };
   });
+  const [privacyGateOpen, setPrivacyGateOpen] = useState(
+    () => !hasAcceptedPrivacy(PRIVACY_NOTICE_VERSION),
+  );
+  const [privacyReviewOpen, setPrivacyReviewOpen] = useState(false);
+
+  const acceptPrivacy = useCallback(() => {
+    savePrivacyConsent(PRIVACY_NOTICE_VERSION);
+    setPrivacyGateOpen(false);
+  }, []);
+  const openPrivacy = useCallback(() => setPrivacyReviewOpen(true), []);
+  const closePrivacy = useCallback(() => setPrivacyReviewOpen(false), []);
 
   // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
   const setView = useCallback((nextViewOrUpdater) => {
@@ -307,6 +321,10 @@ export default function App({
     );
   }
 
+  if (privacyGateOpen) {
+    return <PrivacyNotice open mode="gate" onAccept={acceptPrivacy} />;
+  }
+
   const liga = db.leagues.find((l) => l.id === ligaId) || db.leagues[0];
 
   const isLigaOrganizer =
@@ -345,6 +363,7 @@ export default function App({
     isLigaOrganizer,
     userEmail,
     userId,
+    onOpenPrivacy: openPrivacy,
   };
 
   return (
@@ -362,6 +381,7 @@ export default function App({
         userEmail={userEmail}
         onLogin={onLogin}
         onLogout={onLogout}
+        onOpenPrivacy={openPrivacy}
       />
       <main
         style={{
@@ -506,6 +526,7 @@ export default function App({
           </div>
         </div>
       )}
+      <PrivacyNotice open={privacyReviewOpen} mode="review" onClose={closePrivacy} />
     </div>
   );
 }

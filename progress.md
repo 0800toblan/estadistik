@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** ninguna (PR #23 de Dependabot en verde, pendiente de merge)
-**Rama:** `main`
+**Tarea activa:** feat-024 terminada (pendiente de PR y merge)
+**Rama:** `feature/aviso-privacidad`
 
 ### Hecho (What's Done)
 
@@ -24,15 +24,19 @@ El backlog completo está en `feature_list.json`.
   plugin-react 6). En #23 se dejó `eslint-plugin-react-hooks` en 5.2.0: la 7 activa `react-hooks/set-state-in-effect`
   y da 10 errores en efectos existentes (queda como feat-023); Dependabot ignora ese major. CI, Deploy y Seguridad
   en verde.
+- Aviso de privacidad (feat-024): pantalla bloqueante luego del splash, con qué datos se publican, cuentas de
+  organizador, terceros, almacenamiento local, menores y derechos de la Ley 25.326. Aceptación versionada en
+  `localStorage`; se puede releer desde el pie de Inicio, el menú móvil y el header de escritorio.
 
 ### Próximo (What's Next)
 
-1. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
+1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
+2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
    posiciones.
-2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
+3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
    deje de fallar en los PRs de Dependabot; después mergear #18.
-3. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
-4. feat-021: test de `COLUMNS` contra las migraciones.
+4. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+5. feat-021: test de `COLUMNS` contra las migraciones.
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
@@ -44,6 +48,8 @@ El backlog completo está en `feature_list.json`.
   Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
+- El texto del aviso de privacidad (feat-024) no pasó revisión jurídica: conviene revisarlo antes de publicar.
+- `./init.sh` avisa que `.claude/skills` es una carpeta real en este checkout; no falla la verificación.
 
 ## Decisiones (Decisions Made)
 
@@ -57,11 +63,15 @@ El backlog completo está en `feature_list.json`.
 - **`npm ci` condicional en `init.sh`**: solo si falta `node_modules` o cambió `package-lock.json`, para no reinstalar en cada sesión.
 - **PRs apiladas con merge commit, de abajo hacia arriba**: mergear la punta de la cadena de CI directo contra `main`
   daba conflicto en `syncDb.js`; en orden, ninguno.
+- **Aceptación del aviso por navegador, no por usuario**: el público no tiene cuenta, así que se guarda en
+  `localStorage` con versión. El contacto del aviso son los issues del repositorio, sin email público.
 
 ## Evidencia (Evidence of Completion)
 
 - feat-004 y feat-005: ver `evidence` en `feature_list.json`.
 - PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI, Deploy y Seguridad en verde.
+- feat-024: ver `evidence` en `feature_list.json` (incluye prueba funcional en Chrome headless y medidas de layout
+  en celu y escritorio).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
