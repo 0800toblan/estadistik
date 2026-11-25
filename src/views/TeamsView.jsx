@@ -2,7 +2,18 @@ import React, { useState } from "react";
 import { Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState, Modal } from "../components/CommonModals";
-import { SEXO, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
+import {
+  SEXO,
+  LINE,
+  SURFACE,
+  ELEVATED,
+  INK,
+  FLUOR,
+  MUTED,
+  RED,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
+} from "../lib/constants";
 import { porApellido, verNombre } from "../lib/formatters";
 
 export default function TeamsView({
@@ -35,7 +46,7 @@ export default function TeamsView({
     borderRadius: 0,
     border: `1px solid ${LINE}`,
     background: INK,
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     padding: "10px 12px",
     fontSize: 14,
     outline: "none",
@@ -59,7 +70,7 @@ export default function TeamsView({
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: "0.06em",
-    color: INK,
+    color: PRIMARY_TEXT,
     background: FLUOR,
     border: "none",
     cursor: "pointer",
@@ -71,7 +82,7 @@ export default function TeamsView({
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     background: ELEVATED,
     border: `1px solid ${LINE}`,
     cursor: "pointer",
@@ -84,7 +95,7 @@ export default function TeamsView({
     fontSize: 12,
     textTransform: "uppercase",
     color: "white",
-    background: "#B91C1C",
+    background: "var(--danger-strong)",
     border: "none",
     cursor: "pointer",
   };
@@ -199,7 +210,7 @@ export default function TeamsView({
               textTransform: "uppercase",
               cursor: "pointer",
               background: selected?.id === t.id ? FLUOR : SURFACE,
-              color: selected?.id === t.id ? INK : MUTED,
+              color: selected?.id === t.id ? PRIMARY_TEXT : MUTED,
               border: `1px solid ${selected?.id === t.id ? FLUOR : LINE}`,
             }}
           >
@@ -313,7 +324,7 @@ export default function TeamsView({
                           justifyContent: "center",
                           border: `1px solid ${LINE}`,
                           background: INK,
-                          color: FLUOR,
+                          color: ACCENT_TEXT,
                           fontSize: 12,
                           fontWeight: 800,
                         }}
@@ -354,7 +365,7 @@ export default function TeamsView({
                           style={{
                             padding: 8,
                             background: "transparent",
-                            color: "#F4F4F6",
+                            color: "var(--text-main)",
                             border: "none",
                             cursor: "pointer",
                           }}
@@ -452,7 +463,7 @@ export default function TeamsView({
                         cursor: "pointer",
                         border: form.sexo === k ? `1px solid ${FLUOR}` : `1px solid ${LINE}`,
                         background: form.sexo === k ? ELEVATED : INK,
-                        color: form.sexo === k ? FLUOR : MUTED,
+                        color: form.sexo === k ? ACCENT_TEXT : MUTED,
                       }}
                     >
                       {t}
@@ -508,8 +519,8 @@ export default function TeamsView({
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
             Se eliminará a{" "}
-            <strong style={{ color: "#F4F4F6" }}>{verNombre(deleteTarget.nombre)}</strong> y sus
-            estadísticas en todos los partidos.
+            <strong style={{ color: "var(--text-main)" }}>{verNombre(deleteTarget.nombre)}</strong>{" "}
+            y sus estadísticas en todos los partidos.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>
@@ -531,8 +542,8 @@ export default function TeamsView({
             ¿Borrar equipo?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTeam.nombre}</strong>, todos
-            sus jugadores y los partidos donde participó.
+            Se eliminará <strong style={{ color: "var(--text-main)" }}>{deleteTeam.nombre}</strong>,
+            todos sus jugadores y los partidos donde participó.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTeam(null)} style={btnGhost}>

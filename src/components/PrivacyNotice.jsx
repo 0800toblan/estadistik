@@ -1,6 +1,17 @@
 import { useEffect, useRef } from "react";
 import { ArrowUpRight, Check, FileText, ShieldCheck, X } from "lucide-react";
-import { ELEVATED, FAINT, FLUOR, INK, LINE, MUTED, SURFACE, TEXT } from "../lib/constants";
+import {
+  ELEVATED,
+  FAINT,
+  FLUOR,
+  INK,
+  LINE,
+  MUTED,
+  SURFACE,
+  TEXT,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
+} from "../lib/constants";
 import {
   GOOGLE_PRIVACY_URL,
   PRIVACY_AAIP_URL,
@@ -12,7 +23,7 @@ import {
 } from "../lib/privacy";
 
 const linkStyle = {
-  color: FLUOR,
+  color: ACCENT_TEXT,
   textDecoration: "underline",
   textUnderlineOffset: 3,
   fontWeight: 600,
@@ -38,7 +49,7 @@ function Section({ num, title, children }) {
     <section className="border-t pt-5" style={{ borderColor: LINE }}>
       <h3
         className="font-mono-tech mb-2 text-[11px] font-extrabold tracking-[0.12em] uppercase"
-        style={{ color: FLUOR }}
+        style={{ color: ACCENT_TEXT }}
       >
         [{num}] {title}
       </h3>
@@ -130,7 +141,10 @@ export default function PrivacyNotice({ open = true, mode = "gate", onAccept, on
               className="font-mono-tech flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] tracking-[0.14em] uppercase"
               style={{ color: MUTED }}
             >
-              <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: FLUOR }}>
+              <span
+                className="inline-flex items-center gap-1.5 font-bold"
+                style={{ color: ACCENT_TEXT }}
+              >
                 <ShieldCheck size={13} aria-hidden="true" />
                 SYS.PRIVACY
               </span>
@@ -144,7 +158,7 @@ export default function PrivacyNotice({ open = true, mode = "gate", onAccept, on
               className="font-display mt-1.5 text-xl font-black tracking-[-0.03em] uppercase sm:text-2xl"
             >
               Privacidad y uso de datos
-              <span className="cursor-blink" style={{ color: FLUOR }}>
+              <span className="cursor-blink" style={{ color: ACCENT_TEXT }}>
                 _
               </span>
             </h2>
@@ -191,12 +205,15 @@ export default function PrivacyNotice({ open = true, mode = "gate", onAccept, on
         >
           <div
             className="flex gap-3 border p-3.5"
-            style={{ borderColor: `${FLUOR}40`, background: `${FLUOR}0D` }}
+            style={{
+              borderColor: `color-mix(in srgb, ${FLUOR} 25%, transparent)`,
+              background: `color-mix(in srgb, ${FLUOR} 5%, transparent)`,
+            }}
           >
             <FileText
               size={17}
               className="mt-0.5 shrink-0"
-              style={{ color: FLUOR }}
+              style={{ color: ACCENT_TEXT }}
               aria-hidden="true"
             />
             <p className="text-[12.5px] leading-relaxed" style={{ color: TEXT }}>
@@ -405,7 +422,12 @@ export default function PrivacyNotice({ open = true, mode = "gate", onAccept, on
                 type="button"
                 onClick={onAccept}
                 className="flex min-h-12 w-full items-center justify-center gap-2 px-5 py-3 font-mono-tech text-xs font-extrabold tracking-[0.08em] uppercase"
-                style={{ background: FLUOR, color: INK, border: "none", cursor: "pointer" }}
+                style={{
+                  background: FLUOR,
+                  color: PRIMARY_TEXT,
+                  border: "none",
+                  cursor: "pointer",
+                }}
               >
                 <Check size={16} strokeWidth={3} />
                 Entendido y continuar

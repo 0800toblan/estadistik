@@ -22,6 +22,7 @@ import {
   SURFACE,
   LINE,
   FLUOR,
+  ACCENT_TEXT,
   TEXT,
   MUTED,
   RED,
@@ -49,6 +50,8 @@ export default function App({
   userRol = "planillero",
   onLogin,
   onLogout,
+  theme,
+  onToggleTheme,
 }) {
   const [db, setDb] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -382,6 +385,8 @@ export default function App({
         onLogin={onLogin}
         onLogout={onLogout}
         onOpenPrivacy={openPrivacy}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <main
         style={{
@@ -459,7 +464,7 @@ export default function App({
             maxWidth: 560,
             margin: "0 auto",
             border: `1px solid ${RED}`,
-            background: "#1F0D0D",
+            background: "var(--danger-bg)",
             color: "white",
             padding: "14px 16px",
           }}
@@ -467,7 +472,7 @@ export default function App({
           <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>
             SYNC_ERROR // CAMBIOS PENDIENTES
           </p>
-          <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveError}</p>
+          <p style={{ marginTop: 4, fontSize: 13, color: "var(--text-main)" }}>{saveError}</p>
           <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
             <button
               type="button"
@@ -519,7 +524,7 @@ export default function App({
               background: INK,
               padding: "10px 16px",
               fontSize: 12,
-              color: FLUOR,
+              color: ACCENT_TEXT,
             }}
           >
             [SYS] {toast}

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Terminal, ShieldAlert, KeyRound, X, Check, LogOut } from "lucide-react";
 import App from "./App";
 import { useAuth } from "./lib/useAuth";
+import { useTheme } from "./lib/useTheme";
 
 const loginError = (err) => {
   const m = (err.message || "").toLowerCase();
@@ -16,6 +17,7 @@ const loginError = (err) => {
 export default function Root() {
   const { session, userId, userRol, isOrganizer, checking, orgError, recheck, signIn, signOut } =
     useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,6 +54,8 @@ export default function Root() {
         userRol={userRol ?? "planillero"}
         onLogin={() => setShowLogin(true)}
         onLogout={signOut}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {showLogin && (
@@ -60,69 +64,73 @@ export default function Root() {
           onClick={() => setShowLogin(false)}
         >
           <div
-            className="w-full max-w-md border border-[#24272E] bg-[#0B0C0E] text-[#F4F4F6] shadow-2xl"
+            className="w-full max-w-md border border-[var(--border-grid)] bg-[var(--bg-asphalt)] text-[var(--text-main)] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Cabecera técnica Suiza / Terminal */}
-            <div className="flex items-center justify-between border-b border-[#24272E] bg-[#111317] px-5 py-3.5">
+            <div className="flex items-center justify-between border-b border-[var(--border-grid)] bg-[var(--bg-surface)] px-5 py-3.5">
               <div className="flex items-center gap-2.5 font-mono-tech text-[11px] tracking-[0.14em] uppercase">
-                <span className="inline-block h-2 w-2 bg-[#CCFF00]" />
-                <span className="text-[#CCFF00] font-bold">SYS.AUTH</span>
-                <span className="text-[#525866]">{"//"}</span>
-                <span className="text-[#8E939E]">SUPABASE_RLS</span>
+                <span className="inline-block h-2 w-2 bg-[var(--accent-primary)]" />
+                <span className="text-[var(--accent-text)] font-bold">SYS.AUTH</span>
+                <span className="text-[var(--text-faint)]">{"//"}</span>
+                <span className="text-[var(--text-muted)]">SUPABASE_RLS</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowLogin(false)}
                 aria-label="Cerrar ventana de acceso"
-                className="flex h-8 w-8 items-center justify-center border border-[#24272E] bg-[#0B0C0E] text-[#8E939E] hover:border-[#CCFF00] hover:text-white cursor-pointer"
+                className="flex h-8 w-8 items-center justify-center border border-[var(--border-grid)] bg-[var(--bg-asphalt)] text-[var(--text-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--text-main)] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
             <div className="p-6">
-              <div className="mb-6 border-b border-[#24272E] pb-4">
-                <p className="font-mono-tech text-[11px] tracking-[0.12em] text-[#8E939E] uppercase">
+              <div className="mb-6 border-b border-[var(--border-grid)] pb-4">
+                <p className="font-mono-tech text-[11px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                   [00] CONTROL DE ACCESO
                 </p>
-                <h2 className="font-display mt-1 text-2xl font-black tracking-[-0.03em] uppercase text-white">
-                  INGRESO ORGANIZADORES<span className="cursor-blink text-[#CCFF00]">_</span>
+                <h2 className="font-display mt-1 text-2xl font-black tracking-[-0.03em] uppercase text-[var(--text-main)]">
+                  INGRESO ORGANIZADORES
+                  <span className="cursor-blink text-[var(--accent-text)]">_</span>
                 </h2>
               </div>
 
               {session && !checking && !isOrganizer ? (
                 <div className="space-y-4">
-                  <div className="border border-[#FF4D4D]/40 bg-[#FF4D4D]/10 p-3.5">
-                    <div className="flex items-center gap-2 font-mono-tech text-xs font-bold text-[#FF4D4D] uppercase">
+                  <div className="border border-[var(--danger-line)] bg-[var(--danger-soft)] p-3.5">
+                    <div className="flex items-center gap-2 font-mono-tech text-xs font-bold text-[var(--danger)] uppercase">
                       <ShieldAlert size={16} />
                       <span>ACCESS_DENIED // PERMISO PENDIENTE</span>
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#D1D5DB]">
+                    <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
                       Sesión iniciada como{" "}
-                      <strong className="text-white">{session.user.email}</strong>, pero tu usuario
-                      aún no figura en la tabla{" "}
-                      <code className="font-mono-tech text-[#CCFF00]">public.organizers</code>.
+                      <strong className="text-[var(--text-main)]">{session.user.email}</strong>,
+                      pero tu usuario aún no figura en la tabla{" "}
+                      <code className="font-mono-tech text-[var(--accent-text)]">
+                        public.organizers
+                      </code>
+                      .
                     </p>
                     {orgError && (
-                      <p className="mt-2 font-mono-tech text-[11px] text-[#FF4D4D]">
+                      <p className="mt-2 font-mono-tech text-[11px] text-[var(--danger)]">
                         ERR: {orgError}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <div className="mb-1 flex items-center justify-between font-mono-tech text-[10px] tracking-[0.12em] text-[#8E939E] uppercase">
+                    <div className="mb-1 flex items-center justify-between font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                       <span>USER_UUID (ENVIAR AL ADMIN)</span>
                       <button
                         type="button"
                         onClick={copyUid}
-                        className="text-[#CCFF00] hover:underline cursor-pointer"
+                        className="text-[var(--accent-text)] hover:underline cursor-pointer"
                       >
                         {copiedId ? "[COPIADO]" : "[COPIAR_ID]"}
                       </button>
                     </div>
-                    <p className="select-all break-all border border-[#24272E] bg-[#111317] p-2.5 font-mono-tech text-xs text-[#CCFF00]">
+                    <p className="select-all break-all border border-[var(--border-grid)] bg-[var(--bg-surface)] p-2.5 font-mono-tech text-xs text-[var(--accent-text)]">
                       {session.user.id}
                     </p>
                   </div>
@@ -131,14 +139,14 @@ export default function Root() {
                     <button
                       type="button"
                       onClick={signOut}
-                      className="flex items-center justify-center gap-2 border border-[#24272E] bg-[#111317] px-4 py-3 font-mono-tech text-xs font-bold uppercase text-[#8E939E] hover:text-white cursor-pointer"
+                      className="flex items-center justify-center gap-2 border border-[var(--border-grid)] bg-[var(--bg-surface)] px-4 py-3 font-mono-tech text-xs font-bold uppercase text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     >
                       <LogOut size={14} /> SALIR
                     </button>
                     <button
                       type="button"
                       onClick={recheck}
-                      className="flex items-center justify-center gap-2 bg-[#CCFF00] px-4 py-3 font-mono-tech text-xs font-extrabold uppercase text-[#0B0C0E] hover:bg-[#d8ff33] cursor-pointer"
+                      className="flex items-center justify-center gap-2 bg-[var(--accent-primary)] px-4 py-3 font-mono-tech text-xs font-extrabold uppercase text-[var(--accent-primary-text)] hover:bg-[var(--accent-hover)] cursor-pointer"
                     >
                       <Check size={14} /> VERIFICAR
                     </button>
@@ -147,16 +155,16 @@ export default function Root() {
               ) : (
                 <form onSubmit={submit} className="space-y-4">
                   <div>
-                    <label className="mb-1.5 flex items-center justify-between font-mono-tech text-[11px] tracking-[0.1em] text-[#8E939E] uppercase">
+                    <label className="mb-1.5 flex items-center justify-between font-mono-tech text-[11px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
                       <span>[01] IDENTIFICADOR_EMAIL</span>
-                      <Terminal size={13} className="text-[#CCFF00]" />
+                      <Terminal size={13} className="text-[var(--accent-text)]" />
                     </label>
-                    <div className="relative flex items-center border border-[#24272E] bg-[#111317] focus-within:border-[#CCFF00]">
-                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">
+                    <div className="relative flex items-center border border-[var(--border-grid)] bg-[var(--bg-surface)] focus-within:border-[var(--accent-primary)]">
+                      <span className="pl-3 font-mono-tech text-sm font-bold text-[var(--accent-text)]">
                         &gt;
                       </span>
                       <input
-                        className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-white outline-none placeholder:text-[#525866]"
+                        className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-faint)]"
                         type="email"
                         autoComplete="email"
                         placeholder="organizador@club.com"
@@ -168,16 +176,16 @@ export default function Root() {
                   </div>
 
                   <div>
-                    <label className="mb-1.5 flex items-center justify-between font-mono-tech text-[11px] tracking-[0.1em] text-[#8E939E] uppercase">
+                    <label className="mb-1.5 flex items-center justify-between font-mono-tech text-[11px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
                       <span>[02] CLAVE_ACCESO</span>
-                      <KeyRound size={13} className="text-[#8E939E]" />
+                      <KeyRound size={13} className="text-[var(--text-muted)]" />
                     </label>
-                    <div className="relative flex items-center border border-[#24272E] bg-[#111317] focus-within:border-[#CCFF00]">
-                      <span className="pl-3 font-mono-tech text-sm font-bold text-[#CCFF00]">
+                    <div className="relative flex items-center border border-[var(--border-grid)] bg-[var(--bg-surface)] focus-within:border-[var(--accent-primary)]">
+                      <span className="pl-3 font-mono-tech text-sm font-bold text-[var(--accent-text)]">
                         &gt;
                       </span>
                       <input
-                        className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-white outline-none placeholder:text-[#525866]"
+                        className="w-full bg-transparent px-3 py-3 font-mono-tech text-sm text-[var(--text-main)] outline-none placeholder:text-[var(--text-faint)]"
                         type="password"
                         autoComplete="current-password"
                         placeholder="••••••••••••"
@@ -189,7 +197,7 @@ export default function Root() {
                   </div>
 
                   {error && (
-                    <div className="border border-[#FF4D4D]/50 bg-[#FF4D4D]/10 px-3 py-2 font-mono-tech text-xs text-[#FF4D4D]">
+                    <div className="border border-[var(--danger-line)] bg-[var(--danger-soft)] px-3 py-2 font-mono-tech text-xs text-[var(--danger)]">
                       [ERR] {error}
                     </div>
                   )}
@@ -198,14 +206,14 @@ export default function Root() {
                     <button
                       type="button"
                       onClick={() => setShowLogin(false)}
-                      className="col-span-1 border border-[#24272E] bg-[#111317] py-3 font-mono-tech text-xs font-bold uppercase text-[#8E939E] hover:text-white cursor-pointer"
+                      className="col-span-1 border border-[var(--border-grid)] bg-[var(--bg-surface)] py-3 font-mono-tech text-xs font-bold uppercase text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     >
                       ABORTAR
                     </button>
                     <button
                       type="submit"
                       disabled={busy}
-                      className="col-span-2 bg-[#CCFF00] py-3 font-mono-tech text-xs font-extrabold tracking-[0.08em] uppercase text-[#0B0C0E] hover:bg-[#d8ff33] disabled:opacity-50 cursor-pointer"
+                      className="col-span-2 bg-[var(--accent-primary)] py-3 font-mono-tech text-xs font-extrabold tracking-[0.08em] uppercase text-[var(--accent-primary-text)] hover:bg-[var(--accent-hover)] disabled:opacity-50 cursor-pointer"
                     >
                       {busy ? "AUTENTICANDO..." : "EJECUTAR_ACCESO →"}
                     </button>

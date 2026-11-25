@@ -7,12 +7,15 @@ import {
   SURFACE,
   ELEVATED,
   INK,
+  INSET,
   FLUOR,
   GOLD,
   MUTED,
   FAINT,
   COLOR_A,
   COLOR_B,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
 } from "../lib/constants";
 import { sumarDiasISO, sumarMinutosHora } from "../lib/formatters";
 
@@ -86,8 +89,8 @@ export default function FixtureGeneratorView({
     width: "100%",
     borderRadius: 0,
     border: `1px solid ${LINE}`,
-    background: INK,
-    color: "#F4F4F6",
+    background: INSET,
+    color: "var(--text-main)",
     padding: "10px 12px",
     fontSize: 14,
     outline: "none",
@@ -111,7 +114,7 @@ export default function FixtureGeneratorView({
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: "0.06em",
-    color: INK,
+    color: PRIMARY_TEXT,
     background: FLUOR,
     border: "none",
     cursor: "pointer",
@@ -123,7 +126,7 @@ export default function FixtureGeneratorView({
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     background: ELEVATED,
     border: `1px solid ${LINE}`,
     cursor: "pointer",
@@ -288,8 +291,8 @@ export default function FixtureGeneratorView({
               padding: "4px 10px",
               fontSize: 11,
               fontWeight: 800,
-              background: `${FLUOR}1A`,
-              color: FLUOR,
+              background: `color-mix(in srgb, ${FLUOR} 10%, transparent)`,
+              color: ACCENT_TEXT,
               border: `1px solid ${FLUOR}`,
             }}
           >
@@ -328,7 +331,7 @@ export default function FixtureGeneratorView({
             <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
               <p
                 className="font-mono-tech"
-                style={{ fontSize: 10, color: FLUOR, letterSpacing: "0.1em" }}
+                style={{ fontSize: 10, color: ACCENT_TEXT, letterSpacing: "0.1em" }}
               >
                 [01] PARÁMETROS DEL TORNEO
               </p>
@@ -365,7 +368,7 @@ export default function FixtureGeneratorView({
                     padding: 0,
                     fontSize: 10,
                     fontWeight: 800,
-                    color: FLUOR,
+                    color: ACCENT_TEXT,
                     cursor: "pointer",
                   }}
                 >
@@ -387,8 +390,8 @@ export default function FixtureGeneratorView({
                         fontWeight: 700,
                         cursor: "pointer",
                         border: `1px solid ${activo ? FLUOR : LINE}`,
-                        background: activo ? `${FLUOR}1A` : INK,
-                        color: activo ? FLUOR : MUTED,
+                        background: activo ? `color-mix(in srgb, ${FLUOR} 10%, transparent)` : INK,
+                        color: activo ? ACCENT_TEXT : MUTED,
                       }}
                     >
                       {activo ? "✓ " : "+ "}
@@ -607,7 +610,7 @@ export default function FixtureGeneratorView({
                       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                         <span
                           className="font-mono-tech"
-                          style={{ fontSize: 13, fontWeight: 900, color: FLUOR }}
+                          style={{ fontSize: 13, fontWeight: 900, color: ACCENT_TEXT }}
                         >
                           FECHA {String(r.numero).padStart(2, "0")}
                         </span>
@@ -623,9 +626,9 @@ export default function FixtureGeneratorView({
                             style={{
                               fontSize: 10,
                               color: GOLD,
-                              background: `${GOLD}1A`,
+                              background: `color-mix(in srgb, ${GOLD} 10%, transparent)`,
                               padding: "2px 6px",
-                              border: `1px solid ${GOLD}40`,
+                              border: `1px solid color-mix(in srgb, ${GOLD} 25%, transparent)`,
                             }}
                           >
                             LIBRE: {r.libres.map((id) => teamName(db, id)).join(", ")}

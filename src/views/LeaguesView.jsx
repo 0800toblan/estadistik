@@ -3,7 +3,18 @@ import { Plus, Check, X, Pencil, Trash2 } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { Modal } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
-import { isSuperAdmin, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
+import {
+  isSuperAdmin,
+  LINE,
+  SURFACE,
+  ELEVATED,
+  INK,
+  FLUOR,
+  MUTED,
+  RED,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
+} from "../lib/constants";
 
 export default function LeaguesView({
   db,
@@ -31,7 +42,7 @@ export default function LeaguesView({
     borderRadius: 0,
     border: `1px solid ${LINE}`,
     background: INK,
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     padding: "10px 12px",
     fontSize: 14,
     outline: "none",
@@ -45,7 +56,7 @@ export default function LeaguesView({
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: "0.06em",
-    color: INK,
+    color: PRIMARY_TEXT,
     background: FLUOR,
     border: "none",
     cursor: "pointer",
@@ -57,7 +68,7 @@ export default function LeaguesView({
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     background: ELEVATED,
     border: `1px solid ${LINE}`,
     cursor: "pointer",
@@ -70,7 +81,7 @@ export default function LeaguesView({
     fontSize: 12,
     textTransform: "uppercase",
     color: "white",
-    background: "#B91C1C",
+    background: "var(--danger-strong)",
     border: "none",
     cursor: "pointer",
   };
@@ -255,7 +266,7 @@ export default function LeaguesView({
                               fontWeight: 800,
                               textTransform: "uppercase",
                               background: FLUOR,
-                              color: INK,
+                              color: PRIMARY_TEXT,
                               padding: "2px 6px",
                             }}
                           >
@@ -295,7 +306,7 @@ export default function LeaguesView({
                           style={{
                             padding: 8,
                             background: "transparent",
-                            color: "#F4F4F6",
+                            color: "var(--text-main)",
                             border: "none",
                             cursor: "pointer",
                           }}
@@ -344,7 +355,7 @@ export default function LeaguesView({
                           ...inputStyle,
                           padding: "5px 8px",
                           fontSize: 11,
-                          color: l.organizador_id ? FLUOR : MUTED,
+                          color: l.organizador_id ? ACCENT_TEXT : MUTED,
                         }}
                       >
                         <option value="">Sin organizador específico</option>
@@ -372,8 +383,9 @@ export default function LeaguesView({
             ¿Borrar liga?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTarget.nombre}</strong> con
-            todos sus equipos, jugadores, partidos y estadísticas.
+            Se eliminará{" "}
+            <strong style={{ color: "var(--text-main)" }}>{deleteTarget.nombre}</strong> con todos
+            sus equipos, jugadores, partidos y estadísticas.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>

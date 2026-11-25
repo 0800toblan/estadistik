@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** feat-024 terminada (pendiente de PR y merge)
-**Rama:** `feature/aviso-privacidad`
+**Tarea activa:** feat-025 terminada (pendiente de PR y merge)
+**Rama:** `feature/modo-claro-oscuro`
 
 ### Hecho (What's Done)
 
@@ -26,17 +26,20 @@ El backlog completo está en `feature_list.json`.
   en verde.
 - Aviso de privacidad (feat-024): pantalla bloqueante luego del splash, con qué datos se publican, cuentas de
   organizador, terceros, almacenamiento local, menores y derechos de la Ley 25.326. Aceptación versionada en
-  `localStorage`; se puede releer desde el pie de Inicio, el menú móvil y el header de escritorio.
+  `localStorage`; se puede releer desde el pie de Inicio, el menú móvil y el header de escritorio. PR #24 mergeado.
+- Modo claro/oscuro (feat-025): tokens de color en `index.css` y constantes que resuelven a `var(--...)`, con
+  el tema inicial desde `prefers-color-scheme` y el cambio manual en `localStorage`. Toggle en header de escritorio
+  y menú móvil. Script en `index.html` aplica el tema antes del render para evitar el flash.
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
-   posiciones.
-3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
+1. Abrir el PR de `feature/modo-claro-oscuro` (feat-025) y mergearlo.
+2. Pedir revisión del texto legal del aviso de privacidad (feat-024, ya en `main`).
+3. Hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla, posiciones.
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
    deje de fallar en los PRs de Dependabot; después mergear #18.
-4. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
-5. feat-021: test de `COLUMNS` contra las migraciones.
+5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+6. feat-021: test de `COLUMNS` contra las migraciones.
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
@@ -49,6 +52,8 @@ El backlog completo está en `feature_list.json`.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
 - El texto del aviso de privacidad (feat-024) no pasó revisión jurídica: conviene revisarlo antes de publicar.
+- Modo claro (feat-025): el acento `#B4E600` como texto sobre fondo claro da 1.34:1 y el faint `#71717A` 4.38:1;
+  el usuario pidió mantener esos hex exactos en lugar de las variantes oscurecidas que cumplen AA.
 - `./init.sh` avisa que `.claude/skills` es una carpeta real en este checkout; no falla la verificación.
 
 ## Decisiones (Decisions Made)
@@ -65,6 +70,11 @@ El backlog completo está en `feature_list.json`.
   daba conflicto en `syncDb.js`; en orden, ninguno.
 - **Aceptación del aviso por navegador, no por usuario**: el público no tiene cuenta, así que se guarda en
   `localStorage` con versión. El contacto del aviso son los issues del repositorio, sin email público.
+- **Tema con tokens CSS, no constantes JS por tema**: las constantes resuelven a `var(--...)` y `:root[data-theme]`
+  define cada paleta; así el toggle no necesita re-render ni tocar cada componente. Preferencia manual en
+  `localStorage` y `prefers-color-scheme` por defecto.
+- **Paleta del modo claro según el usuario**: usa los hex provistos incluso para texto, pese a quedar por debajo de
+  contraste AA en acento y faint (se propusieron variantes oscurecidas y las rechazó).
 
 ## Evidencia (Evidence of Completion)
 
@@ -72,6 +82,8 @@ El backlog completo está en `feature_list.json`.
 - PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI, Deploy y Seguridad en verde.
 - feat-024: ver `evidence` en `feature_list.json` (incluye prueba funcional en Chrome headless y medidas de layout
   en celu y escritorio).
+- feat-025: ver `evidence` en `feature_list.json` (vista previa con `npm run dev`, toggle desktop/móvil, persistencia
+  tras recarga y decisión de contraste).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 

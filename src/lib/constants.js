@@ -35,22 +35,40 @@ export const TEAM_SEED = [
 
 export const SAVE_DELAY = 900;
 
-// Paleta 60-30-10 (Estilo Suizo Oscuro + Flúor)
-export const INK = "#0B0C0E";
-export const SURFACE = "#111317";
-export const ELEVATED = "#16191F";
-export const LINE = "#24272E";
-export const CLUB = "#1E40AF";
-export const FLUOR = "#CCFF00";
-export const GOLD = "#E3A63E";
-export const TEXT = "#F4F4F6";
-export const MUTED = "#8E939E";
-export const FAINT = "#5C6270";
-export const RED = "#FF4D4D";
-export const ORANGE = "#FF7A00";
+// Paleta 60-30-10 (Estilo Suizo + Flúor). Los tokens se resuelven en CSS según el tema.
+export const INK = "var(--bg-asphalt)";
+export const SURFACE = "var(--bg-surface)";
+export const ELEVATED = "var(--bg-elevated)";
+export const INSET = "var(--bg-inset)";
+export const LINE = "var(--border-grid)";
+export const CLUB = "var(--club-primary)";
+export const FLUOR = "var(--accent-primary)";
+export const ACCENT_TEXT = "var(--accent-text)";
+export const PRIMARY_TEXT = "var(--accent-primary-text)";
+export const GOLD = "var(--gold)";
+export const TEXT = "var(--text-main)";
+export const MUTED = "var(--text-muted)";
+export const FAINT = "var(--text-faint)";
+export const RED = "var(--danger)";
+export const ORANGE = "var(--warning)";
+export const WARNING_TEXT = "var(--warning-text)";
+export const MARQUEE_BG = "var(--marquee-bg)";
+export const MARQUEE_TEXT = "var(--marquee-text)";
+export const MARQUEE_BADGE_BG = "var(--marquee-badge-bg)";
+export const MARQUEE_BADGE_TEXT = "var(--marquee-badge-text)";
 
-export const COLOR_A = { ring: "#2DD4BF", bg: "#0D2927", text: "#5EEAD4", bar: "#14B8A6" };
-export const COLOR_B = { ring: "#F97316", bg: "#2E170B", text: "#FDBA74", bar: "#EA580C" };
+export const COLOR_A = {
+  ring: "var(--team-a-ring)",
+  bg: "var(--team-a-bg)",
+  text: "var(--team-a-text)",
+  bar: "var(--team-a)",
+};
+export const COLOR_B = {
+  ring: "var(--team-b-ring)",
+  bg: "var(--team-b-bg)",
+  text: "var(--team-b-text)",
+  bar: "var(--team-b)",
+};
 
 export const ACCIONES = [
   { id: "gol", label: "Gol", field: "puntos", val: (x) => x.puntos, tono: "gol" },
@@ -71,7 +89,7 @@ export const inputStyle = {
   width: "100%",
   borderRadius: 0,
   border: `1px solid ${LINE}`,
-  background: INK,
+  background: INSET,
   color: TEXT,
   padding: "10px 12px",
   fontSize: 14,
@@ -96,7 +114,7 @@ export const btnPrimary = {
   fontSize: 12,
   textTransform: "uppercase",
   letterSpacing: "0.06em",
-  color: INK,
+  color: PRIMARY_TEXT,
   background: FLUOR,
   border: "none",
   cursor: "pointer",
@@ -121,7 +139,7 @@ export const btnDanger = {
   fontSize: 12,
   textTransform: "uppercase",
   color: "white",
-  background: "#B91C1C",
+  background: "var(--danger-strong)",
   border: "none",
   cursor: "pointer",
 };

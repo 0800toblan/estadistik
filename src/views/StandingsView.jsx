@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { computeStandings } from "../lib/standings";
-import { LINE, SURFACE, FLUOR, MUTED, FAINT, RED, TEXT } from "../lib/constants";
+import { LINE, SURFACE, FLUOR, MUTED, FAINT, RED, TEXT, ACCENT_TEXT } from "../lib/constants";
 
 export default function StandingsView({
   db,
@@ -36,8 +36,8 @@ export default function StandingsView({
               padding: "4px 10px",
               fontSize: 11,
               fontWeight: 800,
-              background: `${FLUOR}1A`,
-              color: FLUOR,
+              background: `color-mix(in srgb, ${FLUOR} 10%, transparent)`,
+              color: ACCENT_TEXT,
               border: `1px solid ${FLUOR}`,
             }}
           >
@@ -80,7 +80,7 @@ export default function StandingsView({
                 <th style={{ padding: 10, textAlign: "center" }}>GF</th>
                 <th style={{ padding: 10, textAlign: "center" }}>GC</th>
                 <th style={{ padding: 10, textAlign: "center" }}>DIF</th>
-                <th style={{ padding: 10, textAlign: "center", color: FLUOR }}>PTS</th>
+                <th style={{ padding: 10, textAlign: "center", color: ACCENT_TEXT }}>PTS</th>
               </tr>
             </thead>
             <tbody>
@@ -89,7 +89,8 @@ export default function StandingsView({
                   key={r.equipoId}
                   style={{
                     borderBottom: i === tabla.length - 1 ? "none" : `1px solid ${LINE}`,
-                    background: i === 0 ? `${FLUOR}0A` : "transparent",
+                    background:
+                      i === 0 ? `color-mix(in srgb, ${FLUOR} 4%, transparent)` : "transparent",
                   }}
                 >
                   <td
@@ -98,7 +99,7 @@ export default function StandingsView({
                       padding: "12px 16px",
                       textAlign: "center",
                       fontWeight: 800,
-                      color: i === 0 ? FLUOR : MUTED,
+                      color: i === 0 ? ACCENT_TEXT : MUTED,
                     }}
                   >
                     {i + 1}
@@ -145,7 +146,7 @@ export default function StandingsView({
                     style={{
                       padding: 10,
                       textAlign: "center",
-                      color: r.dif > 0 ? FLUOR : r.dif < 0 ? RED : MUTED,
+                      color: r.dif > 0 ? ACCENT_TEXT : r.dif < 0 ? RED : MUTED,
                     }}
                   >
                     {r.dif > 0 ? `+${r.dif}` : r.dif}
@@ -157,7 +158,7 @@ export default function StandingsView({
                       textAlign: "center",
                       fontWeight: 900,
                       fontSize: 15,
-                      color: FLUOR,
+                      color: ACCENT_TEXT,
                     }}
                   >
                     {r.pts}

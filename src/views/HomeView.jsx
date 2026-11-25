@@ -11,7 +11,12 @@ import {
   LINE,
   INK,
   SURFACE,
-  ORANGE,
+  MARQUEE_BG,
+  MARQUEE_TEXT,
+  MARQUEE_BADGE_BG,
+  MARQUEE_BADGE_TEXT,
+  ACCENT_TEXT,
+  WARNING_TEXT,
 } from "../lib/constants";
 import { fmtFecha, fmtRelojNeto, calcularSegundosActuales } from "../lib/formatters";
 import { matchesOf, teamsOf, teamName, matchScore } from "../lib/helpers";
@@ -33,7 +38,7 @@ export function FlipLink({ num, label, count, onClick }) {
       <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
         <span
           className="font-mono-tech tabular-nums"
-          style={{ fontSize: 11, fontWeight: 700, color: FLUOR, flexShrink: 0 }}
+          style={{ fontSize: 11, fontWeight: 700, color: ACCENT_TEXT, flexShrink: 0 }}
         >
           [{num}]
         </span>
@@ -195,7 +200,7 @@ export default function HomeView({
         <div>
           <p
             className="font-mono-tech"
-            style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: FLUOR }}
+            style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: ACCENT_TEXT }}
           >
             ESTADISTIK // TELEMETRÍA OFICIAL
           </p>
@@ -253,8 +258,8 @@ export default function HomeView({
               alignItems: "center",
               justifyContent: "space-between",
               padding: "10px 18px",
-              background: `${FLUOR}18`,
-              borderBottom: `1px solid ${FLUOR}40`,
+              background: `color-mix(in srgb, ${FLUOR} 9%, transparent)`,
+              borderBottom: `1px solid color-mix(in srgb, ${FLUOR} 25%, transparent)`,
             }}
           >
             <span
@@ -265,7 +270,7 @@ export default function HomeView({
                 gap: 8,
                 fontSize: 11,
                 fontWeight: 900,
-                color: FLUOR,
+                color: ACCENT_TEXT,
                 letterSpacing: "0.08em",
               }}
             >
@@ -282,7 +287,7 @@ export default function HomeView({
             </span>
             <span
               className="font-mono-tech"
-              style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}
+              style={{ fontSize: 11, fontWeight: 800, color: ACCENT_TEXT }}
             >
               ABRIR PLANILLA →
             </span>
@@ -378,7 +383,7 @@ export default function HomeView({
             className="estadistik-marquee-wrap"
             style={{
               borderTop: `1px solid ${LINE}`,
-              background: INK,
+              background: MARQUEE_BG,
               padding: "9px 0",
               overflow: "hidden",
               display: "flex",
@@ -389,8 +394,8 @@ export default function HomeView({
               className="font-mono-tech"
               style={{
                 flexShrink: 0,
-                background: FLUOR,
-                color: INK,
+                background: MARQUEE_BADGE_BG,
+                color: MARQUEE_BADGE_TEXT,
                 fontSize: 10,
                 fontWeight: 900,
                 padding: "2px 8px",
@@ -404,7 +409,7 @@ export default function HomeView({
             <div style={{ overflow: "hidden", flex: 1 }}>
               <div
                 className="estadistik-marquee-track font-mono-tech"
-                style={{ fontSize: 12, fontWeight: 700, color: TEXT }}
+                style={{ fontSize: 12, fontWeight: 700, color: MARQUEE_TEXT }}
               >
                 <span style={{ paddingRight: 48 }}>
                   {ultimaAccionTexto || "SIN INCIDENCIAS REGISTRADAS TODAVÍA"} &nbsp;///&nbsp;
@@ -435,7 +440,7 @@ export default function HomeView({
               justifyContent: "space-between",
               fontSize: 11,
               fontWeight: 800,
-              color: ORANGE,
+              color: WARNING_TEXT,
               marginBottom: 12,
             }}
           >
@@ -503,7 +508,7 @@ export default function HomeView({
               }}
             >
               <span>{proximoPartido.lugar}</span>
-              <span style={{ color: FLUOR, fontWeight: 800 }}>VER FICHA →</span>
+              <span style={{ color: ACCENT_TEXT, fontWeight: 800 }}>VER FICHA →</span>
             </div>
           )}
         </div>
@@ -552,7 +557,7 @@ export default function HomeView({
             border: "none",
             padding: 0,
             fontSize: 11,
-            color: tapCount > 0 ? FLUOR : FAINT,
+            color: tapCount > 0 ? ACCENT_TEXT : FAINT,
             cursor: "pointer",
             letterSpacing: "0.08em",
           }}
@@ -604,10 +609,10 @@ export default function HomeView({
               alignItems: "center",
               gap: 6,
               background: "transparent",
-              border: `1px solid ${user ? `${FLUOR}55` : "transparent"}`,
+              border: `1px solid ${user ? `color-mix(in srgb, ${FLUOR} 33%, transparent)` : "transparent"}`,
               padding: "5px 10px",
               fontSize: 11,
-              color: user ? FLUOR : FAINT,
+              color: user ? ACCENT_TEXT : FAINT,
               cursor: "pointer",
             }}
           >

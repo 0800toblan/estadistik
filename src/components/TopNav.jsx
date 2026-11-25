@@ -16,8 +16,22 @@ import {
   Menu as MenuIcon,
   X,
   FileText,
+  Sun,
+  Moon,
 } from "lucide-react";
-import { INK, SURFACE, ELEVATED, LINE, FLUOR, MUTED, FAINT, RED, TEXT } from "../lib/constants";
+import {
+  INK,
+  SURFACE,
+  ELEVATED,
+  LINE,
+  FLUOR,
+  MUTED,
+  FAINT,
+  RED,
+  TEXT,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
+} from "../lib/constants";
 
 export default function TopNav({
   view,
@@ -33,6 +47,8 @@ export default function TopNav({
   onLogin,
   onLogout,
   onOpenPrivacy,
+  theme,
+  onToggleTheme,
 }) {
   const items = [
     { name: "home", label: "Inicio", icon: Home },
@@ -91,7 +107,8 @@ export default function TopNav({
         : st === "error"
           ? "ERR_SYNC"
           : "SALIR";
-  const authColor = st === "error" ? RED : st === "saved" ? FLUOR : canEdit ? FLUOR : MUTED;
+  const authColor =
+    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : canEdit ? ACCENT_TEXT : MUTED;
   const authClick = canEdit
     ? () => {
         if (st === "pending") return;
@@ -192,7 +209,7 @@ export default function TopNav({
                 alignItems: "center",
                 justifyContent: "center",
                 background: FLUOR,
-                color: INK,
+                color: PRIMARY_TEXT,
                 fontWeight: 900,
                 fontSize: 12,
               }}
@@ -248,7 +265,7 @@ export default function TopNav({
                     border: "none",
                     cursor: "pointer",
                     background: active ? FLUOR : "transparent",
-                    color: active ? INK : MUTED,
+                    color: active ? PRIMARY_TEXT : MUTED,
                   }}
                 >
                   <Icon size={14} strokeWidth={2.3} />
@@ -264,13 +281,38 @@ export default function TopNav({
                 padding: "4px 8px",
                 fontSize: 10,
                 fontWeight: 800,
-                background: rolDestacado ? `${FLUOR}1A` : ELEVATED,
-                color: rolDestacado ? FLUOR : MUTED,
+                background: rolDestacado
+                  ? `color-mix(in srgb, ${FLUOR} 10%, transparent)`
+                  : ELEVATED,
+                color: rolDestacado ? ACCENT_TEXT : MUTED,
                 border: `1px solid ${rolDestacado ? FLUOR : LINE}`,
               }}
             >
               {rolEtiqueta}
             </span>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+              aria-pressed={theme === "light"}
+              title={theme === "light" ? "Modo oscuro" : "Modo claro"}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: 36,
+                width: 36,
+                flexShrink: 0,
+                border: `1px solid ${LINE}`,
+                background: "transparent",
+                color: MUTED,
+                cursor: "pointer",
+              }}
+            >
+              {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
           )}
           {onOpenPrivacy && (
             <button
@@ -364,7 +406,7 @@ export default function TopNav({
                 fontSize: 15,
                 fontWeight: 900,
                 letterSpacing: "-0.02em",
-                color: FLUOR,
+                color: ACCENT_TEXT,
               }}
             >
               ESTADISTIK
@@ -448,7 +490,7 @@ export default function TopNav({
                   alignItems: "center",
                   justifyContent: "center",
                   background: FLUOR,
-                  color: INK,
+                  color: PRIMARY_TEXT,
                   fontWeight: 900,
                   fontSize: 12,
                 }}
@@ -483,7 +525,7 @@ export default function TopNav({
                 border: `1px solid ${rolDestacado ? FLUOR : LINE}`,
                 background: SURFACE,
                 fontSize: 11,
-                color: rolDestacado ? FLUOR : MUTED,
+                color: rolDestacado ? ACCENT_TEXT : MUTED,
               }}
             >
               ROL:{" "}
@@ -567,7 +609,7 @@ export default function TopNav({
                     textTransform: "uppercase",
                     cursor: "pointer",
                     background: active ? FLUOR : SURFACE,
-                    color: active ? INK : TEXT,
+                    color: active ? PRIMARY_TEXT : TEXT,
                   }}
                 >
                   <Icon size={20} strokeWidth={2.2} />
@@ -577,33 +619,68 @@ export default function TopNav({
             })}
           </nav>
 
-          {onOpenPrivacy && (
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenPrivacy();
-              }}
-              className="font-mono-tech"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
-                minHeight: 50,
-                marginTop: 16,
-                border: `1px solid ${LINE}`,
-                background: SURFACE,
-                color: MUTED,
-                fontSize: 13,
-                fontWeight: 700,
-                textTransform: "uppercase",
-                cursor: "pointer",
-              }}
-            >
-              <FileText size={16} />
-              <span>PRIVACIDAD Y DATOS</span>
-            </button>
+          {(onOpenPrivacy || onToggleTheme) && (
+            <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+              {onToggleTheme && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onToggleTheme();
+                  }}
+                  aria-label={theme === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+                  aria-pressed={theme === "light"}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    flex: "0 0 auto",
+                    minHeight: 50,
+                    padding: "0 14px",
+                    border: `1px solid ${LINE}`,
+                    background: SURFACE,
+                    color: MUTED,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    cursor: "pointer",
+                  }}
+                >
+                  {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+                  <span>{theme === "light" ? "OSCURO" : "CLARO"}</span>
+                </button>
+              )}
+              {onOpenPrivacy && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenPrivacy();
+                  }}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    flex: 1,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                    minHeight: 50,
+                    border: `1px solid ${LINE}`,
+                    background: SURFACE,
+                    color: MUTED,
+                    fontSize: 13,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    cursor: "pointer",
+                  }}
+                >
+                  <FileText size={16} />
+                  <span>PRIVACIDAD Y DATOS</span>
+                </button>
+              )}
+            </div>
           )}
 
           <button
@@ -619,7 +696,7 @@ export default function TopNav({
               marginTop: 16,
               border: `1px solid ${canEdit ? FLUOR : LINE}`,
               background: SURFACE,
-              color: canEdit ? FLUOR : TEXT,
+              color: canEdit ? ACCENT_TEXT : TEXT,
               fontSize: 13,
               fontWeight: 700,
               textTransform: "uppercase",

@@ -10,7 +10,7 @@ export function EmptyState({ text, action }) {
         padding: 28,
         textAlign: "center",
         fontSize: 14,
-        color: "#8E939E",
+        color: "var(--text-muted)",
       }}
     >
       <p>{text}</p>
@@ -41,7 +41,7 @@ export function Modal({ children, onClose, wide, disableBackdropClose = false })
           maxWidth: wide ? 480 : 400,
           border: `1px solid ${LINE}`,
           background: SURFACE,
-          color: "#F4F4F6",
+          color: "var(--text-main)",
           padding: 22,
         }}
         onClick={(e) => e.stopPropagation()}

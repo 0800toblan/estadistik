@@ -13,6 +13,8 @@ import {
   GOLD,
   MUTED,
   RED,
+  PRIMARY_TEXT,
+  ACCENT_TEXT,
 } from "../lib/constants";
 import { fmtFecha, verNombre } from "../lib/formatters";
 
@@ -40,7 +42,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     borderRadius: 0,
     border: `1px solid ${LINE}`,
     background: INK,
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     padding: "10px 12px",
     fontSize: 14,
     outline: "none",
@@ -64,7 +66,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: "0.06em",
-    color: INK,
+    color: PRIMARY_TEXT,
     background: FLUOR,
     border: "none",
     cursor: "pointer",
@@ -76,7 +78,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "#F4F4F6",
+    color: "var(--text-main)",
     background: ELEVATED,
     border: `1px solid ${LINE}`,
     cursor: "pointer",
@@ -89,7 +91,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     fontSize: 12,
     textTransform: "uppercase",
     color: "white",
-    background: "#B91C1C",
+    background: "var(--danger-strong)",
     border: "none",
     cursor: "pointer",
   };
@@ -325,8 +327,8 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               padding: "4px 10px",
               fontSize: 11,
               fontWeight: 800,
-              background: `${FLUOR}1A`,
-              color: FLUOR,
+              background: `color-mix(in srgb, ${FLUOR} 10%, transparent)`,
+              color: ACCENT_TEXT,
               border: `1px solid ${FLUOR}`,
             }}
           >
@@ -351,7 +353,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
             <p
               className="font-mono-tech"
-              style={{ fontSize: 10, color: FLUOR, letterSpacing: "0.1em" }}
+              style={{ fontSize: 10, color: ACCENT_TEXT, letterSpacing: "0.1em" }}
             >
               [01] ALTA DE CUENTA
             </p>
@@ -372,7 +374,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               style={{
                 ...inputStyle,
                 fontWeight: 700,
-                color: rolInicial === "organizador" ? FLUOR : "#F4F4F6",
+                color: rolInicial === "organizador" ? ACCENT_TEXT : "var(--text-main)",
               }}
             >
               <option value="planillero">PLANILLERO (Carga puntos en cancha)</option>
@@ -432,7 +434,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                   padding: 0,
                   fontSize: 10,
                   fontWeight: 800,
-                  color: FLUOR,
+                  color: ACCENT_TEXT,
                   cursor: "pointer",
                   textDecoration: "underline",
                 }}
@@ -478,7 +480,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               className="font-mono-tech"
               style={{
                 border: `1px solid ${RED}`,
-                background: "#2A1010",
+                background: "var(--danger-bg)",
                 padding: "10px 12px",
                 fontSize: 11,
                 color: RED,
@@ -518,7 +520,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               >
                 <span
                   className="font-mono-tech"
-                  style={{ fontSize: 10, fontWeight: 800, color: FLUOR }}
+                  style={{ fontSize: 10, fontWeight: 800, color: ACCENT_TEXT }}
                 >
                   CREDENCIALES LISTAS
                 </span>
@@ -531,7 +533,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                     alignItems: "center",
                     gap: 4,
                     background: FLUOR,
-                    color: INK,
+                    color: PRIMARY_TEXT,
                     border: "none",
                     padding: "4px 8px",
                     fontSize: 10,
@@ -542,10 +544,10 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                   <Copy size={11} /> COPIAR
                 </button>
               </div>
-              <p className="font-mono-tech" style={{ fontSize: 12, color: "#F4F4F6" }}>
+              <p className="font-mono-tech" style={{ fontSize: 12, color: "var(--text-main)" }}>
                 Email: <strong>{ultimoCreado.email}</strong>
               </p>
-              <p className="font-mono-tech" style={{ fontSize: 12, color: FLUOR }}>
+              <p className="font-mono-tech" style={{ fontSize: 12, color: ACCENT_TEXT }}>
                 Clave: <strong>{ultimoCreado.password}</strong>
               </p>
             </div>
@@ -616,7 +618,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                       background: esPrincipal
                         ? ELEVATED
                         : rolActual === "organizador"
-                          ? `${FLUOR}08`
+                          ? `color-mix(in srgb, ${FLUOR} 3%, transparent)`
                           : "transparent",
                     }}
                   >
@@ -642,7 +644,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                             style={{
                               fontWeight: 700,
                               fontSize: 14,
-                              color: "#F4F4F6",
+                              color: "var(--text-main)",
                               wordBreak: "break-all",
                             }}
                           >
@@ -655,7 +657,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                                 fontSize: 10,
                                 fontWeight: 800,
                                 background: FLUOR,
-                                color: INK,
+                                color: PRIMARY_TEXT,
                                 padding: "2px 6px",
                               }}
                             >
@@ -692,7 +694,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                               fontSize: 11,
                               fontWeight: 800,
                               background: ELEVATED,
-                              color: rolActual === "organizador" ? FLUOR : "#F4F4F6",
+                              color: rolActual === "organizador" ? ACCENT_TEXT : "var(--text-main)",
                               border: `1px solid ${rolActual === "organizador" ? FLUOR : LINE}`,
                               cursor: "pointer",
                             }}
@@ -717,7 +719,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                               fontSize: 11,
                               fontWeight: 700,
                               background: ELEVATED,
-                              color: "#F4F4F6",
+                              color: "var(--text-main)",
                               border: `1px solid ${LINE}`,
                               cursor: "pointer",
                             }}
@@ -779,8 +781,8 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                                   gap: 5,
                                   fontSize: 10,
                                   fontWeight: 800,
-                                  background: `${FLUOR}1A`,
-                                  color: FLUOR,
+                                  background: `color-mix(in srgb, ${FLUOR} 10%, transparent)`,
+                                  color: ACCENT_TEXT,
                                   border: `1px solid ${FLUOR}`,
                                   padding: "2px 6px",
                                 }}
@@ -792,7 +794,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                                   style={{
                                     background: "transparent",
                                     border: "none",
-                                    color: FLUOR,
+                                    color: ACCENT_TEXT,
                                     cursor: "pointer",
                                     padding: 0,
                                     fontWeight: 900,
@@ -818,7 +820,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
                               padding: "4px 8px",
                               fontSize: 11,
                               background: INK,
-                              color: "#F4F4F6",
+                              color: "var(--text-main)",
                               border: `1px solid ${LINE}`,
                               cursor: "pointer",
                             }}
@@ -851,7 +853,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           </h3>
           <p style={{ marginBottom: 14, fontSize: 13, color: MUTED }}>
             Nueva clave de acceso para{" "}
-            <strong style={{ color: "#F4F4F6" }}>{resetTarget.email}</strong>:
+            <strong style={{ color: "var(--text-main)" }}>{resetTarget.email}</strong>:
           </p>
           <input
             type="text"
@@ -889,8 +891,8 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
             Se revocará el permiso de edición y se eliminará la cuenta de{" "}
-            <strong style={{ color: "#F4F4F6" }}>{deleteTarget.email}</strong>. Los partidos que
-            haya cargado no se borran.
+            <strong style={{ color: "var(--text-main)" }}>{deleteTarget.email}</strong>. Los
+            partidos que haya cargado no se borran.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>

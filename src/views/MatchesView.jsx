@@ -18,6 +18,9 @@ import {
   cardStyle,
   btnPrimary,
   btnGhost,
+  ACCENT_TEXT,
+  PRIMARY_TEXT,
+  WARNING_TEXT,
 } from "../lib/constants";
 import { fmtFecha } from "../lib/formatters";
 import { matchesOf, matchScore, teamName } from "../lib/helpers";
@@ -50,8 +53,12 @@ export function MatchCard({ db, match, onClick, onEdit, onDelete }) {
             padding: "4px 10px",
             fontSize: 11,
             fontWeight: 700,
-            background: finalized ? SURFACE : pendiente ? `${ORANGE}1A` : `${FLUOR}1A`,
-            color: finalized ? MUTED : pendiente ? ORANGE : FLUOR,
+            background: finalized
+              ? SURFACE
+              : pendiente
+                ? `color-mix(in srgb, ${ORANGE} 10%, transparent)`
+                : `color-mix(in srgb, ${FLUOR} 10%, transparent)`,
+            color: finalized ? MUTED : pendiente ? WARNING_TEXT : ACCENT_TEXT,
             border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : FLUOR}`,
           }}
         >
@@ -307,7 +314,7 @@ export default function MatchesView({
               textTransform: "uppercase",
               cursor: "pointer",
               background: filter === k ? FLUOR : SURFACE,
-              color: filter === k ? INK : MUTED,
+              color: filter === k ? PRIMARY_TEXT : MUTED,
               border: `1px solid ${filter === k ? FLUOR : LINE}`,
             }}
           >
