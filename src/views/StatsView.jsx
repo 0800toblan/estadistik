@@ -272,7 +272,7 @@ export default function StatsView({
               CAPTURAS DE TABLERO
             </span>
           </div>
-          <div style={{ background: CLUB, padding: 16, color: "white" }}>
+          <div style={{ background: CLUB, padding: 16, color: PRIMARY_TEXT }}>
             <span className="font-mono-tech" style={{ fontSize: 10, opacity: 0.8 }}>
               ASISTENCIAS
             </span>

@@ -90,7 +90,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "white",
+    color: PRIMARY_TEXT,
     background: "var(--danger-strong)",
     border: "none",
     cursor: "pointer",

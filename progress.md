@@ -29,7 +29,8 @@ El backlog completo está en `feature_list.json`.
   `localStorage`; se puede releer desde el pie de Inicio, el menú móvil y el header de escritorio. PR #24 mergeado.
 - Modo claro/oscuro (feat-025): tokens de color en `index.css` y constantes que resuelven a `var(--...)`, con
   el tema inicial desde `prefers-color-scheme` y el cambio manual en `localStorage`. Toggle en header de escritorio
-  y menú móvil. Script en `index.html` aplica el tema antes del render para evitar el flash.
+  y menú móvil. Script en `index.html` aplica el tema antes del render para evitar el flash. Los textos blancos
+  pasaron a `TEXT` en superficies del tema y `PRIMARY_TEXT` sobre fondos de color: en claro no queda ninguno.
 
 ### Próximo (What's Next)
 

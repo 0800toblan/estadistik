@@ -80,7 +80,7 @@ export default function LeaguesView({
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 12,
     textTransform: "uppercase",
-    color: "white",
+    color: PRIMARY_TEXT,
     background: "var(--danger-strong)",
     border: "none",
     cursor: "pointer",

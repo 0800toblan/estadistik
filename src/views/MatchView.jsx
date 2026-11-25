@@ -706,11 +706,11 @@ export default function MatchView({
               padding: "6px 16px",
             }}
           >
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+            <span style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}>
               {scoreA}
             </span>
             <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+            <span style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}>
               {scoreB}
             </span>
           </div>
@@ -1861,7 +1861,7 @@ function LiveTeamPanel({
                                 fontSize: 11,
                                 fontWeight: 800,
                                 textTransform: "uppercase",
-                                color: "white",
+                                color: PRIMARY_TEXT,
                                 background: color.bar,
                                 cursor: "pointer",
                               }}

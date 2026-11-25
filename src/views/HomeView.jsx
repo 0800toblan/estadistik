@@ -338,7 +338,7 @@ export default function HomeView({
                 style={{
                   fontSize: "clamp(2rem, 4.5vw, 3rem)",
                   fontWeight: 900,
-                  color: "white",
+                  color: TEXT,
                   lineHeight: 1,
                 }}
               >
@@ -349,7 +349,7 @@ export default function HomeView({
                 style={{
                   fontSize: "clamp(2rem, 4.5vw, 3rem)",
                   fontWeight: 900,
-                  color: "white",
+                  color: TEXT,
                   lineHeight: 1,
                 }}
               >

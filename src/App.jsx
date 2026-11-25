@@ -465,7 +465,7 @@ export default function App({
             margin: "0 auto",
             border: `1px solid ${RED}`,
             background: "var(--danger-bg)",
-            color: "white",
+            color: TEXT,
             padding: "14px 16px",
           }}
         >
