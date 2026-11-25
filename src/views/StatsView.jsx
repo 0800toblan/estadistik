@@ -472,6 +472,7 @@ export default function StatsView({
                 </div>
               );
             })}
+            {rows.length % 2 === 1 && <div className="stats-card-filler" aria-hidden="true" />}
           </div>
 
           <div className="stats-table" style={{ ...cardStyle, overflowX: "auto" }}>

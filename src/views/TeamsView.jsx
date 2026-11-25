@@ -13,6 +13,7 @@ import {
   RED,
   PRIMARY_TEXT,
   ACCENT_TEXT,
+  TEXT,
 } from "../lib/constants";
 import { porApellido, verNombre } from "../lib/formatters";
 
@@ -324,7 +325,7 @@ export default function TeamsView({
                           justifyContent: "center",
                           border: `1px solid ${LINE}`,
                           background: INK,
-                          color: ACCENT_TEXT,
+                          color: TEXT,
                           fontSize: 12,
                           fontWeight: 800,
                         }}

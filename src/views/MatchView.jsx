@@ -1257,12 +1257,16 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
     alignItems: "center",
     justifyContent: "center",
     boxSizing: "border-box",
-    background: selected ? FLUOR : INK,
-    color: selected ? PRIMARY_TEXT : color.text,
+    background: selected ? color.bg : INK,
+    color: color.text,
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 14,
     fontWeight: 800,
-    border: cambiado ? `1px solid ${GOLD}` : `1px solid ${LINE}`,
+    border: cambiado
+      ? `1px solid ${GOLD}`
+      : selected
+        ? `1px solid ${color.ring}`
+        : `1px solid ${LINE}`,
   };
   return (
     <div
@@ -1335,7 +1339,7 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
             fontSize: 11,
-            color: MUTED,
+            color: TEXT,
           }}
         >
           {cambiado ? `hab. ${p.numero ?? "–"} · ` : ""}
@@ -1913,7 +1917,8 @@ function LiveTeamPanel({
             >
               {sel ? (
                 <>
-                  <strong>#{dorsalDe(sel)}</strong> · {verNombre(sel.p.nombre)}
+                  <strong style={{ color: color.text }}>#{dorsalDe(sel)}</strong> ·{" "}
+                  {verNombre(sel.p.nombre)}
                 </>
               ) : (
                 "[SELECCIONÁ UN JUGADOR EN CANCHA]"
@@ -1923,7 +1928,7 @@ function LiveTeamPanel({
               <span
                 className="font-mono-tech tabular-nums"
                 title="Asistencias registradas / Goles del equipo"
-                style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : ACCENT_TEXT }}
+                style={{ fontSize: 10, fontWeight: 700, color: TEXT }}
               >
                 ASIST {teamAsistencias}/{teamPuntos}
               </span>
@@ -1975,13 +1980,7 @@ function LiveTeamPanel({
                     : a.tono === "roja"
                       ? RED
                       : LINE;
-              const fg = isGol
-                ? INK
-                : a.tono === "amarilla"
-                  ? "#FACC15"
-                  : a.tono === "roja"
-                    ? RED
-                    : TEXT;
+              const fg = isGol ? PRIMARY_TEXT : TEXT;
               return (
                 <button
                   key={a.id}
@@ -2153,7 +2152,7 @@ function LiveTeamPanel({
                     >
                       <span
                         className="font-mono-tech"
-                        style={{ fontWeight: 800, color: ACCENT_TEXT }}
+                        style={{ fontWeight: 800, color: color.text }}
                       >
                         #{dorsalDe(x)}
                       </span>
@@ -2211,7 +2210,8 @@ function LiveTeamPanel({
                 : `JUGAR CON UNO MENOS (${enCancha.length}/${EN_CANCHA})`}
             </button>
             <button type="button" onClick={anularCambio} style={{ ...btnGhost, width: "100%" }}>
-              ANULAR CAMBIO (REINGRESAR A #{cambioPendiente.sale.numero ?? "–"})
+              ANULAR CAMBIO (REINGRESAR A{" "}
+              <span style={{ color: color.text }}>#{cambioPendiente.sale.numero ?? "–"}</span>)
             </button>
           </div>
         </Modal>

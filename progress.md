@@ -31,6 +31,8 @@ El backlog completo está en `feature_list.json`.
   el tema inicial desde `prefers-color-scheme` y el cambio manual en `localStorage`. Toggle en header de escritorio
   y menú móvil. Script en `index.html` aplica el tema antes del render para evitar el flash. Los textos blancos
   pasaron a `TEXT` en superficies del tema y `PRIMARY_TEXT` sobre fondos de color: en claro no queda ninguno.
+  En estadísticas, el hueco de la grilla usa un relleno con el fondo del tema; los dorsales quedan oscuros fuera de
+  la planilla y con el color de equipo A/B dentro; las estadísticas de planilla y vivo usan `TEXT`.
 
 ### Próximo (What's Next)
 
