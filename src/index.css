@@ -131,7 +131,7 @@
   --text-faint: #71717a;
   --accent-primary: #b4e600;
   --accent-primary-text: #09090b;
-  --accent-text: #b4e600;
+  --accent-text: var(--text-main);
   --accent-hover: #a3cc00;
   --club-primary: #0284c7;
   --gold: #c2410c;

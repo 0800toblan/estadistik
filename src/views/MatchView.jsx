@@ -2281,7 +2281,7 @@ function LiveTeamPanel({
                   cursor: "pointer",
                 }}
               >
-                <span className="font-mono-tech" style={{ fontWeight: 800, color: ACCENT_TEXT }}>
+                <span className="font-mono-tech" style={{ fontWeight: 800, color: color.text }}>
                   #{dorsalDe(x)}
                 </span>
                 <span

@@ -33,6 +33,8 @@ El backlog completo está en `feature_list.json`.
   pasaron a `TEXT` en superficies del tema y `PRIMARY_TEXT` sobre fondos de color: en claro no queda ninguno.
   En estadísticas, el hueco de la grilla usa un relleno con el fondo del tema; los dorsales quedan oscuros fuera de
   la planilla y con el color de equipo A/B dentro; las estadísticas de planilla y vivo usan `TEXT`.
+  En claro `--accent-text` resuelve a `--text-main` (#09090B) para que ningún texto quede en verde sobre fondo claro
+  (el `CAMBIOS 4/8` de la planilla era el ejemplo); el modo oscuro conserva #CCFF00.
 
 ### Próximo (What's Next)
 
@@ -55,8 +57,9 @@ El backlog completo está en `feature_list.json`.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
 - El texto del aviso de privacidad (feat-024) no pasó revisión jurídica: conviene revisarlo antes de publicar.
-- Modo claro (feat-025): el acento `#B4E600` como texto sobre fondo claro da 1.34:1 y el faint `#71717A` 4.38:1;
-  el usuario pidió mantener esos hex exactos en lugar de las variantes oscurecidas que cumplen AA.
+- Modo claro (feat-025): el faint `#71717A` da 4.38:1 (por debajo de AA) y se mantiene a pedido del usuario. El
+  acento `#B4E600` ya no se usa como texto en claro (1.34:1): `--accent-text` resuelve a `--text-main` y el verde
+  queda solo en fondos/acentos visuales.
 - `./init.sh` avisa que `.claude/skills` es una carpeta real en este checkout; no falla la verificación.
 
 ## Decisiones (Decisions Made)
@@ -76,8 +79,9 @@ El backlog completo está en `feature_list.json`.
 - **Tema con tokens CSS, no constantes JS por tema**: las constantes resuelven a `var(--...)` y `:root[data-theme]`
   define cada paleta; así el toggle no necesita re-render ni tocar cada componente. Preferencia manual en
   `localStorage` y `prefers-color-scheme` por defecto.
-- **Paleta del modo claro según el usuario**: usa los hex provistos incluso para texto, pese a quedar por debajo de
-  contraste AA en acento y faint (se propusieron variantes oscurecidas y las rechazó).
+- **Paleta del modo claro según el usuario**: usa los hex provistos para fondos y acentos visuales; el acento como
+  texto se descartó en claro a pedido del usuario (el `CAMBIOS 4/8` en verde era ilegible) y ahora resuelve a
+  `--text-main`. El faint #71717A se mantiene aunque quede por debajo de AA.
 
 ## Evidencia (Evidence of Completion)
 
