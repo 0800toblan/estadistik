@@ -30,6 +30,7 @@ El backlog completo está en `feature_list.json`.
 - Tiempos y minutos (feat-025): reloj por tiempos de 25 minutos netos con inicio y fin de 1er y 2do tiempo,
   `MINUTO` (tiempo muerto) limitado a 2 por equipo y por tiempo, y minuto a minuto con indicador `1T/2T`.
   Lógica de reloj en `src/lib/clock.js` (12 tests nuevos) y migración `0006_tiempos_y_minutos.sql` aplicada.
+  PR #27 abierto con CI, preview y seguridad en verde.
 
 ### Próximo (What's Next)
 
