@@ -38,7 +38,8 @@ El backlog completo está en `feature_list.json`.
 ### Próximo (What's Next)
 
 1. Revisar y mergear el PR #28 (`feature/jornadas-torneo`); antes de mergear, aplicar
-   `0007_jornadas_torneo.sql` en el SQL Editor de Supabase.
+   `supabase/migrations/0007_jornadas_torneo.sql` (ya aplicada) y `0008_fix_ronda_jornadas.sql`
+   (corrige el backfill de ronda: la 0007 había dejado 30 jornadas de 1 partido).
 2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
 3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
 4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
