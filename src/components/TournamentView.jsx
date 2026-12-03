@@ -2,6 +2,8 @@
 import React, { useMemo } from "react";
 import { Trophy, Calendar, Lock, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
 import { computeLockedBracket } from "../lib/bracketClincher";
+import { fmtFecha } from "../lib/formatters";
+import { agruparJornadas, resultadoPartido } from "../lib/jornadas";
 
 const INK = "#0B0C0E";
 const SURFACE = "#111317";
@@ -128,16 +130,17 @@ export default function TournamentView({
 
   const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
 
-  const jornadas = useMemo(() => {
-    return Array.from({ length: 10 }, (_, idx) => {
-      const rondaNum = idx + 1;
-      const list = regularMatches.filter((m) => Number(m.ronda) === rondaNum);
-      return {
-        numero: rondaNum,
-        partidos: list,
-      };
-    });
-  }, [regularMatches]);
+  const jornadas = useMemo(() => agruparJornadas(regularMatches), [regularMatches]);
+
+  const jornadaActual = useMemo(
+    () => jornadas.find((j) => j.estado !== "completa")?.numero ?? null,
+    [jornadas],
+  );
+
+  const partidosPorJornada = useMemo(
+    () => jornadas.reduce((max, j) => Math.max(max, j.partidos.length), 0),
+    [jornadas],
+  );
 
   const findCupMatch = (etapa, fallbackRonda, indexInRonda = 0) => {
     const byEtapa = cupMatches.find((m) => m.etapa === etapa);
@@ -153,12 +156,17 @@ export default function TournamentView({
   const finalMatch = findCupMatch("FINAL", 13, 0);
 
   const getWinnerTeam = (match) => {
-    if (!match || match.estado !== "finalizado") return null;
-    const gA = getScore(match.id, match.equipo_a_id);
-    const gB = getScore(match.id, match.equipo_b_id);
-    if (gA === gB) return null;
-    const winId = gA > gB ? match.equipo_a_id : match.equipo_b_id;
-    return teamById.get(winId) || null;
+    const resultado = resultadoPartido(match, getScore);
+    if (!resultado?.jugado || resultado.empate || !resultado.ganadorId) return null;
+    return teamById.get(resultado.ganadorId) || null;
+  };
+
+  const getTieLabel = (match) => {
+    const resultado = resultadoPartido(match, getScore);
+    if (!resultado?.empate) return null;
+    const nombreA = teamById.get(match.equipo_a_id)?.nombre || "Equipo A";
+    const nombreB = teamById.get(match.equipo_b_id)?.nombre || "Equipo B";
+    return `${nombreA} / ${nombreB}`;
   };
 
   const winnerCF1 = getWinnerTeam(cf1Match);
@@ -167,8 +175,20 @@ export default function TournamentView({
   const winnerSF2 = getWinnerTeam(sf2Match);
   const cupChampion = getWinnerTeam(finalMatch);
 
+  const tieCF1 = getTieLabel(cf1Match);
+  const tieCF2 = getTieLabel(cf2Match);
+  const tieSF1 = getTieLabel(sf1Match);
+  const tieSF2 = getTieLabel(sf2Match);
+  const tieFinal = getTieLabel(finalMatch);
+
   const progressPct =
     totalRegularMatches > 0 ? Math.round((finishedCount / totalRegularMatches) * 100) : 0;
+
+  const marcadorCopa = (match) => {
+    const resultado = resultadoPartido(match, getScore);
+    if (!resultado?.jugado) return "VS";
+    return `${resultado.golesA} - ${resultado.golesB}${resultado.empate ? " · EMPATE" : ""}`;
+  };
 
   const cuartosReady =
     Boolean(lockedSlots[3] && lockedSlots[6]) || Boolean(lockedSlots[4] && lockedSlots[5]);
@@ -223,7 +243,7 @@ export default function TournamentView({
               {liga.nombre}
             </h1>
             <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>
-              {teams.length} EQUIPOS · 10 JORNADAS (IDA Y VUELTA) · PLAYOFFS DE COPA
+              {teams.length} EQUIPOS · {jornadas.length} JORNADAS · PLAYOFFS DE COPA
             </p>
           </div>
 
@@ -258,6 +278,21 @@ export default function TournamentView({
                   transition: "width 0.3s ease",
                 }}
               />
+            </div>
+            <div
+              className="font-mono-tech tabular-nums"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                marginTop: 6,
+                fontSize: 10,
+                color: MUTED,
+              }}
+            >
+              <span>JORNADA ACTUAL</span>
+              <span style={{ color: jornadaActual ? FLUOR : FAINT, fontWeight: 800 }}>
+                {jornadaActual ? String(jornadaActual).padStart(2, "0") : "—"}
+              </span>
             </div>
           </div>
         </div>
@@ -343,11 +378,11 @@ export default function TournamentView({
                 className="font-display"
                 style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase" }}
               >
-                CALENDARIO DE LA LIGA (10 JORNADAS)
+                CALENDARIO DE LA LIGA ({jornadas.length} JORNADAS)
               </h2>
             </div>
             <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
-              3 PARTIDOS / FECHA
+              {partidosPorJornada || 0} PARTIDOS / FECHA
             </span>
           </div>
 
@@ -359,14 +394,28 @@ export default function TournamentView({
             }}
           >
             {jornadas.map((j) => {
-              const allDone =
-                j.partidos.length === 3 && j.partidos.every((m) => m.estado === "finalizado");
+              const completa = j.estado === "completa";
+              const enVivo = j.estado === "en_vivo";
+              const parcial = j.estado === "parcial";
+              const esActual = j.numero === jornadaActual;
+              const chipTexto = completa
+                ? "COMPLETA"
+                : enVivo
+                  ? "EN VIVO"
+                  : parcial
+                    ? "EN JUEGO"
+                    : esActual
+                      ? "ACTUAL"
+                      : "PENDIENTE";
+              const chipColor = completa || enVivo ? FLUOR : parcial || esActual ? GOLD : MUTED;
+              const chipBg =
+                completa || enVivo ? `${FLUOR}1A` : parcial || esActual ? `${GOLD}14` : SURFACE;
 
               return (
                 <div
                   key={j.numero}
                   style={{
-                    border: `1px solid ${allDone ? `${FLUOR}55` : LINE}`,
+                    border: `1px solid ${completa ? `${FLUOR}55` : esActual ? FLUOR : LINE}`,
                     background: INK,
                     padding: 12,
                   }}
@@ -376,65 +425,76 @@ export default function TournamentView({
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
+                      gap: 8,
                       borderBottom: `1px solid ${LINE}`,
                       paddingBottom: 8,
                       marginBottom: 8,
                     }}
                   >
-                    <span
-                      className="font-mono-tech"
-                      style={{ fontSize: 12, fontWeight: 800, color: FLUOR }}
-                    >
-                      JORNADA {String(j.numero).padStart(2, "0")}
-                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <span
+                        className="font-mono-tech"
+                        style={{ fontSize: 12, fontWeight: 800, color: FLUOR }}
+                      >
+                        JORNADA {String(j.numero).padStart(2, "0")}
+                      </span>
+                      <div
+                        className="font-mono-tech tabular-nums"
+                        style={{ fontSize: 9, color: MUTED, marginTop: 2 }}
+                      >
+                        {j.fecha ? fmtFecha(j.fecha) : "SIN FECHA"} · {j.finalizados}/
+                        {j.partidos.length}
+                      </div>
+                    </div>
                     <span
                       className="font-mono-tech"
                       style={{
                         fontSize: 10,
                         padding: "2px 6px",
-                        background: allDone ? `${FLUOR}1A` : SURFACE,
-                        color: allDone ? FLUOR : MUTED,
-                        border: `1px solid ${allDone ? FLUOR : LINE}`,
+                        background: chipBg,
+                        color: chipColor,
+                        border: `1px solid ${chipColor === MUTED ? LINE : chipColor}`,
+                        flexShrink: 0,
                       }}
                     >
-                      {allDone ? "COMPLETA" : "3 PARTIDOS"}
+                      {chipTexto}
                     </span>
                   </div>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {[0, 1, 2].map((slotIdx) => {
-                      const m = j.partidos[slotIdx];
-                      if (!m) {
-                        return (
-                          <div
-                            key={slotIdx}
-                            className="font-mono-tech"
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              padding: "6px 8px",
-                              background: SURFACE,
-                              fontSize: 11,
-                              color: FAINT,
-                            }}
-                          >
-                            <span>PARTIDO {slotIdx + 1}</span>
-                            <span>POR DEFINIR</span>
-                          </div>
-                        );
-                      }
-
+                    {j.partidos.length === 0 && (
+                      <div
+                        className="font-mono-tech"
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          padding: "6px 8px",
+                          background: SURFACE,
+                          fontSize: 11,
+                          color: FAINT,
+                        }}
+                      >
+                        <span>PARTIDO 1</span>
+                        <span>POR DEFINIR</span>
+                      </div>
+                    )}
+                    {j.partidos.map((m) => {
                       const eqA = teamById.get(m.equipo_a_id)?.nombre || "Equipo A";
                       const eqB = teamById.get(m.equipo_b_id)?.nombre || "Equipo B";
-                      const played = m.estado === "finalizado" || m.estado === "en_curso";
-                      const scoreA = played ? getScore(m.id, m.equipo_a_id) : "-";
-                      const scoreB = played ? getScore(m.id, m.equipo_b_id) : "-";
+                      const resultado = resultadoPartido(m, getScore);
+                      const jugado = Boolean(resultado?.jugado);
+                      const empate = Boolean(resultado?.empate);
+                      const enJuego = m.estado === "en_curso";
+                      const colorEquipo = empate ? GOLD : TEXT;
 
                       return (
                         <button
                           key={m.id}
                           type="button"
                           onClick={() => onOpenMatch?.(m.id)}
+                          title={`${fmtFecha(m.fecha)}${m.hora ? ` ${m.hora}` : ""}${
+                            empate ? " · Empate" : enJuego ? " · En vivo" : ""
+                          }`}
                           className="font-mono-tech tabular-nums"
                           style={{
                             display: "flex",
@@ -443,8 +503,10 @@ export default function TournamentView({
                             gap: 6,
                             width: "100%",
                             padding: "6px 8px",
-                            background: SURFACE,
-                            border: `1px solid ${m.estado === "en_curso" ? FLUOR : "transparent"}`,
+                            background: empate ? `${GOLD}0D` : SURFACE,
+                            border: `1px solid ${
+                              enJuego ? FLUOR : empate ? `${GOLD}66` : "transparent"
+                            }`,
                             color: TEXT,
                             fontSize: 11,
                             cursor: "pointer",
@@ -454,31 +516,61 @@ export default function TournamentView({
                           <span
                             style={{
                               flex: 1,
+                              minWidth: 0,
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
+                              color: colorEquipo,
+                              fontWeight: empate ? 800 : 400,
                             }}
                           >
                             {eqA}
                           </span>
-                          <span
-                            style={{
-                              padding: "1px 6px",
-                              background: INK,
-                              color: m.estado === "en_curso" ? FLUOR : MUTED,
-                              fontWeight: 800,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {scoreA} - {scoreB}
-                          </span>
+                          {empate ? (
+                            <span
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                padding: "1px 6px",
+                                background: `${GOLD}1A`,
+                                border: `1px solid ${GOLD}66`,
+                                color: GOLD,
+                                flexShrink: 0,
+                              }}
+                            >
+                              <span
+                                style={{ fontSize: 8, fontWeight: 800, letterSpacing: "0.06em" }}
+                              >
+                                EMPATE
+                              </span>
+                              <span style={{ fontSize: 11, fontWeight: 900 }}>
+                                {resultado.golesA} - {resultado.golesB}
+                              </span>
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                padding: "1px 6px",
+                                background: INK,
+                                color: enJuego ? FLUOR : jugado ? TEXT : MUTED,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                              }}
+                            >
+                              {jugado ? `${resultado.golesA} - ${resultado.golesB}` : "VS"}
+                            </span>
+                          )}
                           <span
                             style={{
                               flex: 1,
+                              minWidth: 0,
                               textAlign: "right",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
+                              color: colorEquipo,
+                              fontWeight: empate ? 800 : 400,
                             }}
                           >
                             {eqB}
@@ -552,12 +644,7 @@ export default function TournamentView({
                   }}
                 >
                   <span>CUARTO DE FINAL 1</span>
-                  {cf1Match && (
-                    <span style={{ color: GOLD }}>
-                      {getScore(cf1Match.id, cf1Match.equipo_a_id)} -{" "}
-                      {getScore(cf1Match.id, cf1Match.equipo_b_id)}
-                    </span>
-                  )}
+                  {cf1Match && <span style={{ color: GOLD }}>{marcadorCopa(cf1Match)}</span>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <BracketSeedSlot
@@ -587,12 +674,7 @@ export default function TournamentView({
                   }}
                 >
                   <span>CUARTO DE FINAL 2</span>
-                  {cf2Match && (
-                    <span style={{ color: GOLD }}>
-                      {getScore(cf2Match.id, cf2Match.equipo_a_id)} -{" "}
-                      {getScore(cf2Match.id, cf2Match.equipo_b_id)}
-                    </span>
-                  )}
+                  {cf2Match && <span style={{ color: GOLD }}>{marcadorCopa(cf2Match)}</span>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <BracketSeedSlot
@@ -633,12 +715,7 @@ export default function TournamentView({
                 }}
               >
                 <span>SEMIFINAL 1</span>
-                {sf1Match && (
-                  <span style={{ color: GOLD }}>
-                    {getScore(sf1Match.id, sf1Match.equipo_a_id)} -{" "}
-                    {getScore(sf1Match.id, sf1Match.equipo_b_id)}
-                  </span>
-                )}
+                {sf1Match && <span style={{ color: GOLD }}>{marcadorCopa(sf1Match)}</span>}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <BracketSeedSlot
@@ -650,18 +727,28 @@ export default function TournamentView({
                 <div
                   style={{
                     padding: "8px 11px",
-                    border: `1px dashed ${winnerCF1 ? GOLD : LINE}`,
-                    background: winnerCF1 ? `${GOLD}14` : INK,
+                    border: `1px dashed ${winnerCF1 || tieCF1 ? GOLD : LINE}`,
+                    background: winnerCF1 || tieCF1 ? `${GOLD}14` : INK,
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    gap: 8,
                   }}
                 >
                   <span
                     className="font-mono-tech"
-                    style={{ fontSize: 11, color: winnerCF1 ? TEXT : MUTED }}
+                    style={{
+                      fontSize: 11,
+                      color: tieCF1 ? GOLD : winnerCF1 ? TEXT : MUTED,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
                   >
-                    {winnerCF1 ? winnerCF1.nombre.toUpperCase() : "GANADOR CUARTO DE FINAL 1"}
+                    {tieCF1
+                      ? `EMPATE: ${tieCF1.toUpperCase()}`
+                      : winnerCF1
+                        ? winnerCF1.nombre.toUpperCase()
+                        : "GANADOR CUARTO DE FINAL 1"}
                   </span>
                   <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>
                     CF1
@@ -682,12 +769,7 @@ export default function TournamentView({
                 }}
               >
                 <span>SEMIFINAL 2</span>
-                {sf2Match && (
-                  <span style={{ color: GOLD }}>
-                    {getScore(sf2Match.id, sf2Match.equipo_a_id)} -{" "}
-                    {getScore(sf2Match.id, sf2Match.equipo_b_id)}
-                  </span>
-                )}
+                {sf2Match && <span style={{ color: GOLD }}>{marcadorCopa(sf2Match)}</span>}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <BracketSeedSlot
@@ -699,18 +781,28 @@ export default function TournamentView({
                 <div
                   style={{
                     padding: "8px 11px",
-                    border: `1px dashed ${winnerCF2 ? GOLD : LINE}`,
-                    background: winnerCF2 ? `${GOLD}14` : INK,
+                    border: `1px dashed ${winnerCF2 || tieCF2 ? GOLD : LINE}`,
+                    background: winnerCF2 || tieCF2 ? `${GOLD}14` : INK,
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    gap: 8,
                   }}
                 >
                   <span
                     className="font-mono-tech"
-                    style={{ fontSize: 11, color: winnerCF2 ? TEXT : MUTED }}
+                    style={{
+                      fontSize: 11,
+                      color: tieCF2 ? GOLD : winnerCF2 ? TEXT : MUTED,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
                   >
-                    {winnerCF2 ? winnerCF2.nombre.toUpperCase() : "GANADOR CUARTO DE FINAL 2"}
+                    {tieCF2
+                      ? `EMPATE: ${tieCF2.toUpperCase()}`
+                      : winnerCF2
+                        ? winnerCF2.nombre.toUpperCase()
+                        : "GANADOR CUARTO DE FINAL 2"}
                   </span>
                   <span className="font-mono-tech" style={{ fontSize: 10, color: GOLD }}>
                     CF2
@@ -740,17 +832,20 @@ export default function TournamentView({
               }}
             >
               <span>[03] FINAL DE COPA</span>
-              {finalMatch && (
-                <span>
-                  {getScore(finalMatch.id, finalMatch.equipo_a_id)} -{" "}
-                  {getScore(finalMatch.id, finalMatch.equipo_b_id)}
-                </span>
-              )}
+              {finalMatch && <span>{marcadorCopa(finalMatch)}</span>}
             </div>
             <div className="font-display" style={{ fontSize: 15, fontWeight: 800, color: TEXT }}>
-              {winnerSF1 ? winnerSF1.nombre.toUpperCase() : "Ganador Semifinal 1"}{" "}
+              {tieSF1
+                ? `EMPATE: ${tieSF1.toUpperCase()}`
+                : winnerSF1
+                  ? winnerSF1.nombre.toUpperCase()
+                  : "Ganador Semifinal 1"}{" "}
               <span style={{ color: GOLD }}>VS</span>{" "}
-              {winnerSF2 ? winnerSF2.nombre.toUpperCase() : "Ganador Semifinal 2"}
+              {tieSF2
+                ? `EMPATE: ${tieSF2.toUpperCase()}`
+                : winnerSF2
+                  ? winnerSF2.nombre.toUpperCase()
+                  : "Ganador Semifinal 2"}
             </div>
           </div>
 
@@ -796,7 +891,11 @@ export default function TournamentView({
                 className="font-display"
                 style={{ fontSize: 15, fontWeight: 900, textTransform: "uppercase", marginTop: 4 }}
               >
-                {cupChampion ? cupChampion.nombre : "GANADOR PLAYOFFS"}
+                {cupChampion
+                  ? cupChampion.nombre
+                  : tieFinal
+                    ? `EMPATE: ${tieFinal}`
+                    : "GANADOR PLAYOFFS"}
               </div>
             </div>
           </div>

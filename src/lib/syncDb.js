@@ -14,6 +14,10 @@ const COLUMNS = {
     "fecha",
     "hora",
     "lugar",
+    "ronda",
+    "fase",
+    "zona",
+    "etapa",
     "estado",
     "resultado_equipo_a",
     "resultado_equipo_b",
@@ -50,6 +54,7 @@ const TABLES = Object.keys(COLUMNS); // orden: padres primero
 
 // Valores por defecto de las columnas que no aceptan null.
 const DEFAULTS = {
+  fase: "liga",
   cambios_a: 0,
   cambios_b: 0,
   reloj_segundos: 0,
