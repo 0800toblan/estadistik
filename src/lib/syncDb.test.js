@@ -74,6 +74,30 @@ describe("saveDiff", () => {
     expect(opts).toEqual({ onConflict: "partido_id,jugador_id" });
   });
 
+  it("completa los DEFAULTS del reloj por tiempos en partidos nuevos", async () => {
+    const next = {
+      ...vacio(),
+      matches: [
+        {
+          id: 9,
+          liga_id: 1,
+          equipo_a_id: 2,
+          equipo_b_id: 3,
+          fecha: "2026-03-09",
+          estado: "pendiente",
+        },
+      ],
+    };
+    await saveDiff(vacio(), next);
+    expect(calls[0].rows[0]).toMatchObject({
+      periodo: 1,
+      periodo_estado: "pendiente",
+      periodo_base_segundos: 0,
+      reloj_segundos: 0,
+      reloj_corriendo: false,
+    });
+  });
+
   it("deduplica stats por partido y jugador, quedándose con la última", async () => {
     const next = {
       ...vacio(),

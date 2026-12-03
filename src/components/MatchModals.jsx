@@ -88,6 +88,9 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
             if (nuevoEstado === "en_curso") {
               ajustesReloj = {
                 hora_inicio_real: m.hora_inicio_real || horaReal,
+                periodo: m.periodo || 1,
+                periodo_estado: "en_curso",
+                periodo_base_segundos: m.periodo_base_segundos || 0,
                 reloj_segundos: m.reloj_segundos || 0,
                 reloj_corriendo: true,
                 reloj_actualizado_en: isoAhora,
@@ -95,6 +98,7 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
             } else if (nuevoEstado === "finalizado") {
               const segFinal = calcularSegundosActuales(m);
               ajustesReloj = {
+                periodo_estado: "finalizado",
                 reloj_segundos: segFinal,
                 reloj_corriendo: false,
                 resultado_equipo_a: matchScore(prev, m.id, equipoA),
@@ -103,6 +107,9 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
             } else if (nuevoEstado === "pendiente") {
               ajustesReloj = {
                 hora_inicio_real: null,
+                periodo: 1,
+                periodo_estado: "pendiente",
+                periodo_base_segundos: 0,
                 reloj_segundos: 0,
                 reloj_corriendo: false,
                 reloj_actualizado_en: null,

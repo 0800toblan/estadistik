@@ -12,9 +12,11 @@ import {
   INK,
   SURFACE,
   ORANGE,
+  SEGUNDOS_POR_TIEMPO,
 } from "../lib/constants";
 import { fmtFecha, fmtRelojNeto, calcularSegundosActuales } from "../lib/formatters";
 import { matchesOf, teamsOf, teamName, matchScore } from "../lib/helpers";
+import { estadoPeriodo, periodoCorto, segundosDeEvento, segundosDelPeriodo } from "../lib/clock";
 
 export function FlipLink({ num, label, count, onClick }) {
   return (
@@ -122,6 +124,9 @@ export default function HomeView({
     partidoEnVivo?.reloj_corriendo,
     partidoEnVivo?.reloj_segundos,
     partidoEnVivo?.reloj_actualizado_en,
+    partidoEnVivo?.periodo,
+    partidoEnVivo?.periodo_base_segundos,
+    partidoEnVivo?.periodo_estado,
   ]);
 
   // Traer la última incidencia de Supabase para la marquesina en vivo (auto-refresh cada 30s)
@@ -134,14 +139,16 @@ export default function HomeView({
     const fetchUltima = async () => {
       const { data } = await supabase
         .from("match_events")
-        .select("detalle, segundo_neto")
+        .select("detalle, segundo_neto, periodo, segundo_periodo")
         .eq("partido_id", partidoEnVivo.id)
         .order("segundo_neto", { ascending: false })
         .order("creado_en", { ascending: false })
         .limit(1);
       if (!cancelado && data && data.length > 0) {
         const ev = data[0];
-        setUltimaAccionTexto(`[${fmtRelojNeto(ev.segundo_neto)}] ${ev.detalle.toUpperCase()}`);
+        setUltimaAccionTexto(
+          `[${periodoCorto(ev.periodo)} ${fmtRelojNeto(segundosDeEvento(ev))}] ${ev.detalle.toUpperCase()}`,
+        );
       } else if (!cancelado) {
         setUltimaAccionTexto(
           `PARTIDO EN CURSO · INICIO REAL ${partidoEnVivo.hora_inicio_real || "--:--"} HS · SEGUÍ EL MINUTO A MINUTO`,
@@ -162,6 +169,20 @@ export default function HomeView({
   const scoreVivoB = partidoEnVivo
     ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_b_id)
     : 0;
+
+  const periodoVivo = Number(partidoEnVivo?.periodo) || 1;
+  const estadoVivo = estadoPeriodo(partidoEnVivo);
+  const relojPeriodoVivo = Math.min(
+    SEGUNDOS_POR_TIEMPO,
+    segundosDelPeriodo(partidoEnVivo, relojVivo),
+  );
+  const textoRelojVivo = !partidoEnVivo
+    ? ""
+    : estadoVivo === "pendiente"
+      ? `${periodoCorto(periodoVivo)} · POR INICIAR`
+      : estadoVivo === "finalizado" && periodoVivo === 1
+        ? `ENTRETIEMPO · ${fmtRelojNeto(relojPeriodoVivo)}`
+        : `EN VIVO · ${periodoCorto(periodoVivo)} ${fmtRelojNeto(relojPeriodoVivo)}`;
 
   const handleSecretAccess = () => {
     const next = tapCount + 1;
@@ -278,7 +299,7 @@ export default function HomeView({
                   boxShadow: `0 0 8px ${FLUOR}`,
                 }}
               />
-              EN VIVO · RELOJ NETO {fmtRelojNeto(relojVivo)}
+              {textoRelojVivo}
             </span>
             <span
               className="font-mono-tech"

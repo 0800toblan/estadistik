@@ -21,6 +21,8 @@ export const EN_CANCHA = 8;
 export const POR_ZONA = 4;
 export const POR_SEXO = 2;
 export const MAX_CAMBIOS = 8;
+export const SEGUNDOS_POR_TIEMPO = 25 * 60;
+export const MINUTOS_POR_EQUIPO = 2;
 
 export const EXTRA_FIELDS = ["free_pass", "penales", "amarillas", "rojas"];
 

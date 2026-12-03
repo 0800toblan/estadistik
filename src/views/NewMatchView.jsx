@@ -40,6 +40,9 @@ export default function NewMatchView({
       hora: hora || null,
       lugar: lugar || null,
       estado: "pendiente",
+      periodo: 1,
+      periodo_estado: "pendiente",
+      periodo_base_segundos: 0,
       resultado_equipo_a: 0,
       resultado_equipo_b: 0,
     };
