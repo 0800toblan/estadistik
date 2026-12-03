@@ -6,7 +6,7 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-03
-**Tarea activa:** feat-026 en progreso (esperando prueba local antes del PR)
+**Tarea activa:** feat-026 terminada (pendiente de PR y merge)
 **Rama:** `feature/jornadas-torneo`
 
 ### Hecho (What's Done)
@@ -31,15 +31,18 @@ El backlog completo está en `feature_list.json`.
   `MINUTO` (tiempo muerto) limitado a 2 por equipo y por tiempo, y minuto a minuto con indicador `1T/2T`.
   Lógica de reloj en `src/lib/clock.js` (12 tests nuevos) y migración `0006_tiempos_y_minutos.sql` aplicada.
   PR #27 mergeado con CI, preview y seguridad en verde.
-- Jornadas y empates (feat-026, en progreso): migración `0007_jornadas_torneo.sql` con ronda/fase/zona/etapa,
+- Jornadas y empates (feat-026): migración `0007_jornadas_torneo.sql` con ronda/fase/zona/etapa,
   persistencia al generar el fixture y calendario de Copa agrupado por jornada con estado, resultados y empates.
+  Aprobado en local por el usuario (desktop y mobile).
 
 ### Próximo (What's Next)
 
-1. Aplicar la migración `0007_jornadas_torneo.sql` en el SQL Editor de Supabase (la lectura ya funciona por
-   fallback de fecha, pero sin ella no se pueden guardar fixtures nuevos con ronda).
-2. Revisar `#tournament` en local con el usuario: jornada actual, resultados y empate forzado.
-3. Si se aprueba, commit y PR de `feature/jornadas-torneo` (feat-026).
+1. Abrir el PR de `feature/jornadas-torneo` (feat-026) y, antes de mergear, aplicar `0007_jornadas_torneo.sql` en
+   el SQL Editor de Supabase.
+2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
+3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
+5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
@@ -84,7 +87,7 @@ El backlog completo está en `feature_list.json`.
 - feat-025: ver `evidence` en `feature_list.json` (migración 0006 verificada por API, prueba manual en local y
   `./init.sh` con 50 tests).
 - feat-026: ver `evidence` en `feature_list.json` (calendario agrupado en 10 jornadas, Jornada 02 ACTUAL y empate
-  forzado con badge, probado en 1440x900 y 390x844).
+  forzado con badge, probado en 1440x900 y 390x844; aprobado por el usuario).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
