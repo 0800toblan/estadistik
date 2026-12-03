@@ -344,6 +344,12 @@ export default function App({
       lugar: c.lugar || null,
       fase: c.fase || "copa",
       estado: "en_curso",
+      periodo: 1,
+      periodo_estado: "pendiente",
+      periodo_base_segundos: 0,
+      reloj_segundos: 0,
+      reloj_corriendo: false,
+      reloj_actualizado_en: null,
       resultado_equipo_a: 0,
       resultado_equipo_b: 0,
     }));

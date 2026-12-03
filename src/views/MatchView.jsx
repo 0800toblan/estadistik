@@ -28,6 +28,8 @@ import {
   POR_ZONA,
   POR_SEXO,
   MAX_CAMBIOS,
+  SEGUNDOS_POR_TIEMPO,
+  MINUTOS_POR_EQUIPO,
   COLOR_A,
   COLOR_B,
   ACCIONES,
@@ -64,6 +66,15 @@ import {
   resumenStats,
   matchScore,
 } from "../lib/helpers";
+import {
+  estadoPeriodo,
+  minutoDe,
+  minutosUsados,
+  periodoCorto,
+  periodoLabel,
+  puedePedirMinuto,
+  segundosDeEvento,
+} from "../lib/clock";
 
 export default function MatchView({
   db,
@@ -92,6 +103,35 @@ export default function MatchView({
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
 
+  const periodo = Number(match?.periodo) || 1;
+  const periodoEstado = estadoPeriodo(match);
+  const basePeriodo = Number(match?.periodo_base_segundos) || 0;
+  const segundosPeriodo = Math.max(0, segundosNetos - basePeriodo);
+  const periodoEnCurso = enCurso && periodoEstado === "en_curso";
+  const primerTiempoFinalizado = enCurso && periodo === 1 && periodoEstado === "finalizado";
+  const segundoTiempoFinalizado = enCurso && periodo === 2 && periodoEstado === "finalizado";
+  const puedeIniciarPrimerTiempo =
+    canEdit && !finalized && periodo === 1 && periodoEstado === "pendiente";
+  const puedeIniciarSegundoTiempo = canEdit && primerTiempoFinalizado;
+  const puedeReanudarSegundoTiempo = canEdit && segundoTiempoFinalizado;
+  const tiempoCumplido = segundosPeriodo >= SEGUNDOS_POR_TIEMPO;
+  const etiquetaPeriodo = primerTiempoFinalizado
+    ? "ENTRETIEMPO"
+    : `${periodoCorto(periodo)} · ${periodoLabel(periodo).toUpperCase()}`;
+  const estadoRelojTexto = pendiente
+    ? "SIN INICIAR"
+    : periodoEstado === "pendiente"
+      ? "POR INICIAR"
+      : periodoEnCurso
+        ? tiempoCumplido
+          ? "TIEMPO CUMPLIDO"
+          : match?.reloj_corriendo
+            ? "NETO ●"
+            : "PAUSADO"
+        : primerTiempoFinalizado
+          ? "ENTRETIEMPO"
+          : "FINALIZADO";
+
   useEffect(() => {
     setSegundosNetos(calcularSegundosActuales(match));
     if (!match?.reloj_corriendo || match?.estado !== "en_curso") return;
@@ -105,6 +145,37 @@ export default function MatchView({
     match?.reloj_segundos,
     match?.reloj_actualizado_en,
     match?.estado,
+  ]);
+
+  // Al llegar a los 25 minutos netos del tiempo, el reloj se detiene solo.
+  useEffect(() => {
+    if (!periodoEnCurso || !match?.reloj_corriendo || !tiempoCumplido) return;
+    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
+    const isoAhora = new Date().toISOString();
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              reloj_segundos: limite,
+              reloj_corriendo: false,
+              reloj_actualizado_en: isoAhora,
+            }
+          : m,
+      ),
+    }));
+    setSegundosNetos(limite);
+    setToast(`Se cumplieron los 25 minutos del ${periodoLabel(periodo)}.`);
+  }, [
+    periodoEnCurso,
+    match?.reloj_corriendo,
+    tiempoCumplido,
+    basePeriodo,
+    periodo,
+    matchId,
+    commit,
+    setToast,
   ]);
 
   const cargarLogEventos = useCallback(async () => {
@@ -135,8 +206,15 @@ export default function MatchView({
     tipo,
     detalle,
     segOverride = null,
+    periodoOverride = null,
+    segundoPeriodoOverride = null,
   }) => {
     const seg = segOverride !== null ? segOverride : calcularSegundosActuales(match);
+    const periodoEvento = periodoOverride !== null ? periodoOverride : Number(match.periodo) || 1;
+    const segundoPeriodo =
+      segundoPeriodoOverride !== null
+        ? segundoPeriodoOverride
+        : Math.max(0, seg - (Number(match.periodo_base_segundos) || 0));
     const nuevo = {
       id: uid(),
       partido_id: matchId,
@@ -145,10 +223,18 @@ export default function MatchView({
       tipo,
       detalle,
       segundo_neto: seg,
+      periodo: periodoEvento,
+      segundo_periodo: segundoPeriodo,
       creado_en: new Date().toISOString(),
     };
     setEventos((prev) => [nuevo, ...prev]);
-    await supabase.from("match_events").insert(nuevo);
+    const { error } = await supabase.from("match_events").insert(nuevo);
+    if (error) {
+      setEventos((prev) => prev.filter((e) => e.id !== nuevo.id));
+      setToast("No se pudo registrar la incidencia en el minuto a minuto. Revisá la conexión.");
+      return false;
+    }
+    return true;
   };
 
   if (!match) {
@@ -160,8 +246,8 @@ export default function MatchView({
     );
   }
 
-  const iniciarPartidoManual = () => {
-    if (!canEdit || !pendiente) return;
+  const iniciarPrimerTiempo = () => {
+    if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
     const ahora = new Date();
     const hh = String(ahora.getHours()).padStart(2, "0");
     const mm = String(ahora.getMinutes()).padStart(2, "0");
@@ -175,7 +261,10 @@ export default function MatchView({
           ? {
               ...m,
               estado: "en_curso",
-              hora_inicio_real: horaReal,
+              hora_inicio_real: m.hora_inicio_real || horaReal,
+              periodo: 1,
+              periodo_estado: "en_curso",
+              periodo_base_segundos: 0,
               reloj_segundos: 0,
               reloj_corriendo: true,
               reloj_actualizado_en: isoAhora,
@@ -183,17 +272,25 @@ export default function MatchView({
           : m,
       ),
     }));
+    setSegundosNetos(0);
     registrarEvento({
       tipo: "INICIO",
-      detalle: `Inicio del partido (${horaReal} hs)`,
+      detalle: `Inicio del 1er tiempo (${horaReal} hs)`,
       segOverride: 0,
+      periodoOverride: 1,
+      segundoPeriodoOverride: 0,
     });
-    setToast(`Partido iniciado a las ${horaReal} hs.`);
+    setToast(`1er tiempo iniciado a las ${horaReal} hs.`);
   };
 
   const toggleReloj = () => {
-    if (!canEdit || !enCurso) return;
+    if (!canEdit || !periodoEnCurso) return;
     const actual = calcularSegundosActuales(match);
+    const segundosActualesPeriodo = Math.max(0, actual - basePeriodo);
+    if (!match.reloj_corriendo && segundosActualesPeriodo >= SEGUNDOS_POR_TIEMPO) {
+      setToast(`El ${periodoLabel(periodo)} ya está completo. Finalizalo para continuar.`);
+      return;
+    }
     const proximoEstado = !match.reloj_corriendo;
     const isoAhora = new Date().toISOString();
 
@@ -210,12 +307,14 @@ export default function MatchView({
           : m,
       ),
     }));
+    setSegundosNetos(actual);
   };
 
   const sumarTiempoReloj = (deltaSegundos) => {
-    if (!canEdit || finalized) return;
+    if (!canEdit || !periodoEnCurso) return;
     const actual = calcularSegundosActuales(match);
-    const nuevoTotal = Math.max(0, actual + deltaSegundos);
+    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
+    const nuevoTotal = Math.max(basePeriodo, Math.min(limite, actual + deltaSegundos));
     const isoAhora = new Date().toISOString();
 
     commit((prev) => ({
@@ -231,6 +330,142 @@ export default function MatchView({
       ),
     }));
     setSegundosNetos(nuevoTotal);
+  };
+
+  const finalizarPrimerTiempo = () => {
+    if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "en_curso") return;
+    const actual = calcularSegundosActuales(match);
+    const isoAhora = new Date().toISOString();
+
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              reloj_segundos: actual,
+              reloj_corriendo: false,
+              reloj_actualizado_en: isoAhora,
+              periodo_estado: "finalizado",
+            }
+          : m,
+      ),
+    }));
+    setSegundosNetos(actual);
+    registrarEvento({
+      tipo: "FIN_1T",
+      detalle: "Fin del 1er tiempo",
+      segOverride: actual,
+      periodoOverride: 1,
+      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+    });
+    setToast("1er tiempo finalizado. Cuando corresponda, iniciá el 2do tiempo.");
+  };
+
+  const iniciarSegundoTiempo = () => {
+    if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "finalizado") return;
+    const actual = calcularSegundosActuales(match);
+    const isoAhora = new Date().toISOString();
+
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              periodo: 2,
+              periodo_estado: "en_curso",
+              periodo_base_segundos: actual,
+              reloj_segundos: actual,
+              reloj_corriendo: true,
+              reloj_actualizado_en: isoAhora,
+            }
+          : m,
+      ),
+    }));
+    setSegundosNetos(actual);
+    registrarEvento({
+      tipo: "INICIO_2T",
+      detalle: "Inicio del 2do tiempo",
+      segOverride: actual,
+      periodoOverride: 2,
+      segundoPeriodoOverride: 0,
+    });
+    setToast("2do tiempo iniciado.");
+  };
+
+  const reanudarSegundoTiempo = () => {
+    if (!canEdit || !enCurso || periodo !== 2 || periodoEstado !== "finalizado") return;
+    const actual = calcularSegundosActuales(match);
+    const isoAhora = new Date().toISOString();
+
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              periodo_estado: "en_curso",
+              reloj_segundos: actual,
+              reloj_corriendo: true,
+              reloj_actualizado_en: isoAhora,
+            }
+          : m,
+      ),
+    }));
+    setSegundosNetos(actual);
+    registrarEvento({
+      tipo: "REANUDACION_2T",
+      detalle: "Reanudación del 2do tiempo",
+      segOverride: actual,
+      periodoOverride: 2,
+      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+    });
+    setToast("2do tiempo reanudado.");
+  };
+
+  const pedirMinuto = async (teamId) => {
+    if (!canEdit || !periodoEnCurso) return;
+    const usados = minutosUsados(eventos, teamId, periodo);
+    if (!puedePedirMinuto(eventos, teamId, periodo)) {
+      setToast(
+        `${teamName(db, teamId)} ya pidió sus ${MINUTOS_POR_EQUIPO} minutos en este tiempo.`,
+      );
+      return;
+    }
+
+    const seg = calcularSegundosActuales(match);
+    const segundoPeriodo = Math.max(0, seg - basePeriodo);
+    const ok = await registrarEvento({
+      equipoId: teamId,
+      tipo: "MINUTO",
+      detalle: `Minuto solicitado (${usados + 1}/${MINUTOS_POR_EQUIPO} · ${periodoLabel(periodo)})`,
+      segOverride: seg,
+      periodoOverride: periodo,
+      segundoPeriodoOverride: segundoPeriodo,
+    });
+    if (!ok) return;
+
+    if (match.reloj_corriendo) {
+      const isoAhora = new Date().toISOString();
+      commit((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) =>
+          m.id === matchId
+            ? {
+                ...m,
+                reloj_segundos: seg,
+                reloj_corriendo: false,
+                reloj_actualizado_en: isoAhora,
+              }
+            : m,
+        ),
+      }));
+      setSegundosNetos(seg);
+    }
+    setToast(
+      `Minuto solicitado por ${teamName(db, teamId)} (${usados + 1}/${MINUTOS_POR_EQUIPO}) en el ${periodoLabel(periodo)}. Reloj en pausa.`,
+    );
   };
 
   const canEditMatchMeta = gestionaLiga || (canEdit && !finalized);
@@ -521,7 +756,15 @@ export default function MatchView({
 
   const finalize = () => {
     const segFinal = calcularSegundosActuales(match);
-    registrarEvento({ tipo: "FIN", detalle: "Final del partido", segOverride: segFinal });
+    const periodoFinal = Number(match.periodo) || 1;
+    const segundoPeriodoFinal = Math.max(0, segFinal - (Number(match.periodo_base_segundos) || 0));
+    registrarEvento({
+      tipo: "FIN",
+      detalle: periodoFinal === 2 ? "Fin del 2do tiempo — final del partido" : "Final del partido",
+      segOverride: segFinal,
+      periodoOverride: periodoFinal,
+      segundoPeriodoOverride: segundoPeriodoFinal,
+    });
 
     commit((prev) => ({
       ...prev,
@@ -544,6 +787,7 @@ export default function MatchView({
           ? {
               ...m,
               estado: "finalizado",
+              periodo_estado: "finalizado",
               reloj_segundos: segFinal,
               reloj_corriendo: false,
               resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
@@ -552,6 +796,7 @@ export default function MatchView({
           : m,
       ),
     }));
+    setSegundosNetos(segFinal);
     setConfirmOpen(false);
   };
 
@@ -583,7 +828,13 @@ export default function MatchView({
                 border: `1px solid ${finalized ? LINE : FLUOR}`,
               }}
             >
-              {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN CURSO"}
+              {finalized
+                ? "FINALIZADO"
+                : pendiente
+                  ? "POR INICIAR"
+                  : primerTiempoFinalizado
+                    ? "ENTRETIEMPO"
+                    : "EN CURSO"}
             </span>
             {gestionaLiga && finalized && (
               <button
@@ -731,11 +982,11 @@ export default function MatchView({
         </div>
       </div>
 
-      {/* PANEL DE RELOJ NETO E INICIO MANUAL */}
+      {/* PANEL DE RELOJ POR TIEMPOS, MINUTOS Y CONTROLES */}
       <div
         style={{
           marginBottom: 16,
-          border: `1px solid ${enCurso ? FLUOR : LINE}`,
+          border: `1px solid ${periodoEnCurso ? FLUOR : LINE}`,
           background: SURFACE,
           padding: "12px 16px",
         }}
@@ -749,7 +1000,7 @@ export default function MatchView({
             gap: 12,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <div
               style={{
                 border: `1px solid ${LINE}`,
@@ -770,7 +1021,7 @@ export default function MatchView({
                   lineHeight: 1,
                 }}
               >
-                {fmtRelojNeto(segundosNetos)}
+                {fmtRelojNeto(segundosPeriodo)}
               </span>
               <span
                 className="font-mono-tech"
@@ -780,9 +1031,26 @@ export default function MatchView({
                   color: match.reloj_corriendo ? FLUOR : GOLD,
                 }}
               >
-                {pendiente ? "SIN INICIAR" : match.reloj_corriendo ? "NETO ●" : "PAUSADO"}
+                {estadoRelojTexto}
               </span>
             </div>
+
+            <span
+              className="font-mono-tech"
+              style={{
+                padding: "4px 8px",
+                fontSize: 10,
+                fontWeight: 800,
+                color: primerTiempoFinalizado ? GOLD : FLUOR,
+                border: `1px solid ${primerTiempoFinalizado ? GOLD : `${FLUOR}55`}`,
+              }}
+            >
+              {etiquetaPeriodo}
+            </span>
+
+            <span className="font-mono-tech tabular-nums" style={{ fontSize: 10, color: MUTED }}>
+              ACUM. {fmtRelojNeto(segundosNetos)}
+            </span>
 
             {match.hora_inicio_real && (
               <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
@@ -793,10 +1061,10 @@ export default function MatchView({
 
           {canEdit && !finalized && (
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              {pendiente ? (
+              {puedeIniciarPrimerTiempo ? (
                 <button
                   type="button"
-                  onClick={iniciarPartidoManual}
+                  onClick={iniciarPrimerTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
@@ -805,9 +1073,9 @@ export default function MatchView({
                     padding: "10px 16px",
                   }}
                 >
-                  <Play size={15} /> INICIAR PARTIDO AHORA
+                  <Play size={15} /> INICIAR 1ER TIEMPO
                 </button>
-              ) : (
+              ) : periodoEnCurso ? (
                 <>
                   <button
                     type="button"
@@ -861,11 +1129,163 @@ export default function MatchView({
                       {adj.label}
                     </button>
                   ))}
+
+                  {periodo === 1 ? (
+                    <button
+                      type="button"
+                      onClick={finalizarPrimerTiempo}
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "8px 12px",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                        background: `${GOLD}18`,
+                        color: GOLD,
+                        border: `1px solid ${GOLD}`,
+                      }}
+                    >
+                      FINALIZAR 1ER TIEMPO
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmOpen(true)}
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "8px 12px",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                        background: "#2E1111",
+                        color: RED,
+                        border: `1px solid ${RED}`,
+                      }}
+                    >
+                      FINALIZAR 2DO TIEMPO
+                    </button>
+                  )}
                 </>
-              )}
+              ) : puedeIniciarSegundoTiempo ? (
+                <button
+                  type="button"
+                  onClick={iniciarSegundoTiempo}
+                  style={{
+                    ...btnPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "10px 16px",
+                  }}
+                >
+                  <Play size={15} /> INICIAR 2DO TIEMPO
+                </button>
+              ) : puedeReanudarSegundoTiempo ? (
+                <button
+                  type="button"
+                  onClick={reanudarSegundoTiempo}
+                  style={{
+                    ...btnPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "10px 16px",
+                  }}
+                >
+                  <Play size={15} /> REANUDAR 2DO TIEMPO
+                </button>
+              ) : null}
             </div>
           )}
         </div>
+
+        {canEdit && !finalized && periodoEnCurso && (
+          <div
+            style={{
+              marginTop: 12,
+              paddingTop: 12,
+              borderTop: `1px solid ${LINE}`,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                letterSpacing: "0.06em",
+                color: MUTED,
+              }}
+            >
+              MINUTOS (TIEMPOS MUERTOS) · {periodoCorto(periodo)}
+            </span>
+            {[
+              { key: "a", id: match.equipo_a_id, color: COLOR_A },
+              { key: "b", id: match.equipo_b_id, color: COLOR_B },
+            ].map(({ key, id, color }) => {
+              const usados = minutosUsados(eventos, id, periodo);
+              const agotado = usados >= MINUTOS_POR_EQUIPO;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={agotado}
+                  onClick={() => pedirMinuto(id)}
+                  title={
+                    agotado
+                      ? "Sin minutos disponibles en este tiempo"
+                      : "Registrar tiempo muerto de 1 minuto"
+                  }
+                  className="font-mono-tech"
+                  style={{
+                    minHeight: 44,
+                    maxWidth: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "0 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    cursor: agotado ? "default" : "pointer",
+                    opacity: agotado ? 0.45 : 1,
+                    border: `1px solid ${agotado ? LINE : color.ring}`,
+                    background: agotado ? INK : color.bg,
+                    color: agotado ? MUTED : color.text,
+                  }}
+                >
+                  <Clock size={14} />
+                  <span>MINUTO {key.toUpperCase()}</span>
+                  <span className="tabular-nums" style={{ color: agotado ? MUTED : FLUOR }}>
+                    {usados}/{MINUTOS_POR_EQUIPO}
+                  </span>
+                  <span
+                    style={{
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      fontSize: 9,
+                      fontWeight: 700,
+                      color: MUTED,
+                    }}
+                  >
+                    {teamName(db, id)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* SELECTOR DE VISTA: PLANILLA DE EQUIPOS vs LOG MINUTO A MINUTO */}
@@ -957,7 +1377,10 @@ export default function MatchView({
                 const esA = ev.equipo_id === match.equipo_a_id;
                 const esB = ev.equipo_id === match.equipo_b_id;
                 const colEquipo = esA ? COLOR_A.text : esB ? COLOR_B.text : FLUOR;
-                const minDisplay = `${Math.floor((ev.segundo_neto || 0) / 60) + 1}'`;
+                const evPeriodo = Number(ev.periodo) || 1;
+                const segPeriodo = segundosDeEvento(ev);
+                const minDisplay = minutoDe(segPeriodo);
+                const esMinuto = ev.tipo === "MINUTO";
                 return (
                   <div
                     key={ev.id}
@@ -967,24 +1390,29 @@ export default function MatchView({
                       gap: 12,
                       padding: "11px 16px",
                       borderBottom: i === eventos.length - 1 ? "none" : `1px solid ${LINE}`,
+                      borderLeft: esMinuto ? `3px solid ${GOLD}` : "3px solid transparent",
+                      background: esMinuto ? `${GOLD}0D` : "transparent",
                     }}
                   >
                     <div
                       className="font-mono-tech tabular-nums"
                       style={{
-                        minWidth: 64,
+                        minWidth: 72,
                         textAlign: "center",
-                        border: `1px solid ${LINE}`,
+                        border: `1px solid ${esMinuto ? GOLD : LINE}`,
                         background: INK,
                         padding: "4px 6px",
                       }}
                     >
-                      <div style={{ fontSize: 13, fontWeight: 900, color: FLUOR }}>
+                      <div style={{ fontSize: 9, fontWeight: 700, color: MUTED }}>
+                        {periodoCorto(evPeriodo)}
+                      </div>
+                      <div
+                        style={{ fontSize: 13, fontWeight: 900, color: esMinuto ? GOLD : FLUOR }}
+                      >
                         {minDisplay}
                       </div>
-                      <div style={{ fontSize: 9, color: MUTED }}>
-                        {fmtRelojNeto(ev.segundo_neto)}
-                      </div>
+                      <div style={{ fontSize: 9, color: MUTED }}>{fmtRelojNeto(segPeriodo)}</div>
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       {ev.equipo_id && (
@@ -994,7 +1422,7 @@ export default function MatchView({
                             fontSize: 10,
                             fontWeight: 800,
                             textTransform: "uppercase",
-                            color: colEquipo,
+                            color: esMinuto ? GOLD : colEquipo,
                           }}
                         >
                           {teamName(db, ev.equipo_id)}
