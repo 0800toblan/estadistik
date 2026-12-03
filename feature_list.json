@@ -191,6 +191,14 @@
       "dependencies": [],
       "status": "done",
       "evidence": "Rama feature/aviso-privacidad. ./init.sh OK (formato, 0 errores de lint / 21 warnings preexistentes, 38 tests, build). 6 tests nuevos en src/lib/consent.test.js. Smoke real con Chrome headless sobre npm run preview: gate después del splash, aria-modal=true, foco dentro, body sin scroll, un solo botón; al confirmar se guarda {\"version\":1,\"acceptedAt\":...} en localStorage y aparece la app; al recargar entra directo; el link PRIVACIDAD del pie abre y Cerrar aviso cierra. Layout medido en 390x844 (panel 390x844, pie dentro del viewport, scroll 3144px) y 1440x900 (panel 768px centrado, sin overflow horizontal). El texto legal conviene revisarlo con asesoramiento jurídico antes de publicar."
+    },
+    {
+      "id": "feat-025",
+      "name": "Tiempos de 25 minutos y minutos por equipo",
+      "description": "Planilla con inicio y fin de 1er y 2do tiempo (25 minutos netos cada uno), reloj del tiempo actual, botón MINUTO (tiempo muerto) con máximo 2 por equipo por tiempo y registro de cada minuto en el minuto a minuto del espectador con indicador 1T/2T. Nuevos campos matches.periodo, periodo_estado, periodo_base_segundos y match_events.periodo, segundo_periodo.",
+      "dependencies": ["feat-002"],
+      "status": "done",
+      "evidence": "Rama feature/tiempos-minutos. Migración 0006 aplicada en Supabase y verificada por API (200 con periodo, periodo_estado, periodo_base_segundos y eventos con periodo/segundo_periodo). ./init.sh OK (formato, 0 errores de lint / 21 warnings preexistentes, 50 tests, build). 12 tests nuevos (11 en src/lib/clock.test.js y 1 en syncDb.test.js). Prueba manual en local del flujo completo: inicio y fin de 1er/2do tiempo, minutos 1/2 por equipo con pausa del reloj y log con 1T/2T."
     }
   ]
 }

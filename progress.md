@@ -5,9 +5,9 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-11-24
-**Tarea activa:** feat-024 terminada (pendiente de PR y merge)
-**Rama:** `feature/aviso-privacidad`
+**Última actualización (Last Updated):** 2026-12-03
+**Tarea activa:** feat-025 terminada (pendiente de PR y merge)
+**Rama:** `feature/tiempos-minutos`
 
 ### Hecho (What's Done)
 
@@ -27,16 +27,20 @@ El backlog completo está en `feature_list.json`.
 - Aviso de privacidad (feat-024): pantalla bloqueante luego del splash, con qué datos se publican, cuentas de
   organizador, terceros, almacenamiento local, menores y derechos de la Ley 25.326. Aceptación versionada en
   `localStorage`; se puede releer desde el pie de Inicio, el menú móvil y el header de escritorio.
+- Tiempos y minutos (feat-025): reloj por tiempos de 25 minutos netos con inicio y fin de 1er y 2do tiempo,
+  `MINUTO` (tiempo muerto) limitado a 2 por equipo y por tiempo, y minuto a minuto con indicador `1T/2T`.
+  Lógica de reloj en `src/lib/clock.js` (12 tests nuevos) y migración `0006_tiempos_y_minutos.sql` aplicada.
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
+1. Abrir el PR de `feature/tiempos-minutos` (feat-025), revisar el preview y mergear; la migración 0006 ya está
+   aplicada en Supabase.
+2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
+3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
    posiciones.
-3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
    deje de fallar en los PRs de Dependabot; después mergear #18.
-4. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
-5. feat-021: test de `COLUMNS` contra las migraciones.
+5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
@@ -46,8 +50,11 @@ El backlog completo está en `feature_list.json`.
   esos efectos antes de subir el plugin.
 - Los PRs de Dependabot dejan `Preview` en rojo: los workflows disparados por Dependabot no leen los secrets de
   Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
-- Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado).
+- Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado). La 0006 ya se aplicó a mano en
+  el SQL Editor y se verificó por API.
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
+- feat-025: el flujo se probó en local en escritorio; falta la pasada visual en celu (DevTools) del panel de tiempos
+  y minutos antes de mergear.
 - El texto del aviso de privacidad (feat-024) no pasó revisión jurídica: conviene revisarlo antes de publicar.
 - `./init.sh` avisa que `.claude/skills` es una carpeta real en este checkout; no falla la verificación.
 
@@ -72,6 +79,8 @@ El backlog completo está en `feature_list.json`.
 - PR #23: `./init.sh` pasa (0 errores de lint, 32 tests, build con Vite 8.3.8); CI, Deploy y Seguridad en verde.
 - feat-024: ver `evidence` en `feature_list.json` (incluye prueba funcional en Chrome headless y medidas de layout
   en celu y escritorio).
+- feat-025: ver `evidence` en `feature_list.json` (migración 0006 verificada por API, prueba manual en local y
+  `./init.sh` con 50 tests).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
