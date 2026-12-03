@@ -95,6 +95,10 @@ describe("saveDiff", () => {
       periodo_base_segundos: 0,
       reloj_segundos: 0,
       reloj_corriendo: false,
+      fase: "liga",
+      ronda: null,
+      zona: null,
+      etapa: null,
     });
   });
 

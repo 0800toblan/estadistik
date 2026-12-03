@@ -199,6 +199,22 @@
       "dependencies": ["feat-002"],
       "status": "done",
       "evidence": "Rama feature/tiempos-minutos. Migración 0006 aplicada en Supabase y verificada por API (200 con periodo, periodo_estado, periodo_base_segundos y eventos con periodo/segundo_periodo). ./init.sh OK (formato, 0 errores de lint / 21 warnings preexistentes, 50 tests, build). 12 tests nuevos (11 en src/lib/clock.test.js y 1 en syncDb.test.js). Prueba manual en local del flujo completo: inicio y fin de 1er/2do tiempo, minutos 1/2 por equipo con pausa del reloj y log con 1T/2T."
+    },
+    {
+      "id": "feat-026",
+      "name": "Automatizar jornadas y empates en Copa",
+      "description": "Persistir ronda/fase/zona/etapa en matches (migración 0007) y agrupar el calendario de #tournament por jornada real, con fecha, partidos ordenados por hora, jornada actual, estado (completa, en vivo, en juego, pendiente) y resultados en vivo. Si un partido terminó empatado, mostrar EMPATE y destacar a los dos equipos; en el cuadro de copa, mostrar los dos equipos empatados en el lugar del ganador.",
+      "dependencies": ["feat-025"],
+      "status": "done",
+      "evidence": "Rama feature/jornadas-torneo. ./init.sh OK (formato, 0 errores de lint / 21 warnings preexistentes, 57 tests, build). 7 tests nuevos en src/lib/jornadas.test.js y 1 assertion nueva en syncDb.test.js. Chrome headless en 1440x900 y 390x844: 10 jornadas agrupadas por fecha, Jornada 02 marcada ACTUAL, Jornada 01 COMPLETA con resultados, y empate forzado 8-8 con badge EMPATE y ambos equipos en dorado. Aprobado por el usuario en local. PR #28 con CI, preview y seguridad en verde. Migraciones: 0007 aplicada (columnas ronda/fase/zona/etapa); su backfill numeró una jornada por horario (30 en vez de 10) y la 0008 lo corrige renumerando por fecha, por eso hay que aplicar 0008 antes de mergear."
+    },
+    {
+      "id": "feat-027",
+      "name": "Generar cuartos de final desde Copa",
+      "description": "El botón CREAR PARTIDOS DE CUARTOS EN PLANILLA de TournamentView no se muestra porque App no le pasa onGenerateCupMatches; además, handleGenerateCupMatches espera un array de cruces pero recibiría lockedSlots. Al arreglarlo, crear CF1 (3.° vs 6.°) y CF2 (4.° vs 5.°) con fase copa, etapa CF1/CF2 y ronda 11, y persistir esos campos.",
+      "dependencies": ["feat-026"],
+      "status": "not-started",
+      "evidence": ""
     }
   ]
 }

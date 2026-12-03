@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-03
-**Tarea activa:** feat-025 terminada (pendiente de PR y merge)
-**Rama:** `feature/tiempos-minutos`
+**Tarea activa:** feat-026 terminada (PR #28 abierto, pendiente de merge)
+**Rama:** `feature/jornadas-torneo`
 
 ### Hecho (What's Done)
 
@@ -30,17 +30,19 @@ El backlog completo está en `feature_list.json`.
 - Tiempos y minutos (feat-025): reloj por tiempos de 25 minutos netos con inicio y fin de 1er y 2do tiempo,
   `MINUTO` (tiempo muerto) limitado a 2 por equipo y por tiempo, y minuto a minuto con indicador `1T/2T`.
   Lógica de reloj en `src/lib/clock.js` (12 tests nuevos) y migración `0006_tiempos_y_minutos.sql` aplicada.
-  PR #27 abierto con CI, preview y seguridad en verde.
+  PR #27 mergeado con CI, preview y seguridad en verde.
+- Jornadas y empates (feat-026): migración `0007_jornadas_torneo.sql` con ronda/fase/zona/etapa,
+  persistencia al generar el fixture y calendario de Copa agrupado por jornada con estado, resultados y empates.
+  Aprobado en local por el usuario (desktop y mobile). PR #28 abierto con CI, preview y seguridad en verde.
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/tiempos-minutos` (feat-025), revisar el preview y mergear; la migración 0006 ya está
-   aplicada en Supabase.
+1. Revisar y mergear el PR #28 (`feature/jornadas-torneo`); antes de mergear, aplicar
+   `supabase/migrations/0007_jornadas_torneo.sql` (ya aplicada) y `0008_fix_ronda_jornadas.sql`
+   (corrige el backfill de ronda: la 0007 había dejado 30 jornadas de 1 partido).
 2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8: login, partido en vivo, planilla,
-   posiciones.
-4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) para que el preview
-   deje de fallar en los PRs de Dependabot; después mergear #18.
+3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
 5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
 
 ## Bloqueos / riesgos (Blockers / Risks)
@@ -52,7 +54,10 @@ El backlog completo está en `feature_list.json`.
 - Los PRs de Dependabot dejan `Preview` en rojo: los workflows disparados por Dependabot no leen los secrets de
   Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado). La 0006 ya se aplicó a mano en
-  el SQL Editor y se verificó por API.
+  el SQL Editor y se verificó por API; la 0007 todavía no está aplicada.
+- feat-026: `computeLockedBracket` asume ida y vuelta (30 partidos para 6 equipos). Si un fixture se genera solo
+  de ida, la barra de progreso y los bloqueos matemáticos quedan calculados sobre 30; el calendario sí muestra las
+  jornadas reales.
 - La protección de rama de `main` (checks obligatorios) la tiene que activar el dueño del repo.
 - feat-025: el flujo se probó en local en escritorio; falta la pasada visual en celu (DevTools) del panel de tiempos
   y minutos antes de mergear.
@@ -82,6 +87,8 @@ El backlog completo está en `feature_list.json`.
   en celu y escritorio).
 - feat-025: ver `evidence` en `feature_list.json` (migración 0006 verificada por API, prueba manual en local y
   `./init.sh` con 50 tests).
+- feat-026: ver `evidence` en `feature_list.json` (calendario agrupado en 10 jornadas, Jornada 02 ACTUAL y empate
+  forzado con badge, probado en 1440x900 y 390x844; aprobado por el usuario).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
