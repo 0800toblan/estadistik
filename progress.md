@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-03
-**Tarea activa:** feat-026 terminada (PR #28 abierto, pendiente de merge)
-**Rama:** `feature/jornadas-torneo`
+**Tarea activa:** feat-026 terminada y mergeada (PR #28)
+**Rama:** `main`
 
 ### Hecho (What's Done)
 
@@ -31,18 +31,18 @@ El backlog completo está en `feature_list.json`.
   `MINUTO` (tiempo muerto) limitado a 2 por equipo y por tiempo, y minuto a minuto con indicador `1T/2T`.
   Lógica de reloj en `src/lib/clock.js` (12 tests nuevos) y migración `0006_tiempos_y_minutos.sql` aplicada.
   PR #27 mergeado con CI, preview y seguridad en verde.
-- Jornadas y empates (feat-026): migración `0007_jornadas_torneo.sql` con ronda/fase/zona/etapa,
-  persistencia al generar el fixture y calendario de Copa agrupado por jornada con estado, resultados y empates.
-  Aprobado en local por el usuario (desktop y mobile). PR #28 abierto con CI, preview y seguridad en verde.
+- Jornadas y empates (feat-026): migraciones `0007_jornadas_torneo.sql` (ronda/fase/zona/etapa) y
+  `0008_fix_ronda_jornadas.sql` (renumera por fecha), persistencia al generar el fixture y calendario de Copa
+  agrupado por jornada con estado, resultados y empates. Aprobado en local por el usuario (desktop y mobile) y
+  PR #28 mergeado con CI, preview y seguridad en verde.
 
 ### Próximo (What's Next)
 
-1. Revisar y mergear el PR #28 (`feature/jornadas-torneo`); antes de mergear, aplicar
-   `supabase/migrations/0007_jornadas_torneo.sql` (ya aplicada) y `0008_fix_ronda_jornadas.sql`
-   (corrige el backfill de ronda: la 0007 había dejado 30 jornadas de 1 partido).
-2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
-4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
+1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
+2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
+3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
+4. Feat-027: crear los cuartos de final desde Copa (hoy el botón no se muestra y `handleGenerateCupMatches` espera
+   otro formato).
 5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
 
 ## Bloqueos / riesgos (Blockers / Risks)
