@@ -6,7 +6,7 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-03
-**Tarea activa:** feat-026 terminada (pendiente de PR y merge)
+**Tarea activa:** feat-026 terminada (PR #28 abierto, pendiente de merge)
 **Rama:** `feature/jornadas-torneo`
 
 ### Hecho (What's Done)
@@ -33,12 +33,12 @@ El backlog completo está en `feature_list.json`.
   PR #27 mergeado con CI, preview y seguridad en verde.
 - Jornadas y empates (feat-026): migración `0007_jornadas_torneo.sql` con ronda/fase/zona/etapa,
   persistencia al generar el fixture y calendario de Copa agrupado por jornada con estado, resultados y empates.
-  Aprobado en local por el usuario (desktop y mobile).
+  Aprobado en local por el usuario (desktop y mobile). PR #28 abierto con CI, preview y seguridad en verde.
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/jornadas-torneo` (feat-026) y, antes de mergear, aplicar `0007_jornadas_torneo.sql` en
-   el SQL Editor de Supabase.
+1. Revisar y mergear el PR #28 (`feature/jornadas-torneo`); antes de mergear, aplicar
+   `0007_jornadas_torneo.sql` en el SQL Editor de Supabase.
 2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
 3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
 4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
