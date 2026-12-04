@@ -243,10 +243,10 @@
     {
       "id": "feat-031",
       "name": "Aplicar 0005 (RLS por rol) en producción",
-      "description": "La migración 0005_rls_por_rol.sql nunca se aplicó al proyecto de Supabase: public.is_admin() no existe y la base conserva las políticas amplias de 0001/0004 ('organizadores escriben' para all), así que cualquier organizer o planillero puede escribir todas las tablas. Aplicar 0005 y después 0009, y verificar las políticas por rol.",
+      "description": "La migración 0005_rls_por_rol.sql nunca se aplicó al proyecto de Supabase. Además falta is_organizer() (definida en 0001): al borrarla con CASCADE se fueron las políticas 'organizadores escriben', así que la base tiene RLS y lectura pública pero ninguna política de escritura. Aplicar 0011 (recrear is_organizer), luego 0005 y después 0009, y verificar las políticas por rol.",
       "dependencies": ["feat-003", "feat-028"],
       "status": "in-progress",
-      "evidence": "Detectado al aplicar 0009: ERROR 42883 function public.is_admin() does not exist. Verificado por API: 0004 (organizers.rol, match_events, reloj) y 0007 (ronda/fase/zona/etapa) están aplicadas; is_admin no existe (rpc/is_admin da 404). Al aplicar 0005 apareció un segundo problema: leagues.organizador_id estaba como text (0004 no cambió el tipo porque la columna ya existía) y las políticas fallan con 'operator does not exist: text = uuid'. La 0010_fix_organizador_id_uuid.sql normaliza y pasa la columna a uuid, agrega la FK y el índice. Orden: 0010, luego 0005_rls_por_rol.sql y luego 0009_admin_acceso_total.sql. 0009 tiene un guard que falla con un mensaje claro si falta 0005."
+      "evidence": "Detectado al aplicar 0009: ERROR 42883 function public.is_admin() does not exist. Verificado por API: 0003 (stats.dorsal), 0004 (organizers.rol, match_events, reloj), 0006 (periodo, segundo_periodo) y 0007 (ronda/fase/zona/etapa) están aplicadas; is_admin e is_organizer no existen (rpc da 404). 0010 ya aplicada: leagues.organizador_id es uuid. Al aplicar 0005 apareció que is_organizer() tampoco existe y que la base quedó sin políticas de escritura. La 0011_restaurar_is_organizer.sql la crea solo si falta (no pisa la versión con admin de 0009). Orden: 0011, 0005_rls_por_rol.sql y 0009_admin_acceso_total.sql. 0005 tiene guards que avisan si falta 0010 o 0011; 0009 avisa si falta 0005."
     }
   ]
 }

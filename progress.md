@@ -60,10 +60,12 @@ El backlog completo está en `feature_list.json`.
   devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
   (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
 - Migración 0005 faltante (feat-031, en progreso): al aplicar `0009` en Supabase apareció
-  `42883: function public.is_admin() does not exist`. La `0005_rls_por_rol.sql` nunca se aplicó: la base conserva
-  las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero puede escribir todo. Al aplicar
-  `0005` apareció además que `leagues.organizador_id` es `text` (0004 no cambió el tipo porque ya existía): la
-  `0010_fix_organizador_id_uuid.sql` lo pasa a `uuid`, agrega la FK y el índice. Orden: `0010` → `0005` → `0009`.
+  `42883: function public.is_admin() does not exist`. La `0005_rls_por_rol.sql` nunca se aplicó y, además,
+  `is_organizer()` tampoco existe: al borrarla con CASCADE se fueron las políticas `"organizadores escriben"`, así
+  que hoy la base tiene RLS y lectura pública pero **sin políticas de escritura**. Al aplicar `0005` apareció
+  también que `leagues.organizador_id` era `text` (0004 no cambió el tipo porque ya existía): la
+  `0010_fix_organizador_id_uuid.sql` lo pasó a `uuid`, agregó la FK y el índice (ya aplicada). La
+  `0011_restaurar_is_organizer.sql` recrea la función solo si falta. Orden: `0011` → `0005` → `0009`.
 
 ### Próximo (What's Next)
 
