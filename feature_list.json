@@ -53,8 +53,8 @@
       "name": "Renombrar liga como organizador",
       "description": "Verificar primero: con un organizador no admin, renombrar su liga desde LeaguesView. saveDiff usa upsert y Postgres evalúa la política de INSERT ('admin crea ligas', 0005) también cuando el upsert actualiza. Si falla, guardar las ediciones de filas existentes con update en vez de upsert (o ajustar la política) sin abrir el alta de ligas.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "Rama fix/renombrar-liga, PR pendiente. Diagnóstico: la política 'admin crea ligas' (insert, 0005) se evalúa igual en un upsert que solo actualiza, así que el organizador no admin no podía renombrar. saveDiff ahora separa leagues: filas existentes con update y altas con insert. 2 tests nuevos en src/lib/syncDb.test.js (renombre con update, alta con insert + renombre). ./init.sh OK (0 errores de lint, 72 tests, build). Falta la prueba manual con una cuenta organizadora real en el preview."
     },
     {
       "id": "feat-008",
