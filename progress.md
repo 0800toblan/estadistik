@@ -49,9 +49,12 @@ El backlog completo está en `feature_list.json`.
   base le rechazaba partidos, planilla, estadísticas y minuto a minuto. La migración
   `0009_admin_acceso_total.sql` hace que el admin también cuente como organizador, sin ampliar los permisos de
   planillero ni de organizador. PR #35 mergeado; **falta aplicar la 0009** en Supabase y probar con la cuenta admin.
-- Auditoría de seguridad (feat-029, en progreso): informe en `docs/auditoria-seguridad-2026-12-04.md`. RLS y
-  configuración de Auth verificadas con pruebas de solo lectura; el punto pendiente es confirmar si
-  `manage-organizers` valida que el llamante sea admin.
+- Auditoría de seguridad (feat-029): informe en `docs/auditoria-seguridad-2026-12-04.md`. RLS, Auth y la Edge
+  Function revisadas. `manage-organizers` sí valida el JWT contra Auth y exige el email del admin, así que no hay
+  escalada de privilegios; quedan problemas de hardening (feat-030).
+- Edge Function versionada (feat-016): el código de `manage-organizers` está en
+  `supabase/functions/manage-organizers/index.ts`, tal cual está desplegado. Ya no depende de lo que haya en el
+  panel de Supabase.
 
 ### Próximo (What's Next)
 
