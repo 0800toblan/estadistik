@@ -7,7 +7,7 @@ El backlog completo está en `feature_list.json`.
 
 **Última actualización (Last Updated):** 2026-12-04
 **Tarea activa:** feat-028 en progreso (admin con acceso total en la base)
-**Rama:** `fix/admin-acceso-total` (además, feat-007 espera prueba manual en el PR #34)
+**Rama:** `fix/admin-acceso-total` (feat-007 ya mergeada en el PR #34)
 
 ### Hecho (What's Done)
 
@@ -42,6 +42,9 @@ El backlog completo está en `feature_list.json`.
   descarta el cambio rechazado y muestra qué se perdió (`src/lib/saveRecovery.js`, 4 tests). Antes, el cambio
   quedaba para siempre en el diff y bloqueaba todos los guardados siguientes. Probado en local y PR #32 mergeado
   con CI, preview y seguridad en verde.
+- Renombrar liga (feat-007): el upsert de `saveDiff` chocaba con la política de INSERT de `leagues` (alta solo
+  admin) incluso al editar, así que un organizador no admin no podía renombrar la suya. Ahora las ligas existentes
+  se guardan con `update` y las altas con `insert` (2 tests nuevos). PR #34 mergeado con CI y preview en verde.
 - Admin con acceso total (feat-028, en progreso): `is_organizer()` no incluía al admin, así que sin fila en
   `organizers` la base le rechazaba partidos, planilla, estadísticas y minuto a minuto. La migración
   `0009_admin_acceso_total.sql` hace que el admin también cuente como organizador, sin ampliar los permisos de
@@ -50,8 +53,7 @@ El backlog completo está en `feature_list.json`.
 ### Próximo (What's Next)
 
 1. Aplicar la migración `0009` en Supabase y probar con la cuenta admin.
-2. Probar feat-007 en el preview con una cuenta de organizador no admin: renombrar la liga y confirmar que guarda.
-3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 

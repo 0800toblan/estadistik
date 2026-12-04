@@ -1,12 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Cliente de Supabase falso: registra cada upsert/delete en `calls`.
+// Cliente de Supabase falso: registra cada upsert/update/insert/delete en `calls`.
 const calls = [];
 vi.mock("./supabase", () => ({
   supabase: {
     from: (table) => ({
       upsert: async (rows, opts) => {
         calls.push({ op: "upsert", table, rows, opts });
+        return { error: null };
+      },
+      update: (row) => ({
+        eq: async (col, id) => {
+          calls.push({ op: "update", table, row, col, id });
+          return { error: null };
+        },
+      }),
+      insert: async (rows) => {
+        calls.push({ op: "insert", table, rows });
         return { error: null };
       },
       delete: () => ({
@@ -100,6 +110,56 @@ describe("saveDiff", () => {
       zona: null,
       etapa: null,
     });
+  });
+
+  it("renombra una liga existente con update, no con upsert", async () => {
+    const prev = {
+      ...vacio(),
+      leagues: [{ id: 1, nombre: "Liga", organizador_id: "u1" }],
+    };
+    const next = {
+      ...prev,
+      leagues: [{ ...prev.leagues[0], nombre: "Liga nueva" }],
+    };
+    await saveDiff(prev, next);
+    expect(calls).toEqual([
+      {
+        op: "update",
+        table: "leagues",
+        row: { id: 1, nombre: "Liga nueva", organizador_id: "u1" },
+        col: "id",
+        id: 1,
+      },
+    ]);
+  });
+
+  it("crea ligas nuevas con insert y edita las existentes con update", async () => {
+    const prev = {
+      ...vacio(),
+      leagues: [{ id: 1, nombre: "Liga", organizador_id: "u1" }],
+    };
+    const next = {
+      ...vacio(),
+      leagues: [
+        { id: 1, nombre: "Liga renombrada", organizador_id: "u1" },
+        { id: 2, nombre: "Liga nueva", organizador_id: null },
+      ],
+    };
+    await saveDiff(prev, next);
+    expect(calls).toEqual([
+      {
+        op: "update",
+        table: "leagues",
+        row: { id: 1, nombre: "Liga renombrada", organizador_id: "u1" },
+        col: "id",
+        id: 1,
+      },
+      {
+        op: "insert",
+        table: "leagues",
+        rows: [{ id: 2, nombre: "Liga nueva", organizador_id: null }],
+      },
+    ]);
   });
 
   it("deduplica stats por partido y jugador, quedándose con la última", async () => {
