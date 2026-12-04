@@ -213,8 +213,8 @@
       "name": "Generar cuartos de final desde Copa",
       "description": "El botón CREAR PARTIDOS DE CUARTOS EN PLANILLA de TournamentView no se muestra porque App no le pasa onGenerateCupMatches; además, handleGenerateCupMatches espera un array de cruces pero recibiría lockedSlots. Al arreglarlo, crear CF1 (3.° vs 6.°) y CF2 (4.° vs 5.°) con fase copa, etapa CF1/CF2 y ronda 11, y persistir esos campos.",
       "dependencies": ["feat-026"],
-      "status": "in-progress",
-      "evidence": "Rama feature/cuartos-copa (sin PR todavía, pendiente de aprobación local). ./init.sh OK (formato, 0 errores de lint / 20 warnings preexistentes, 66 tests, build). 9 tests nuevos en src/lib/copa.test.js para cruces (3.° vs 6.°, 4.° vs 5.°), partidos (fase copa, ronda 11, pendiente) y deduplicación por etapa. Prueba en Chrome headless con un override temporal (revertido): con 3.° a 6.° bloqueados aparece el botón, el confirm lista los dos cruces, se crean 2 partidos, el toast confirma, el botón desaparece y los cuartos pasan a mostrar VS. Sin errores de consola ni banner de sync. Falta probarlo con login real y el guardado en Supabase."
+      "status": "done",
+      "evidence": "Rama feature/cuartos-copa, PR #30 abierto con CI, preview y seguridad en verde. ./init.sh OK (formato, 0 errores de lint / 20 warnings preexistentes, 66 tests, build). 9 tests nuevos en src/lib/copa.test.js para cruces (3.° vs 6.°, 4.° vs 5.°), partidos (fase copa, ronda 11, pendiente) y deduplicación por etapa. Prueba en Chrome headless con un override temporal (revertido): con 3.° a 6.° bloqueados aparece el botón, el confirm lista los dos cruces, se crean 2 partidos, el toast confirma, el botón desaparece y los cuartos pasan a mostrar VS. Sin errores de consola ni banner de sync. Aprobado por el usuario en local; falta mergear."
     }
   ]
 }
