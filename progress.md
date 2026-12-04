@@ -61,8 +61,9 @@ El backlog completo está en `feature_list.json`.
   (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
 - Migración 0005 faltante (feat-031, en progreso): al aplicar `0009` en Supabase apareció
   `42883: function public.is_admin() does not exist`. La `0005_rls_por_rol.sql` nunca se aplicó: la base conserva
-  las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero puede escribir todo. `0009`
-  ahora tiene un guard. Falta aplicar `0005` y después `0009`.
+  las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero puede escribir todo. Al aplicar
+  `0005` apareció además que `leagues.organizador_id` es `text` (0004 no cambió el tipo porque ya existía): la
+  `0010_fix_organizador_id_uuid.sql` lo pasa a `uuid`, agrega la FK y el índice. Orden: `0010` → `0005` → `0009`.
 
 ### Próximo (What's Next)
 

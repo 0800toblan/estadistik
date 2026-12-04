@@ -9,6 +9,24 @@
 --   admin               -> todo (se detecta por email, igual que isSuperAdmin en constants.js).
 --
 -- Aplicar después de 0004. Todo es idempotente.
+--
+-- Guard: en bases donde leagues.organizador_id quedó como text (la columna
+-- existía antes de 0004 y "add column if not exists" no cambia el tipo), las
+-- comparaciones con auth.uid() fallan con "operator does not exist: text = uuid".
+-- En ese caso hay que aplicar 0010_fix_organizador_id_uuid.sql primero.
+do $$
+begin
+  if exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'leagues'
+      and column_name = 'organizador_id'
+      and data_type <> 'uuid'
+  ) then
+    raise exception 'Falta aplicar 0010_fix_organizador_id_uuid.sql antes de 0005_rls_por_rol.sql.';
+  end if;
+end $$;
 
 -- ---------- helpers ----------
 
