@@ -215,6 +215,14 @@
       "dependencies": ["feat-026"],
       "status": "done",
       "evidence": "Rama feature/cuartos-copa, PR #30 mergeado. ./init.sh OK (formato, 0 errores de lint / 20 warnings preexistentes, 66 tests, build). 9 tests nuevos en src/lib/copa.test.js para cruces (3.° vs 6.°, 4.° vs 5.°), partidos (fase copa, ronda 11, pendiente) y deduplicación por etapa. Prueba en Chrome headless con un override temporal (revertido): con 3.° a 6.° bloqueados aparece el botón, el confirm lista los dos cruces, se crean 2 partidos, el toast confirma, el botón desaparece y los cuartos pasan a mostrar VS. Sin errores de consola ni banner de sync. Aprobado por el usuario en local."
+    },
+    {
+      "id": "feat-028",
+      "name": "Admin con acceso total en la base",
+      "description": "El admin (email fijo y no transferible de ADMIN_EMAIL) ya puede todo en la UI, pero is_organizer() solo mira la tabla organizers: si el admin no tiene fila ahí, la base le rechaza altas y ediciones de partidos, jugadores, estadísticas y minuto a minuto. Redefinir is_organizer() para que incluya al admin, sin cambiar los permisos de planillero ni de organizador.",
+      "dependencies": ["feat-003"],
+      "status": "in-progress",
+      "evidence": "Rama fix/admin-acceso-total, PR pendiente. Migración 0009_admin_acceso_total.sql: is_organizer() ahora devuelve true también para el admin (is_admin()). 2 tests en src/lib/constants.test.js para el email fijo (único, sin importar mayúsculas/espacios, y sin aceptar otros). ./init.sh OK (0 errores de lint, 72 tests, build). Falta aplicar la migración en Supabase y probar con la cuenta admin."
     }
   ]
 }
