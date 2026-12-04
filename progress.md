@@ -5,9 +5,9 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-03
-**Tarea activa:** feat-026 terminada y mergeada (PR #28)
-**Rama:** `main`
+**Última actualización (Last Updated):** 2026-12-04
+**Tarea activa:** feat-027 terminada (PR #30 abierto, pendiente de merge)
+**Rama:** `feature/cuartos-copa`
 
 ### Hecho (What's Done)
 
@@ -35,14 +35,16 @@ El backlog completo está en `feature_list.json`.
   `0008_fix_ronda_jornadas.sql` (renumera por fecha), persistencia al generar el fixture y calendario de Copa
   agrupado por jornada con estado, resultados y empates. Aprobado en local por el usuario (desktop y mobile) y
   PR #28 mergeado con CI, preview y seguridad en verde.
+- Cuartos desde Copa (feat-027): el botón ahora se muestra a los organizadores y crea CF1 (3.° vs 6.°) y
+  CF2 (4.° vs 5.°) con fase copa, ronda 11 y estado pendiente. Lógica pura en `src/lib/copa.js` (9 tests) y
+  confirmación antes de escribir. Aprobado en local y PR #30 abierto con CI, preview y seguridad en verde.
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
-3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
-4. Feat-027: crear los cuartos de final desde Copa (hoy el botón no se muestra y `handleGenerateCupMatches` espera
-   otro formato).
+1. Mergear el PR #30 (`feature/cuartos-copa`, feat-027) y borrar la rama.
+2. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
+3. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
 5. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
 
 ## Bloqueos / riesgos (Blockers / Risks)
