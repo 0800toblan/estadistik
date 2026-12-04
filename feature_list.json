@@ -222,7 +222,15 @@
       "description": "El admin (email fijo y no transferible de ADMIN_EMAIL) ya puede todo en la UI, pero is_organizer() solo mira la tabla organizers: si el admin no tiene fila ahí, la base le rechaza altas y ediciones de partidos, jugadores, estadísticas y minuto a minuto. Redefinir is_organizer() para que incluya al admin, sin cambiar los permisos de planillero ni de organizador.",
       "dependencies": ["feat-003"],
       "status": "in-progress",
-      "evidence": "Rama fix/admin-acceso-total, PR pendiente. Migración 0009_admin_acceso_total.sql: is_organizer() ahora devuelve true también para el admin (is_admin()). 2 tests en src/lib/constants.test.js para el email fijo (único, sin importar mayúsculas/espacios, y sin aceptar otros). ./init.sh OK (0 errores de lint, 72 tests, build). Falta aplicar la migración en Supabase y probar con la cuenta admin."
+      "evidence": "Rama fix/admin-acceso-total, PR #35 mergeado. Migración 0009_admin_acceso_total.sql: is_organizer() ahora devuelve true también para el admin (is_admin()). 2 tests en src/lib/constants.test.js para el email fijo (único, sin importar mayúsculas/espacios, y sin aceptar otros). ./init.sh OK (0 errores de lint, 74 tests, build). Falta aplicar la migración en Supabase y probar con la cuenta admin (por eso sigue in-progress)."
+    },
+    {
+      "id": "feat-029",
+      "name": "Auditoría de seguridad",
+      "description": "Revisar la autorización de la Edge Function manage-organizers (crear/resetear/borrar usuarios), las políticas RLS de escritura y la exposición del admin. Documentar hallazgos, evidencia y plan en docs/auditoria-seguridad-2026-12-04.md.",
+      "dependencies": [],
+      "status": "in-progress",
+      "evidence": "Informe en docs/auditoria-seguridad-2026-12-04.md. Pruebas de solo lectura con anon: organizers devuelve [] (RLS), INSERT en teams da 401/42501, PATCH en leagues no afecta filas, manage-organizers sin sesión da 401. Auth: signup, anonymous y autoconfirm deshabilitados. Sin service_role en el bundle. Hallazgo principal a confirmar: si manage-organizers valida que el llamante sea admin (el código no está en el repo)."
     }
   ]
 }

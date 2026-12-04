@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-028 en progreso (admin con acceso total en la base)
-**Rama:** `fix/admin-acceso-total` (feat-007 ya mergeada en el PR #34)
+**Tarea activa:** feat-029 en progreso (auditoría de seguridad)
+**Rama:** `docs/auditoria-seguridad` (feat-007 mergeada en #34; feat-028 mergeada en #35, falta aplicar la 0009)
 
 ### Hecho (What's Done)
 
@@ -45,15 +45,20 @@ El backlog completo está en `feature_list.json`.
 - Renombrar liga (feat-007): el upsert de `saveDiff` chocaba con la política de INSERT de `leagues` (alta solo
   admin) incluso al editar, así que un organizador no admin no podía renombrar la suya. Ahora las ligas existentes
   se guardan con `update` y las altas con `insert` (2 tests nuevos). PR #34 mergeado con CI y preview en verde.
-- Admin con acceso total (feat-028, en progreso): `is_organizer()` no incluía al admin, así que sin fila en
-  `organizers` la base le rechazaba partidos, planilla, estadísticas y minuto a minuto. La migración
+- Admin con acceso total (feat-028): `is_organizer()` no incluía al admin, así que sin fila en `organizers` la
+  base le rechazaba partidos, planilla, estadísticas y minuto a minuto. La migración
   `0009_admin_acceso_total.sql` hace que el admin también cuente como organizador, sin ampliar los permisos de
-  planillero ni de organizador. El email del admin sigue fijo, único y no asignable desde la UI.
+  planillero ni de organizador. PR #35 mergeado; **falta aplicar la 0009** en Supabase y probar con la cuenta admin.
+- Auditoría de seguridad (feat-029, en progreso): informe en `docs/auditoria-seguridad-2026-12-04.md`. RLS y
+  configuración de Auth verificadas con pruebas de solo lectura; el punto pendiente es confirmar si
+  `manage-organizers` valida que el llamante sea admin.
 
 ### Próximo (What's Next)
 
 1. Aplicar la migración `0009` en Supabase y probar con la cuenta admin.
-2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+2. Confirmar la autorización de `manage-organizers` (código o prueba con un planillero).
+3. Activar MFA para la cuenta admin.
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
