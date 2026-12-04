@@ -125,8 +125,8 @@
       "name": "Versionar la Edge Function manage-organizers",
       "description": "UsersAdminView y LeaguesView la usan pero no está en el repo. Requiere que una persona con acceso a Supabase baje el código a supabase/functions/manage-organizers/.",
       "dependencies": [],
-      "status": "blocked",
-      "evidence": "Bloqueada: el código solo está en el proyecto de Supabase."
+      "status": "done",
+      "evidence": "Código desplegado versionado en supabase/functions/manage-organizers/index.ts (Deno + supabase-js). Valida el JWT con auth.getUser(token) y exige que el email sea ADMIN_EMAIL; el resto recibe 403. Revisado en la auditoría feat-029: no hay escalada de privilegios. Pendiente de hardening (feat-030): reset de contraseña silencioso al crear con un email ya registrado y política de clave mínima de 6 caracteres."
     },
     {
       "id": "feat-017",
@@ -231,6 +231,14 @@
       "dependencies": [],
       "status": "in-progress",
       "evidence": "Informe en docs/auditoria-seguridad-2026-12-04.md. Pruebas de solo lectura con anon: organizers devuelve [] (RLS), INSERT en teams da 401/42501, PATCH en leagues no afecta filas, manage-organizers sin sesión da 401. Auth: signup, anonymous y autoconfirm deshabilitados. Sin service_role en el bundle. Hallazgo principal a confirmar: si manage-organizers valida que el llamante sea admin (el código no está en el repo)."
+    },
+    {
+      "id": "feat-030",
+      "name": "Hardening de manage-organizers",
+      "description": "Sobre el código ya versionado: (1) al crear un usuario con un email ya registrado, la función resetea su contraseña en silencio y no actualiza el rol; conviene rechazar o pedir confirmación explícita. (2) La contraseña mínima es de 6 caracteres: subirla a 12 y exigir complejidad. (3) No devolver mensajes crudos de Postgres/Auth al cliente. (4) Restringir reset/delete a user_id con fila en organizers. (5) Manejar el error de deleteUser y no perder la fila de organizers si falla. (6) Evaluar rate limiting y MFA del admin.",
+      "dependencies": ["feat-016"],
+      "status": "not-started",
+      "evidence": ""
     }
   ]
 }
