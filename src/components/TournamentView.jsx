@@ -193,6 +193,10 @@ export default function TournamentView({
   const cuartosReady =
     Boolean(lockedSlots[3] && lockedSlots[6]) || Boolean(lockedSlots[4] && lockedSlots[5]);
 
+  // El botón sigue visible si falta uno de los dos cruces (por ejemplo, si en
+  // su momento solo estaban bloqueados 3.° y 6.°).
+  const faltanCuartos = !cf1Match || !cf2Match;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       {/* Encabezado del Torneo */}
@@ -900,7 +904,7 @@ export default function TournamentView({
             </div>
           </div>
 
-          {canEdit && cuartosReady && cupMatches.length === 0 && onGenerateCupMatches && (
+          {canEdit && cuartosReady && faltanCuartos && onGenerateCupMatches && (
             <button
               type="button"
               onClick={() => onGenerateCupMatches(lockedSlots)}

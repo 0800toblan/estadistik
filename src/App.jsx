@@ -5,6 +5,7 @@ import TopNav from "./components/TopNav";
 import PrivacyNotice from "./components/PrivacyNotice";
 import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
 import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
+import { partidosDeCuartos } from "./lib/copa";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -332,29 +333,39 @@ export default function App({
     (canEdit &&
       Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
 
-  const handleGenerateCupMatches = (cruces) => {
+  const handleGenerateCupMatches = (lockedSlots) => {
     if (!isLigaOrganizer) return;
-    const nuevos = cruces.map((c) => ({
-      id: uid("m"),
-      liga_id: liga.id,
-      equipo_a_id: c.equipo_a_id,
-      equipo_b_id: c.equipo_b_id,
-      fecha: c.fecha || new Date().toISOString().slice(0, 10),
-      hora: c.hora || null,
-      lugar: c.lugar || null,
-      fase: c.fase || "copa",
-      estado: "en_curso",
-      periodo: 1,
-      periodo_estado: "pendiente",
-      periodo_base_segundos: 0,
-      reloj_segundos: 0,
-      reloj_corriendo: false,
-      reloj_actualizado_en: null,
-      resultado_equipo_a: 0,
-      resultado_equipo_b: 0,
-    }));
-    commit((prev) => ({ ...prev, matches: [...prev.matches, ...nuevos] }));
-    setToast(`${nuevos.length} partido(s) de Copa generados.`);
+
+    const hoy = new Date().toISOString().slice(0, 10);
+    const aCrear = (existentes) =>
+      partidosDeCuartos({
+        lockedSlots,
+        ligaId: liga.id,
+        fecha: hoy,
+        existentes,
+        idDe: () => uid("m"),
+      });
+
+    const nuevos = aCrear(db.matches);
+    if (nuevos.length === 0) {
+      setToast("Los partidos de cuartos ya están creados.");
+      return;
+    }
+
+    const detalle = nuevos
+      .map((m) => `${teamName(db, m.equipo_a_id)} vs ${teamName(db, m.equipo_b_id)}`)
+      .join("\n");
+    const confirmado = window.confirm(
+      `Crear en la planilla:\n\n${detalle}\n\nQuedan en estado pendiente.`,
+    );
+    if (!confirmado) return;
+
+    commit((prev) => {
+      const paraAgregar = aCrear(prev.matches);
+      if (paraAgregar.length === 0) return prev;
+      return { ...prev, matches: [...prev.matches, ...paraAgregar] };
+    });
+    setToast(`${nuevos.length} partido(s) de cuartos creado(s) en la planilla.`);
   };
 
   const ctx = {
@@ -447,8 +458,9 @@ export default function App({
             teams={teamsOf(db, ligaId)}
             matches={matchesOf(db, ligaId)}
             getScore={(matchId, teamId) => matchScore(db, matchId, teamId)}
-            canEdit={canEdit}
+            canEdit={isLigaOrganizer}
             onOpenMatch={(matchId) => setView({ name: "match", matchId })}
+            onGenerateCupMatches={handleGenerateCupMatches}
           />
         )}
       </main>
