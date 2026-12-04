@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-027 terminada y mergeada (PR #30)
-**Rama:** `main`
+**Tarea activa:** feat-006 en progreso (guardado bloqueado; PR pendiente)
+**Rama:** `fix/guardado-bloqueado`
 
 ### Hecho (What's Done)
 
@@ -38,13 +38,16 @@ El backlog completo está en `feature_list.json`.
 - Cuartos desde Copa (feat-027): el botón ahora se muestra a los organizadores y crea CF1 (3.° vs 6.°) y
   CF2 (4.° vs 5.°) con fase copa, ronda 11 y estado pendiente. Lógica pura en `src/lib/copa.js` (9 tests) y
   confirmación antes de escribir. Aprobado en local y PR #30 mergeado con CI, preview y seguridad en verde.
+- Guardado bloqueado (feat-006, en progreso): si la base rechaza un guardado por permisos (RLS), `flush` vuelve a
+  leer la base, descarta el cambio rechazado y muestra qué se perdió (`src/lib/saveRecovery.js`, 4 tests). Antes,
+  el cambio quedaba para siempre en el diff y bloqueaba todos los guardados siguientes. Prueba local con Chrome
+  headless y un override temporal (revertido).
 
 ### Próximo (What's Next)
 
-1. Abrir el PR de `feature/aviso-privacidad` (feat-024) y mergearlo; pedir revisión del texto legal.
-2. Mergear #23 y hacer QA manual en celu y escritorio con React 19 y Vite 8.
-3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`) y después mergear #18.
-4. Bugs de mayor impacto: feat-006 (guardado bloqueado) y feat-007 (renombrar liga).
+1. Abrir el PR de `fix/guardado-bloqueado` (feat-006) y mergearlo.
+2. Bugs restantes: feat-007 (renombrar liga).
+3. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
