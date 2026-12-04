@@ -3,6 +3,16 @@
 -- partidos, planilla, estadísticas y minuto a minuto aunque no tenga fila en
 -- public.organizers. No cambia los permisos de planillero ni de organizador.
 -- Idempotente: se puede aplicar más de una vez.
+--
+-- Requiere 0005_rls_por_rol.sql (public.is_admin). Si falta, el editor devuelve
+-- "function public.is_admin() does not exist". Este bloque lo detecta antes.
+do $$
+begin
+  if to_regprocedure('public.is_admin()') is null then
+    raise exception 'Falta aplicar 0005_rls_por_rol.sql antes de 0009_admin_acceso_total.sql.';
+  end if;
+end $$;
+
 create or replace function public.is_organizer()
 returns boolean
 language sql

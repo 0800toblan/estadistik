@@ -6,6 +6,12 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 
 ## Resumen
 
+> **Actualización post-cierre (2026-12-04):** al aplicar `0009` en Supabase apareció que la migración
+> `0005_rls_por_rol.sql` **nunca se aplicó** a la base de producción: `public.is_admin()` no existe. Hasta
+> aplicarla, la base conserva las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero
+> puede escribir cualquier tabla. Es un hallazgo **Alto** de separación de roles (no de acceso anónimo). Ver
+> `feat-031`.
+
 | #   | Hallazgo                                                                                 | Severidad   | Estado                                                   |
 | --- | ---------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------- |
 | 1   | `manage-organizers` no validaba al admin                                                 | —           | **Descartado**: sí lo valida (JWT + email, 403 al resto) |
@@ -20,12 +26,13 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 | 10  | Sin rate limiting en la función y sin MFA para el admin                                  | Baja/media  | feat-030 / configuración                                 |
 | 11  | Lectura pública amplia de datos deportivos                                               | Informativo | Diseño intencional                                       |
 
-**Conclusión:** no se encontró una brecha de escalada de privilegios. El punto que había quedado abierto
-—si `manage-organizers` validaba al admin o solo la existencia de una sesión— quedó **resuelto a favor de la
-seguridad**: la función verifica el JWT contra Auth y exige el email del admin. Los riesgos que quedan son de
-**integridad, operación y hardening**, no de acceso indebido.
+**Conclusión:** no se encontró una brecha de escalada desde una cuenta anónima ni desde `manage-organizers`: la
+función valida el JWT y exige el email del admin. Pero **sí faltaba la separación por rol en la base**: la
+migración `0005_rls_por_rol.sql` nunca se aplicó a producción, así que hasta aplicarla cualquier organizador
+—incluido un planillero— puede escribir todas las tablas. Es un hallazgo **Alto** de configuración, no de código;
+ver `feat-031`.
 
-Sí apareció un problema real de **asignación de rol**: como la tabla `organizers` tiene `rol` con default
+También apareció un problema de **asignación de rol**: como la tabla `organizers` tiene `rol` con default
 `'organizador'` y la función insertaba solo `user_id`, un usuario creado como planillero quedaba con permisos de
 organizador en la base. Está corregido en el código de feat-030 (falta desplegar).
 
@@ -82,12 +89,25 @@ invocando la función directamente. La UI de Usuarios no es el único control: l
 - `POST /rest/v1/teams` con `anon`: **401**, código `42501`, “row-level security policy”. No se puede escribir sin
   sesión.
 - `POST /functions/v1/manage-organizers` (`action: "list"`) sin sesión: **401**.
+- `POST /rest/v1/rpc/is_admin` con `anon`: **404** → la función no existe en el proyecto. Las columnas de `0004`
+  (`organizers.rol`, `match_events`, reloj) y `0007` (`ronda/fase/zona/etapa`) sí existen: falta **solo** `0005`.
 - `/auth/v1/settings`: `disable_signup: true`, `anonymous_users: false`, `mailer_autoconfirm: false`. Nadie puede
   auto-registrarse ni entrar como anónimo; las cuentas las crea el admin.
 - El bundle de producción **no contiene** `service_role`. La `anon key` es pública por diseño y RLS la contiene.
 - `npm audit` (producción) y Gitleaks pasan en CI.
 
 ## Hallazgos restantes (fuera de la función)
+
+### Migración 0005 faltante (Alta, detectada post-cierre)
+
+La migración `0005_rls_por_rol.sql` **nunca se aplicó** al proyecto de Supabase. El síntoma fue el error
+`42883: function public.is_admin() does not exist` al intentar aplicar `0009`. Consecuencia: la base conserva las
+políticas amplias de `0001`/`0004` (`"organizadores escriben"` para `all` sobre `leagues`, `teams`, `players`,
+`matches`, `stats` y `match_events`), así que cualquier fila de `organizers` —planillero incluido— puede escribir
+todo. La UI respeta los roles, pero la base no.
+
+**Fix:** aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql`. `0009` ahora tiene un guard que
+falla con un mensaje claro si falta `0005`. Seguimiento en `feat-031`.
 
 ### Edición de partidos y stats sin límite de liga ni de estado (Media)
 
@@ -133,24 +153,27 @@ ese aviso.
 - `organizers` no es legible por anónimos; solo cada usuario ve su fila y el admin ve todas.
 - Registro y login anónimo deshabilitados; email de cuentas nuevas sin autoconfirmar.
 - Funciones `security definer` con `search_path = public` y referencias calificadas.
-- `is_organizer()` ahora incluye al admin (feat-028), sin ampliar a planilleros ni organizadores.
+- `is_organizer()` incluirá al admin cuando se apliquen `0005` y `0009` (feat-028), sin ampliar a planilleros ni organizadores.
 - `manage-organizers` valida JWT y email del admin; el resto recibe 403.
 - Sin `service_role` en el cliente; Gitleaks y `npm audit` en verde.
 - El frontend solo decide qué mostrar; las escrituras se validan igual en la base.
 
 ## Plan sugerido
 
-1. **feat-030 (implementado, falta deploy):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
+1. **Aplicar `0005_rls_por_rol.sql` y luego `0009_admin_acceso_total.sql`** (feat-031/feat-028). Sin `0005`, la
+   base no separa roles.
+2. **feat-030 (implementado, falta deploy):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
    política de clave, errores, alcance de `user_id`, manejo de errores). Desplegar con
    `supabase functions deploy manage-organizers`.
-2. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
-3. **feat-014:** bloquear edición de partidos finalizados y cambio de dueño de liga.
-4. Decidir si el alta de jugadores se limita a la liga.
-5. Reevaluar feat-015 (admin por `user_id`/rol en vez de email) cuando haya tiempo.
+3. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
+4. **feat-014:** bloquear edición de partidos finalizados y cambio de dueño de liga.
+5. Decidir si el alta de jugadores se limita a la liga.
+6. Reevaluar feat-015 (admin por `user_id`/rol en vez de email) cuando haya tiempo.
 
 ## Pendiente para cerrar del todo
 
-- Aplicar la migración `0009_admin_acceso_total.sql` (feat-028) y probar con la cuenta admin.
+- Aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql` (feat-031/feat-028), y probar con la
+  cuenta admin.
 - Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
 - Configuración de MFA y políticas de contraseña del proyecto Supabase.
 - Revisar logs de Auth/Functions por intentos anómalos (no accesible desde el repo).

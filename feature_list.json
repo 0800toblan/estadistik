@@ -239,6 +239,14 @@
       "dependencies": ["feat-016"],
       "status": "in-progress",
       "evidence": "Rama fix/hardening-manage-organizers, PR #39 mergeado. Función: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests nuevos en src/lib/userRules.test.js. ./init.sh OK. Falta desplegar la función y probar con la cuenta admin."
+    },
+    {
+      "id": "feat-031",
+      "name": "Aplicar 0005 (RLS por rol) en producción",
+      "description": "La migración 0005_rls_por_rol.sql nunca se aplicó al proyecto de Supabase: public.is_admin() no existe y la base conserva las políticas amplias de 0001/0004 ('organizadores escriben' para all), así que cualquier organizer o planillero puede escribir todas las tablas. Aplicar 0005 y después 0009, y verificar las políticas por rol.",
+      "dependencies": ["feat-003", "feat-028"],
+      "status": "in-progress",
+      "evidence": "Detectado al aplicar 0009: ERROR 42883 function public.is_admin() does not exist. Verificado por API: 0004 (organizers.rol, match_events, reloj) y 0007 (ronda/fase/zona/etapa) están aplicadas; is_admin no existe (rpc/is_admin da 404). Orden: supabase/migrations/0005_rls_por_rol.sql y luego 0009_admin_acceso_total.sql. 0009 ahora tiene un guard que falla con un mensaje claro si falta 0005."
     }
   ]
 }

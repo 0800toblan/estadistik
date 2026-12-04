@@ -59,10 +59,15 @@ El backlog completo está en `feature_list.json`.
   explícito, rechaza emails ya registrados sin resetear la clave, exige 12 caracteres con letras y números, no
   devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
   (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
+- Migración 0005 faltante (feat-031, en progreso): al aplicar `0009` en Supabase apareció
+  `42883: function public.is_admin() does not exist`. La `0005_rls_por_rol.sql` nunca se aplicó: la base conserva
+  las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero puede escribir todo. `0009`
+  ahora tiene un guard. Falta aplicar `0005` y después `0009`.
 
 ### Próximo (What's Next)
 
-1. Aplicar la migración `0009` en Supabase y probar con la cuenta admin.
+1. Aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql` (feat-031/feat-028), y probar con la
+   cuenta admin.
 2. Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
 3. Activar MFA para la cuenta admin y subir la política de contraseñas.
 4. Después: feat-014 (edición de partidos finalizados).
