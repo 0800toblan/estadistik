@@ -110,6 +110,25 @@ export async function saveDiff(prev, next) {
     }
 
     const upsertOpts = t === "stats" ? { onConflict: "partido_id,jugador_id" } : undefined;
+
+    // Postgres evalúa la política de INSERT también cuando un upsert solo
+    // actualiza una fila que ya existe. En leagues el alta es solo para admin,
+    // pero el organizador sí puede editar la suya: las ediciones van con update
+    // y las altas con insert, para no chocar con esa política.
+    if (t === "leagues") {
+      const editadas = changed.filter((r) => old.has(r.id));
+      const nuevas = changed.filter((r) => !old.has(r.id));
+      for (const row of editadas) {
+        const { error } = await supabase.from(t).update(row).eq("id", row.id);
+        if (error) throw error;
+      }
+      if (nuevas.length > 0) {
+        const { error } = await supabase.from(t).insert(nuevas);
+        if (error) throw error;
+      }
+      continue;
+    }
+
     for (let i = 0; i < changed.length; i += 500) {
       const { error } = await supabase.from(t).upsert(changed.slice(i, i + 500), upsertOpts);
       if (error) throw error;

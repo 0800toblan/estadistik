@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-006 terminada y mergeada (PR #32)
-**Rama:** `main`
+**Tarea activa:** feat-007 en progreso (renombrar liga; PR pendiente de prueba manual)
+**Rama:** `fix/renombrar-liga`
 
 ### Hecho (What's Done)
 
@@ -42,11 +42,13 @@ El backlog completo está en `feature_list.json`.
   descarta el cambio rechazado y muestra qué se perdió (`src/lib/saveRecovery.js`, 4 tests). Antes, el cambio
   quedaba para siempre en el diff y bloqueaba todos los guardados siguientes. Probado en local y PR #32 mergeado
   con CI, preview y seguridad en verde.
+- Renombrar liga (feat-007, en progreso): el upsert de `saveDiff` chocaba con la política de INSERT de `leagues`
+  (alta solo admin) incluso al editar, así que un organizador no admin no podía renombrar la suya. Ahora las
+  ligas existentes se guardan con `update` y las altas con `insert` (2 tests nuevos). Falta la prueba manual.
 
 ### Próximo (What's Next)
 
-1. Feat-007: verificar si un organizador no admin puede renombrar su liga; si el upsert choca con la política de
-   INSERT, guardar las ediciones con update sin abrir el alta de ligas.
+1. Probar feat-007 en el preview con una cuenta de organizador no admin: renombrar la liga y confirmar que guarda.
 2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
