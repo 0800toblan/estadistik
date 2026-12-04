@@ -46,7 +46,7 @@
       "description": "En App.jsx (flush), un error de permisos deja el cambio rechazado en el diff y todos los guardados siguientes fallan hasta 'Descartar y recargar'. Hecho cuando: tras un rechazo de RLS, los cambios posteriores permitidos se guardan y el usuario ve qué cambio se descartó.",
       "dependencies": [],
       "status": "done",
-      "evidence": "Rama fix/guardado-bloqueado, PR pendiente. Ante un error de permisos, flush recarga la base desde el servidor, descarta el snapshot rechazado y avisa con el detalle (nuevo src/lib/saveRecovery.js, 4 tests). Prueba en Chrome headless con un override temporal (revertido): se simula RLS al agregar un equipo, aparece el aviso SYNC_DESCARTADO con '1 equipo' y sin banner SYNC_ERROR; con el guardado restablecido, el equipo siguiente se guarda y la app sigue operativa. ./init.sh OK (0 errores de lint, 70 tests, build)."
+      "evidence": "Rama fix/guardado-bloqueado, PR #32 mergeado. Ante un error de permisos, flush recarga la base desde el servidor, descarta el snapshot rechazado y avisa con el detalle (nuevo src/lib/saveRecovery.js, 4 tests). Prueba en Chrome headless con un override temporal (revertido): se simula RLS al agregar un equipo, aparece el aviso SYNC_DESCARTADO con '1 equipo' y sin banner SYNC_ERROR; con el guardado restablecido, el equipo siguiente se guarda y la app sigue operativa. ./init.sh OK (0 errores de lint, 70 tests, build)."
     },
     {
       "id": "feat-007",
