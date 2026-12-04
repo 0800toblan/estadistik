@@ -15,6 +15,7 @@ import {
   RED,
 } from "../lib/constants";
 import { fmtFecha, verNombre } from "../lib/formatters";
+import { MIN_PASSWORD_LENGTH, isValidEmail, passwordError } from "../lib/userRules";
 
 export default function UsersAdminView({ db, commit, setView, setToast, userEmail }) {
   const [organizers, setOrganizers] = useState([]);
@@ -97,7 +98,16 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
   const callAdminFn = useCallback(async (body) => {
     const { data, error: fnErr } = await supabase.functions.invoke("manage-organizers", { body });
     if (fnErr) {
-      throw new Error(fnErr.message || "No se pudo conectar con la función manage-organizers.");
+      let message = fnErr.message || "No se pudo conectar con la función manage-organizers.";
+      try {
+        if (fnErr.context && typeof fnErr.context.json === "function") {
+          const parsed = await fnErr.context.json();
+          if (parsed?.error) message = parsed.error;
+        }
+      } catch {
+        // Si el cuerpo no es JSON, se usa el mensaje genérico.
+      }
+      throw new Error(message);
     }
     if (data?.error) {
       throw new Error(data.error);
@@ -135,7 +145,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
   const generarClave = () => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnprstuvwxyz23456789";
     let out = "Korf-";
-    for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
     setPassword(out);
     setShowPass(true);
   };
@@ -208,36 +218,30 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
   const crearUsuario = async (e) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes("@")) {
+    if (!isValidEmail(cleanEmail)) {
       setError("Ingresá un correo electrónico válido.");
       return;
     }
-    if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
+    const passErr = passwordError(password);
+    if (passErr) {
+      setError(passErr);
       return;
     }
 
     setCreating(true);
     setError("");
     try {
-      await callAdminFn({ action: "create", email: cleanEmail, password });
+      await callAdminFn({ action: "create", email: cleanEmail, password, rol: rolInicial });
       const listaActualizada = await cargarOrganizadores();
       const creado = listaActualizada.find((o) => (o.email || "").toLowerCase() === cleanEmail);
 
-      if (creado && rolInicial === "organizador") {
-        await supabase
-          .from("organizers")
-          .update({ rol: "organizador" })
-          .eq("user_id", creado.user_id);
-        if (ligaInicial && commit) {
-          commit((prev) => ({
-            ...prev,
-            leagues: prev.leagues.map((l) =>
-              l.id === ligaInicial ? { ...l, organizador_id: creado.user_id } : l,
-            ),
-          }));
-        }
-        await cargarOrganizadores();
+      if (creado && rolInicial === "organizador" && ligaInicial && commit) {
+        commit((prev) => ({
+          ...prev,
+          leagues: prev.leagues.map((l) =>
+            l.id === ligaInicial ? { ...l, organizador_id: creado.user_id } : l,
+          ),
+        }));
       }
 
       setUltimoCreado({ email: cleanEmail, password, rol: rolInicial });
@@ -257,8 +261,9 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
 
   const guardarNuevaClave = async () => {
     if (!resetTarget) return;
-    if (newPass.length < 6) {
-      setToast("La nueva contraseña debe tener al menos 6 caracteres.");
+    const passErr = passwordError(newPass);
+    if (passErr) {
+      setToast(passErr);
       return;
     }
     setBusyAction(true);
@@ -420,7 +425,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               }}
             >
               <label style={{ ...labelStyle, marginBottom: 0 }}>
-                Contraseña (mín. 6 caracteres)
+                Contraseña (mín. {MIN_PASSWORD_LENGTH} caracteres, con letras y números)
               </label>
               <button
                 type="button"
@@ -444,7 +449,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
               <input
                 type={showPass ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -855,12 +860,12 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
           </p>
           <input
             type="text"
-            minLength={6}
+            minLength={MIN_PASSWORD_LENGTH}
             autoFocus
             value={newPass}
             onChange={(e) => setNewPass(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && guardarNuevaClave()}
-            placeholder="Mínimo 6 caracteres"
+            placeholder={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres`}
             style={{ ...inputStyle, fontFamily: "'JetBrains Mono', monospace" }}
           />
           <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end", gap: 8 }}>

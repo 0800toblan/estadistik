@@ -9,24 +9,30 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 | #   | Hallazgo                                                                                 | Severidad   | Estado                                                   |
 | --- | ---------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------- |
 | 1   | `manage-organizers` no validaba al admin                                                 | —           | **Descartado**: sí lo valida (JWT + email, 403 al resto) |
-| 2   | Crear con un email ya registrado resetea su contraseña en silencio                       | Media       | feat-030                                                 |
-| 3   | Admin por email fijo expuesto en el bundle, sin MFA y con clave mínima de 6              | Media       | Recomendación / feat-030                                 |
-| 4   | Planilleros y organizadores editan partidos/stats de cualquier liga, incluso finalizados | Media       | feat-014                                                 |
-| 5   | Un organizador puede reasignar `organizador_id` de su liga                               | Media/baja  | feat-014                                                 |
-| 6   | Un planillero puede agregar jugadores a cualquier equipo                                 | Baja        | Revisar diseño                                           |
-| 7   | La función devuelve mensajes crudos de Postgres/Auth                                     | Baja        | feat-030                                                 |
-| 8   | `reset_password` y `delete` aceptan cualquier `user_id`, no solo organizadores           | Baja        | feat-030                                                 |
-| 9   | Sin rate limiting en la función y sin MFA para el admin                                  | Baja/media  | feat-030                                                 |
-| 10  | Lectura pública amplia de datos deportivos                                               | Informativo | Diseño intencional                                       |
+| 2   | Usuarios creados como planillero quedaban con `rol = 'organizador'`                      | Media       | **Corregido en feat-030** (falta deploy)                 |
+| 3   | Crear con un email ya registrado resetea su contraseña en silencio                       | Media       | **Corregido en feat-030** (falta deploy)                 |
+| 4   | Admin por email fijo expuesto en el bundle, sin MFA y con clave mínima de 6              | Media       | Recomendación / feat-030                                 |
+| 5   | Planilleros y organizadores editan partidos/stats de cualquier liga, incluso finalizados | Media       | feat-014                                                 |
+| 6   | Un organizador puede reasignar `organizador_id` de su liga                               | Media/baja  | feat-014                                                 |
+| 7   | Un planillero puede agregar jugadores a cualquier equipo                                 | Baja        | Revisar diseño                                           |
+| 8   | La función devuelve mensajes crudos de Postgres/Auth                                     | Baja        | **Corregido en feat-030**                                |
+| 9   | `reset_password` y `delete` aceptan cualquier `user_id`, no solo organizadores           | Baja        | **Corregido en feat-030**                                |
+| 10  | Sin rate limiting en la función y sin MFA para el admin                                  | Baja/media  | feat-030 / configuración                                 |
+| 11  | Lectura pública amplia de datos deportivos                                               | Informativo | Diseño intencional                                       |
 
 **Conclusión:** no se encontró una brecha de escalada de privilegios. El punto que había quedado abierto
 —si `manage-organizers` validaba al admin o solo la existencia de una sesión— quedó **resuelto a favor de la
 seguridad**: la función verifica el JWT contra Auth y exige el email del admin. Los riesgos que quedan son de
 **integridad, operación y hardening**, no de acceso indebido.
 
+Sí apareció un problema real de **asignación de rol**: como la tabla `organizers` tiene `rol` con default
+`'organizador'` y la función insertaba solo `user_id`, un usuario creado como planillero quedaba con permisos de
+organizador en la base. Está corregido en el código de feat-030 (falta desplegar).
+
 ## La Edge Function `manage-organizers`
 
-Código versionado en `supabase/functions/manage-organizers/index.ts` (feat-016), tal cual está desplegado.
+Código versionado en `supabase/functions/manage-organizers/index.ts` (feat-016). La versión endurecida de feat-030
+todavía **no está desplegada**.
 
 ### Lo que hace bien
 
@@ -42,21 +48,31 @@ Código versionado en `supabase/functions/manage-organizers/index.ts` (feat-016)
 Esto descarta la hipótesis de que un planillero pudiera crear usuarios, resetear claves o borrar cuentas
 invocando la función directamente. La UI de Usuarios no es el único control: la función también valida.
 
-### Puntos de hardening (feat-030)
+### Hallazgos y correcciones (feat-030)
 
-1. **Reset silencioso al crear con un email existente.** Si `createUser` responde “already registered”, la función
-   busca al usuario por email y le **cambia la contraseña** con la que mandó el admin, además de agregarlo a
-   `organizers`. Un email mal tipeado que coincida con otra cuenta le resetea la clave sin avisar. Además el
-   `upsert` no toca `rol`: “habilitar” a un planillero existente lo deja como planillero, aunque la UI lo muestre
-   como organizador.
-2. **Contraseña mínima de 6 caracteres**, sin complejidad. Para cuentas que administran datos conviene 12+.
-3. **Mensajes de error crudos.** Devuelve `error.message` de Auth/Postgres al cliente. Es solo para el admin, pero
-   filtra detalles internos.
-4. **`reset_password` y `delete` no verifican que el `user_id` sea de un organizador.** El admin puede tocar
-   cualquier cuenta de Auth. Es intencional en parte, pero amplía el daño si la sesión del admin se compromete.
-5. **`deleteUser` ignora su error.** Primero borra la fila de `organizers` y después la cuenta; si lo segundo
-   falla, queda un usuario de Auth huérfano (sin acceso, pero sin limpiar).
-6. **Sin rate limiting.** Superficie exclusiva del admin, pero un solo punto de falla.
+**Corregido en el código (falta desplegar):**
+
+1. **Rol por defecto inseguro (Media).** La tabla `organizers` tiene `rol` con default `'organizador'` y la función
+   insertaba solo `user_id`. Un usuario creado como **planillero** quedaba con `rol = 'organizador'` y
+   `can_manage()` le daba permisos de gestión. Ahora `create` recibe y valida `rol` (`planillero` si falta) y lo
+   escribe explícitamente.
+2. **Reset silencioso al crear con un email existente (Media).** Si `createUser` respondía “already registered”, la
+   función buscaba al usuario y le **cambiaba la contraseña** con la que mandó el admin. Ahora responde **409** y no
+   toca la cuenta existente; para cambiarla hay que usar «Cambiar contraseña».
+3. **Contraseña débil (Media).** Mínimo 12 caracteres y combinación de letras y números, tanto en la función como en
+   la UI (`src/lib/userRules.js`, con tests).
+4. **Errores internos crudos (Baja).** Los errores de Auth/Postgres se registran en el log; al cliente le llega un
+   mensaje genérico.
+5. **`reset_password` y `delete` sin alcance (Baja).** Ahora verifican que el `user_id` tenga fila en `organizers`.
+6. **`deleteUser` con error ignorado (Baja).** Se borra primero la cuenta de Auth y el FK `on delete cascade` limpia
+   `organizers`; si falla, no se toca la fila. Al crear, si falla el alta en `organizers`, se revierte la cuenta de
+   Auth.
+
+**Pendiente (no se resuelve solo con código):**
+
+- **Sin rate limiting** en la función: la instancia es efímera; conviene apoyarse en el gateway de Supabase.
+- **MFA del admin** y política de contraseñas del proyecto: configuración de Supabase Auth.
+- **Deploy:** `supabase functions deploy manage-organizers` para que los cambios rijan en producción.
 
 ## Verificado con pruebas de solo lectura
 
@@ -124,8 +140,9 @@ ese aviso.
 
 ## Plan sugerido
 
-1. **feat-030:** hardening de `manage-organizers` (reset silencioso, política de clave, errores, alcance de
-   `user_id`, manejo de errores).
+1. **feat-030 (implementado, falta deploy):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
+   política de clave, errores, alcance de `user_id`, manejo de errores). Desplegar con
+   `supabase functions deploy manage-organizers`.
 2. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
 3. **feat-014:** bloquear edición de partidos finalizados y cambio de dueño de liga.
 4. Decidir si el alta de jugadores se limita a la liga.
@@ -134,5 +151,6 @@ ese aviso.
 ## Pendiente para cerrar del todo
 
 - Aplicar la migración `0009_admin_acceso_total.sql` (feat-028) y probar con la cuenta admin.
+- Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
 - Configuración de MFA y políticas de contraseña del proyecto Supabase.
 - Revisar logs de Auth/Functions por intentos anómalos (no accesible desde el repo).

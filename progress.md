@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-029 cerrada (auditoría de seguridad) · próximo: feat-030 o feat-014
-**Rama:** `main` (feat-028 mergeada en #35, falta aplicar la 0009; feat-016 mergeada en #37)
+**Tarea activa:** feat-030 en progreso (hardening de `manage-organizers`)
+**Rama:** `fix/hardening-manage-organizers` (feat-028 mergeada en #35, falta aplicar la 0009; feat-016 mergeada en #37)
 
 ### Hecho (What's Done)
 
@@ -55,13 +55,19 @@ El backlog completo está en `feature_list.json`.
 - Edge Function versionada (feat-016): el código de `manage-organizers` está en
   `supabase/functions/manage-organizers/index.ts`, tal cual está desplegado. Ya no depende de lo que haya en el
   panel de Supabase.
+- Hardening de `manage-organizers` (feat-030, en progreso): al revisar el código apareció que los usuarios creados
+  como planillero quedaban con `rol = 'organizador'` por el default de la tabla. Ahora la función escribe el rol
+  explícito, rechaza emails ya registrados sin resetear la clave, exige 12 caracteres con letras y números, no
+  devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
+  (7 tests). Falta desplegar la función y probar con la cuenta admin.
 
 ### Próximo (What's Next)
 
 1. Aplicar la migración `0009` en Supabase y probar con la cuenta admin.
-2. Activar MFA para la cuenta admin y subir la política de contraseñas.
-3. Después: feat-030 (hardening de `manage-organizers`) y feat-014 (edición de partidos finalizados).
-4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+2. Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
+3. Activar MFA para la cuenta admin y subir la política de contraseñas.
+4. Después: feat-014 (edición de partidos finalizados).
+5. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 

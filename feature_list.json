@@ -235,10 +235,10 @@
     {
       "id": "feat-030",
       "name": "Hardening de manage-organizers",
-      "description": "Sobre el código ya versionado: (1) al crear un usuario con un email ya registrado, la función resetea su contraseña en silencio y no actualiza el rol; conviene rechazar o pedir confirmación explícita. (2) La contraseña mínima es de 6 caracteres: subirla a 12 y exigir complejidad. (3) No devolver mensajes crudos de Postgres/Auth al cliente. (4) Restringir reset/delete a user_id con fila en organizers. (5) Manejar el error de deleteUser y no perder la fila de organizers si falla. (6) Evaluar rate limiting y MFA del admin.",
+      "description": "Sobre el código ya versionado: (0) los usuarios creados como planillero quedaban con rol 'organizador' por el default de la tabla; escribir el rol explícito. (1) al crear un usuario con un email ya registrado, la función resetea su contraseña en silencio; rechazar con 409. (2) La contraseña mínima es de 6 caracteres: subirla a 12 y exigir letras y números. (3) No devolver mensajes crudos de Postgres/Auth al cliente. (4) Restringir reset/delete a user_id con fila en organizers. (5) Borrar primero la cuenta de Auth (cascade) y revertir el alta si falla organizers. (6) Evaluar rate limiting y MFA del admin.",
       "dependencies": ["feat-016"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "Rama fix/hardening-manage-organizers. Función: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests nuevos en src/lib/userRules.test.js. ./init.sh OK. Falta desplegar la función y probar con la cuenta admin."
     }
   ]
 }
