@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-030 en progreso (falta desplegar `manage-organizers` y probar)
-**Rama:** `main` (feat-028 mergeada en #35, falta aplicar la 0009; feat-016 en #37; feat-030 en #39)
+**Tarea activa:** feat-030 (función desplegada; falta la prueba funcional con la cuenta admin)
+**Rama:** `main` (feat-028, feat-031 y feat-016 cerradas; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -59,22 +59,20 @@ El backlog completo está en `feature_list.json`.
   explícito, rechaza emails ya registrados sin resetear la clave, exige 12 caracteres con letras y números, no
   devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
   (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
-- Migración 0005 faltante (feat-031, en progreso): al aplicar `0009` en Supabase apareció
-  `42883: function public.is_admin() does not exist`. La `0005_rls_por_rol.sql` nunca se aplicó y, además,
-  `is_organizer()` tampoco existe: al borrarla con CASCADE se fueron las políticas `"organizadores escriben"`, así
-  que hoy la base tiene RLS y lectura pública pero **sin políticas de escritura**. Al aplicar `0005` apareció
-  también que `leagues.organizador_id` era `text` (0004 no cambió el tipo porque ya existía): la
-  `0010_fix_organizador_id_uuid.sql` lo pasó a `uuid`, agregó la FK y el índice (ya aplicada). La
-  `0011_restaurar_is_organizer.sql` recrea la función solo si falta. Orden: `0011` → `0005` → `0009`.
+- Migraciones 0011/0005/0009 aplicadas (feat-031, hecho): la base productiva tenía `is_admin()` e
+  `is_organizer()` faltantes, `leagues.organizador_id` como `text` y ninguna política de escritura. Se aplicaron
+  `0010` (ya estaba), `0011_restaurar_is_organizer.sql`, `0005_rls_por_rol.sql` y `0009_admin_acceso_total.sql`.
+  Verificado por API: las 5 funciones existen y devuelven `false` para anon; lectura pública 200; escritura anónima 401.
+- `manage-organizers` desplegada (feat-030, falta probar): el usuario desplegó la versión endurecida. Falta la
+  prueba funcional con la cuenta admin.
 
 ### Próximo (What's Next)
 
-1. Aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql` (feat-031/feat-028), y probar con la
-   cuenta admin.
-2. Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
-3. Activar MFA para la cuenta admin y subir la política de contraseñas.
-4. Después: feat-014 (edición de partidos finalizados).
-5. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+1. Probar con la cuenta admin (feat-030): crear un planillero y confirmar que no gestiona ligas, crear un
+   organizador, probar email repetido y clave corta, reset y borrado.
+2. Activar MFA para la cuenta admin y subir la política de contraseñas.
+3. Después: feat-014 (edición de partidos finalizados).
+4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
