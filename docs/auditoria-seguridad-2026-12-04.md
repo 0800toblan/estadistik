@@ -106,8 +106,14 @@ políticas amplias de `0001`/`0004` (`"organizadores escriben"` para `all` sobre
 `matches`, `stats` y `match_events`), así que cualquier fila de `organizers` —planillero incluido— puede escribir
 todo. La UI respeta los roles, pero la base no.
 
-**Fix:** aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql`. `0009` ahora tiene un guard que
-falla con un mensaje claro si falta `0005`. Seguimiento en `feat-031`.
+**Fix:** aplicar `0010_fix_organizador_id_uuid.sql` (corrige el tipo de `leagues.organizador_id`), después
+`0005_rls_por_rol.sql` y por último `0009_admin_acceso_total.sql`. `0009` ahora tiene un guard que falla con un
+mensaje claro si falta `0005`. Seguimiento en `feat-031`.
+
+Detalle del segundo error: en bases creadas antes de `0004`, `leagues.organizador_id` quedó como `text`. El
+`add column if not exists` de `0004` no cambia el tipo de una columna existente, así que `0005` falla al comparar
+`l.organizador_id = auth.uid()` con `operator does not exist: text = uuid`. `0010` normaliza los valores, pasa la
+columna a `uuid`, agrega la FK a `auth.users` y el índice.
 
 ### Edición de partidos y stats sin límite de liga ni de estado (Media)
 
