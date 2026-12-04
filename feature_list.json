@@ -229,8 +229,8 @@
       "name": "Auditoría de seguridad",
       "description": "Revisar la autorización de la Edge Function manage-organizers (crear/resetear/borrar usuarios), las políticas RLS de escritura y la exposición del admin. Documentar hallazgos, evidencia y plan en docs/auditoria-seguridad-2026-12-04.md.",
       "dependencies": [],
-      "status": "in-progress",
-      "evidence": "Informe en docs/auditoria-seguridad-2026-12-04.md. Pruebas de solo lectura con anon: organizers devuelve [] (RLS), INSERT en teams da 401/42501, PATCH en leagues no afecta filas, manage-organizers sin sesión da 401. Auth: signup, anonymous y autoconfirm deshabilitados. Sin service_role en el bundle. Hallazgo principal a confirmar: si manage-organizers valida que el llamante sea admin (el código no está en el repo)."
+      "status": "done",
+      "evidence": "Informe final en docs/auditoria-seguridad-2026-12-04.md. La Edge Function manage-organizers, ya versionada (feat-016), valida el JWT con auth.getUser(token) y exige el email del admin: el resto recibe 403. No hay escalada de privilegios. Pruebas de solo lectura con anon: organizers devuelve [] (RLS), INSERT en teams da 401/42501, PATCH en leagues no afecta filas, manage-organizers sin sesión da 401. Auth: signup, anonymous y autoconfirm deshabilitados. Sin service_role en el bundle. Hallazgos de integridad y hardening derivados a feat-014 y feat-030; el admin por email fijo sin MFA queda como recomendación."
     },
     {
       "id": "feat-030",
