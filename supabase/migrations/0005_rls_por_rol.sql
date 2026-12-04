@@ -28,6 +28,14 @@ begin
   end if;
 end $$;
 
+-- Guard: is_organizer() se define en 0001. Si falta, aplicar 0011.
+do $$
+begin
+  if to_regprocedure('public.is_organizer()') is null then
+    raise exception 'Falta aplicar 0011_restaurar_is_organizer.sql antes de 0005_rls_por_rol.sql.';
+  end if;
+end $$;
+
 -- ---------- helpers ----------
 
 -- Admin: mismo email que ADMIN_EMAIL en src/lib/constants.js.

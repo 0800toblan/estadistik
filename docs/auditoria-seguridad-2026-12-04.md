@@ -7,10 +7,10 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 ## Resumen
 
 > **Actualización post-cierre (2026-12-04):** al aplicar `0009` en Supabase apareció que la migración
-> `0005_rls_por_rol.sql` **nunca se aplicó** a la base de producción: `public.is_admin()` no existe. Hasta
-> aplicarla, la base conserva las políticas amplias de `0001`/`0004`, así que cualquier organizador o planillero
-> puede escribir cualquier tabla. Es un hallazgo **Alto** de separación de roles (no de acceso anónimo). Ver
-> `feat-031`.
+> `0005_rls_por_rol.sql` **nunca se aplicó** a la base de producción: `public.is_admin()` no existe. Además, la
+> función base `is_organizer()` tampoco existe (se borró con CASCADE y se llevó las políticas de escritura), así
+> que hoy la base tiene RLS y lectura pública pero **sin políticas de escritura**. Es un hallazgo **Alto** de
+> configuración, no de acceso anónimo. Ver `feat-031`.
 
 | #   | Hallazgo                                                                                 | Severidad   | Estado                                                   |
 | --- | ---------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------- |
@@ -27,10 +27,10 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 | 11  | Lectura pública amplia de datos deportivos                                               | Informativo | Diseño intencional                                       |
 
 **Conclusión:** no se encontró una brecha de escalada desde una cuenta anónima ni desde `manage-organizers`: la
-función valida el JWT y exige el email del admin. Pero **sí faltaba la separación por rol en la base**: la
-migración `0005_rls_por_rol.sql` nunca se aplicó a producción, así que hasta aplicarla cualquier organizador
-—incluido un planillero— puede escribir todas las tablas. Es un hallazgo **Alto** de configuración, no de código;
-ver `feat-031`.
+función valida el JWT y exige el email del admin. Pero la base productiva está incompleta: `0005` nunca se aplicó
+y `is_organizer()` tampoco existe. Al borrarse esa función con CASCADE se fueron las políticas
+`"organizadores escriben"`, así que hoy **no hay políticas de escritura**: ni organizadores ni planilleros pueden
+escribir desde la app. Es un hallazgo **Alto** de configuración, no de código; ver `feat-031`.
 
 También apareció un problema de **asignación de rol**: como la tabla `organizers` tiene `rol` con default
 `'organizador'` y la función insertaba solo `user_id`, un usuario creado como planillero quedaba con permisos de
@@ -89,8 +89,10 @@ invocando la función directamente. La UI de Usuarios no es el único control: l
 - `POST /rest/v1/teams` con `anon`: **401**, código `42501`, “row-level security policy”. No se puede escribir sin
   sesión.
 - `POST /functions/v1/manage-organizers` (`action: "list"`) sin sesión: **401**.
-- `POST /rest/v1/rpc/is_admin` con `anon`: **404** → la función no existe en el proyecto. Las columnas de `0004`
-  (`organizers.rol`, `match_events`, reloj) y `0007` (`ronda/fase/zona/etapa`) sí existen: falta **solo** `0005`.
+- `POST /rest/v1/rpc/is_admin` y `/rpc/is_organizer` con `anon`: **404** → ninguna de las dos existe en el
+  proyecto. Las columnas de `0003` (`stats.dorsal`), `0004` (`organizers.rol`, `match_events`, reloj), `0006`
+  (`periodo`, `segundo_periodo`) y `0007` (`ronda/fase/zona/etapa`) sí existen. Faltan **`0005` y `0011`**; `0010`
+  ya se aplicó (`organizador_id` es `uuid`).
 - `/auth/v1/settings`: `disable_signup: true`, `anonymous_users: false`, `mailer_autoconfirm: false`. Nadie puede
   auto-registrarse ni entrar como anónimo; las cuentas las crea el admin.
 - El bundle de producción **no contiene** `service_role`. La `anon key` es pública por diseño y RLS la contiene.
@@ -101,19 +103,29 @@ invocando la función directamente. La UI de Usuarios no es el único control: l
 ### Migración 0005 faltante (Alta, detectada post-cierre)
 
 La migración `0005_rls_por_rol.sql` **nunca se aplicó** al proyecto de Supabase. El síntoma fue el error
-`42883: function public.is_admin() does not exist` al intentar aplicar `0009`. Consecuencia: la base conserva las
-políticas amplias de `0001`/`0004` (`"organizadores escriben"` para `all` sobre `leagues`, `teams`, `players`,
-`matches`, `stats` y `match_events`), así que cualquier fila de `organizers` —planillero incluido— puede escribir
-todo. La UI respeta los roles, pero la base no.
+`42883: function public.is_admin() does not exist` al intentar aplicar `0009`. Además, la función base
+`is_organizer()` (definida en `0001`) **tampoco existe**: al borrarla con CASCADE se llevó las políticas
+`"organizadores escriben"`. Consecuencia: la base quedó con RLS activo y lectura pública, pero **sin ninguna
+política de escritura**, así que hoy nadie (ni organizadores ni planilleros) puede escribir desde la app; solo
+`service_role`. La UI respeta los roles, pero la base no tiene las políticas.
 
-**Fix:** aplicar `0010_fix_organizador_id_uuid.sql` (corrige el tipo de `leagues.organizador_id`), después
-`0005_rls_por_rol.sql` y por último `0009_admin_acceso_total.sql`. `0009` ahora tiene un guard que falla con un
-mensaje claro si falta `0005`. Seguimiento en `feat-031`.
+**Fix:** aplicar, en este orden:
+
+1. `0010_fix_organizador_id_uuid.sql` (pasa `leagues.organizador_id` de `text` a `uuid`).
+2. `0011_restaurar_is_organizer.sql` (recrea `is_organizer()`).
+3. `0005_rls_por_rol.sql` (políticas por rol).
+4. `0009_admin_acceso_total.sql` (el admin entra como organizador).
+
+`0005` ahora tiene guards que fallan con un mensaje claro si falta `0010` o `0011`. Seguimiento en `feat-031`.
 
 Detalle del segundo error: en bases creadas antes de `0004`, `leagues.organizador_id` quedó como `text`. El
 `add column if not exists` de `0004` no cambia el tipo de una columna existente, así que `0005` falla al comparar
 `l.organizador_id = auth.uid()` con `operator does not exist: text = uuid`. `0010` normaliza los valores, pasa la
 columna a `uuid`, agrega la FK a `auth.users` y el índice.
+
+Detalle del tercer error: `0005` crea políticas que usan `public.is_organizer()`. Si la función no existe, el
+editor falla con `42883: function public.is_organizer() does not exist`. `0011` la recrea tal como la define
+`0001`; `0009` después la redefine para incluir al admin.
 
 ### Edición de partidos y stats sin límite de liga ni de estado (Media)
 
