@@ -6,6 +6,7 @@ import PrivacyNotice from "./components/PrivacyNotice";
 import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
 import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import { partidosDeCuartos } from "./lib/copa";
+import { resumenCambios } from "./lib/saveRecovery";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -23,6 +24,7 @@ import {
   SURFACE,
   LINE,
   FLUOR,
+  GOLD,
   TEXT,
   MUTED,
   RED,
@@ -57,6 +59,7 @@ export default function App({
   const [toast, setToast] = useState(null);
   const [saveState, setSaveState] = useState("idle");
   const [saveError, setSaveError] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
   const [ligaId, setLigaId] = useState(null);
   const [view, _setView] = useState(() => {
     // Si ya hay un estado guardado en el historial al recargar, lo recupera
@@ -152,6 +155,21 @@ export default function App({
     };
   }, []);
 
+  // Vuelve a leer la base. Se usa cuando la base rechaza un guardado: no
+  // alcanza con reintentar porque el cambio rechazado queda para siempre en el
+  // diff y bloquea todos los guardados siguientes.
+  const recargarDesdeServidor = useCallback(async () => {
+    const raw = await loadDb();
+    if (!raw) return false;
+    syncedRef.current = raw;
+    const migrated = migrate(raw);
+    setDb(migrated);
+    setLigaId((actual) =>
+      migrated.leagues.some((l) => l.id === actual) ? actual : migrated.leagues[0]?.id,
+    );
+    return true;
+  }, []);
+
   const flush = useCallback(async () => {
     if (savingRef.current) return;
     const data = pendingRef.current;
@@ -159,20 +177,46 @@ export default function App({
     savingRef.current = true;
     pendingRef.current = null;
     let ok = false,
-      lastErr = null;
-    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-      try {
-        await saveDiff(syncedRef.current, data);
-        syncedRef.current = data;
-        ok = true;
-      } catch (e) {
-        lastErr = e;
-        console.error("Error al guardar:", e);
-        if (esErrorDePermiso(e)) break;
+      lastErr = null,
+      recuperado = false;
+    try {
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try {
+          await saveDiff(syncedRef.current, data);
+          syncedRef.current = data;
+          ok = true;
+        } catch (e) {
+          lastErr = e;
+          console.error("Error al guardar:", e);
+          if (esErrorDePermiso(e)) {
+            const resumen = resumenCambios(syncedRef.current, data);
+            try {
+              if (await recargarDesdeServidor()) {
+                recuperado = true;
+                setSaveError("");
+                setSaveState("idle");
+                setSaveNotice(
+                  `La base rechazó el guardado por permisos: ${resumen || "los cambios"}. ` +
+                    "Se descartaron y se volvieron a cargar los datos del servidor.",
+                );
+              }
+            } catch (err) {
+              console.error("No se pudo recargar tras el rechazo:", err);
+            }
+            break;
+          }
+        }
+        if (!ok) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
       }
-      if (!ok) await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    } finally {
+      savingRef.current = false;
     }
-    savingRef.current = false;
+    if (recuperado) {
+      // Lo que quedara pendiente se armó sobre el estado rechazado: se descarta
+      // con el cambio que no se pudo guardar para no reintentarlo en loop.
+      pendingRef.current = null;
+      return;
+    }
     if (!ok) {
       if (pendingRef.current === null) pendingRef.current = data;
       setSaveError(explicarError(lastErr));
@@ -188,7 +232,7 @@ export default function App({
       setSaveState("saved");
       setTimeout(() => setSaveState((st) => (st === "saved" ? "idle" : st)), 2500);
     }
-  }, []);
+  }, [recargarDesdeServidor]);
 
   useEffect(() => {
     const guardarYa = () => {
@@ -464,6 +508,37 @@ export default function App({
           />
         )}
       </main>
+
+      {saveNotice && (
+        <div
+          role="status"
+          style={{
+            position: "fixed",
+            left: 12,
+            right: 12,
+            top: 12,
+            zIndex: 56,
+            maxWidth: 560,
+            margin: "0 auto",
+            border: `1px solid ${GOLD}`,
+            background: "#1C1708",
+            color: "white",
+            padding: "14px 16px",
+          }}
+        >
+          <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: GOLD }}>
+            SYNC_DESCARTADO // SIN PERMISO
+          </p>
+          <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveNotice}</p>
+          <button
+            type="button"
+            onClick={() => setSaveNotice("")}
+            style={{ ...btnGhost, marginTop: 12 }}
+          >
+            Entendido
+          </button>
+        </div>
+      )}
 
       {saveState === "error" && (
         <div
