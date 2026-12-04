@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-030 en progreso (hardening de `manage-organizers`)
-**Rama:** `fix/hardening-manage-organizers` (feat-028 mergeada en #35, falta aplicar la 0009; feat-016 mergeada en #37)
+**Tarea activa:** feat-030 en progreso (falta desplegar `manage-organizers` y probar)
+**Rama:** `main` (feat-028 mergeada en #35, falta aplicar la 0009; feat-016 en #37; feat-030 en #39)
 
 ### Hecho (What's Done)
 
@@ -53,13 +53,12 @@ El backlog completo está en `feature_list.json`.
   Edge Function revisadas. `manage-organizers` sí valida el JWT contra Auth y exige el email del admin, así que no
   hay escalada de privilegios; quedan problemas de hardening (feat-030) e integridad (feat-014).
 - Edge Function versionada (feat-016): el código de `manage-organizers` está en
-  `supabase/functions/manage-organizers/index.ts`, tal cual está desplegado. Ya no depende de lo que haya en el
-  panel de Supabase.
+  `supabase/functions/manage-organizers/index.ts` (PR #37). La versión endurecida de feat-030 todavía no se desplegó.
 - Hardening de `manage-organizers` (feat-030, en progreso): al revisar el código apareció que los usuarios creados
   como planillero quedaban con `rol = 'organizador'` por el default de la tabla. Ahora la función escribe el rol
   explícito, rechaza emails ya registrados sin resetear la clave, exige 12 caracteres con letras y números, no
   devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
-  (7 tests). Falta desplegar la función y probar con la cuenta admin.
+  (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
 
 ### Próximo (What's Next)
 
