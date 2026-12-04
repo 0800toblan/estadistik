@@ -1,11 +1,15 @@
 // Edge Function `manage-organizers` (crear, listar, resetear clave y borrar cuentas).
-// Versionada tal cual está desplegada en Supabase, para poder auditarla y revisarla en el repo.
 // Solo el admin (ADMIN_EMAIL) puede invocarla: valida el JWT contra Auth y compara el email.
 // Deploy: supabase functions deploy manage-organizers
 // Requiere los secrets SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en el proyecto.
+//
+// Reglas de email y contraseña: mismas que src/lib/userRules.js. Si cambian acá,
+// actualizarlas también allá (la función no puede importar desde src/).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ADMIN_EMAIL = "toblanqui@outlook.com";
+const MIN_PASSWORD_LENGTH = 12;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -18,6 +22,27 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+
+const normalizeEmail = (value: unknown) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase();
+const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const passwordError = (password: string) => {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+    return "La contraseña debe combinar letras y números.";
+  }
+  return "";
+};
+
+// Los errores internos se registran en el log y no se devuelven crudos al cliente.
+const internalError = (context: string, error: { message?: string } | null) => {
+  console.error(`[manage-organizers] ${context}:`, error?.message ?? error);
+  return json({ error: "No se pudo completar la operación." }, 500);
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -41,7 +66,7 @@ Deno.serve(async (req) => {
     } = await supabaseAdmin.auth.getUser(token);
     if (userErr || !user) return json({ error: "Sesión inválida o vencida." }, 401);
 
-    if ((user.email ?? "").trim().toLowerCase() !== ADMIN_EMAIL) {
+    if (normalizeEmail(user.email) !== ADMIN_EMAIL) {
       return json(
         { error: "Acceso denegado: solo el administrador principal puede gestionar usuarios." },
         403,
@@ -56,13 +81,13 @@ Deno.serve(async (req) => {
       const { data: orgRows, error: orgErr } = await supabaseAdmin
         .from("organizers")
         .select("user_id");
-      if (orgErr) return json({ error: orgErr.message }, 400);
+      if (orgErr) return internalError("list organizers", orgErr);
 
       const { data: usersData, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
         page: 1,
         perPage: 1000,
       });
-      if (listErr) return json({ error: listErr.message }, 400);
+      if (listErr) return internalError("list users", listErr);
 
       const usersById = new Map(usersData.users.map((u) => [u.id, u]));
       const organizers = (orgRows ?? []).map((row) => {
@@ -78,21 +103,21 @@ Deno.serve(async (req) => {
       return json({ organizers });
     }
 
-    // 2. CREAR ORGANIZADOR (O HABILITAR UNO EXISTENTE)
+    // 2. CREAR USUARIO (planillero u organizador)
     if (action === "create") {
-      const email = String(payload?.email ?? "")
-        .trim()
-        .toLowerCase();
+      const email = normalizeEmail(payload?.email);
       const password = String(payload?.password ?? "");
+      // Default seguro: si el cliente no manda rol, la cuenta NO gestiona ligas.
+      const rol = payload?.rol === "organizador" ? "organizador" : "planillero";
 
-      if (!email || !email.includes("@")) {
+      if (!isValidEmail(email)) {
         return json({ error: "Ingresá un email válido." }, 400);
       }
-      if (password.length < 6) {
-        return json({ error: "La contraseña debe tener al menos 6 caracteres." }, 400);
+      if (email === ADMIN_EMAIL) {
+        return json({ error: "Ese email está reservado para el administrador principal." }, 400);
       }
-
-      let targetUserId: string | null = null;
+      const passErr = passwordError(password);
+      if (passErr) return json({ error: passErr }, 400);
 
       const { data: created, error: createErr } = await supabaseAdmin.auth.admin.createUser({
         email,
@@ -102,71 +127,83 @@ Deno.serve(async (req) => {
 
       if (createErr) {
         if (/already been registered|already exists/i.test(createErr.message)) {
-          const { data: listData } = await supabaseAdmin.auth.admin.listUsers({
-            page: 1,
-            perPage: 1000,
-          });
-          const existing = listData?.users.find((u) => (u.email ?? "").toLowerCase() === email);
-          if (!existing) return json({ error: createErr.message }, 400);
-
-          const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(existing.id, {
-            password,
-            email_confirm: true,
-          });
-          if (updErr) return json({ error: updErr.message }, 400);
-          targetUserId = existing.id;
-        } else {
-          return json({ error: createErr.message }, 400);
+          return json(
+            {
+              error:
+                "Ya existe una cuenta con ese email. Usá «Cambiar contraseña» si querés actualizarla.",
+            },
+            409,
+          );
         }
-      } else {
-        targetUserId = created.user.id;
+        return internalError("createUser", createErr);
       }
 
+      const userId = created.user.id;
       const { error: insErr } = await supabaseAdmin
         .from("organizers")
-        .upsert({ user_id: targetUserId }, { onConflict: "user_id" });
-      if (insErr) return json({ error: insErr.message }, 400);
+        .upsert({ user_id: userId, rol }, { onConflict: "user_id" });
+      if (insErr) {
+        // No dejar una cuenta de Auth huérfana si falla la fila de organizers.
+        const { error: rollbackErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+        if (rollbackErr)
+          console.error("[manage-organizers] rollback deleteUser:", rollbackErr.message);
+        return internalError("upsert organizers", insErr);
+      }
 
-      return json({ ok: true, user_id: targetUserId, email });
+      return json({ ok: true, user_id: userId, email, rol });
     }
 
-    // 3. CAMBIAR CONTRASEÑA DE UN ORGANIZADOR
+    // 3. CAMBIAR CONTRASEÑA DE UN ORGANIZADOR O PLANILLERO
     if (action === "reset_password") {
       const userId = String(payload?.user_id ?? "").trim();
       const password = String(payload?.password ?? "");
-      if (!userId) return json({ error: "Falta user_id." }, 400);
-      if (password.length < 6)
-        return json({ error: "La contraseña debe tener al menos 6 caracteres." }, 400);
+      if (!UUID_RE.test(userId)) return json({ error: "Falta user_id válido." }, 400);
+      const passErr = passwordError(password);
+      if (passErr) return json({ error: passErr }, 400);
+
+      const { data: org, error: orgErr } = await supabaseAdmin
+        .from("organizers")
+        .select("user_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (orgErr) return internalError("select organizers", orgErr);
+      if (!org) return json({ error: "Ese usuario no es organizador ni planillero." }, 404);
 
       const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         password,
         email_confirm: true,
       });
-      if (updErr) return json({ error: updErr.message }, 400);
+      if (updErr) return internalError("updateUserById", updErr);
 
       return json({ ok: true });
     }
 
-    // 4. ELIMINAR ORGANIZADOR
+    // 4. ELIMINAR USUARIO
     if (action === "delete") {
       const userId = String(payload?.user_id ?? "").trim();
-      if (!userId) return json({ error: "Falta user_id." }, 400);
+      if (!UUID_RE.test(userId)) return json({ error: "Falta user_id válido." }, 400);
       if (userId === user.id) {
         return json({ error: "No podés eliminar tu propio usuario administrador." }, 400);
       }
 
-      const { error: delOrgErr } = await supabaseAdmin
+      const { data: org, error: orgErr } = await supabaseAdmin
         .from("organizers")
-        .delete()
-        .eq("user_id", userId);
-      if (delOrgErr) return json({ error: delOrgErr.message }, 400);
+        .select("user_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (orgErr) return internalError("select organizers", orgErr);
+      if (!org) return json({ error: "Ese usuario no es organizador ni planillero." }, 404);
 
-      await supabaseAdmin.auth.admin.deleteUser(userId);
+      // El FK organizers.user_id -> auth.users(id) on delete cascade limpia la fila.
+      const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+      if (delErr) return internalError("deleteUser", delErr);
+
       return json({ ok: true });
     }
 
     return json({ error: "Acción no reconocida." }, 400);
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "Error interno." }, 500);
+    console.error("[manage-organizers] error inesperado:", err);
+    return json({ error: "Error interno." }, 500);
   }
 });
