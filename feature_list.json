@@ -109,8 +109,8 @@
       "name": "RLS: partidos finalizados y dueño de liga",
       "description": "Un planillero puede modificar cualquier partido y sus stats, incluso finalizados; un organizador puede cambiar organizador_id de su liga. Migración nueva con trigger o políticas que lo impidan. Explicar el cambio en el PR.",
       "dependencies": ["feat-003"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "Rama fix/feat-014-partidos-finalizados. Migración 0012_partidos_finalizados_y_dueno_liga.sql: can_edit_match() permite editar partidos no finalizados a cualquier is_organizer y los finalizados solo a can_manage_league (organizador de la liga o admin). Se aplica a update de matches, insert/update/delete de stats e insert de match_events. El trigger protect_league_owner bloquea el cambio de leagues.organizador_id salvo al admin (permite SQL Editor y service_role). La UI ya restringía ambos casos: el select de organizador es solo para admin y no se edita un partido finalizado sin ser organizador/admin. ./init.sh OK. Falta aplicar la 0012 en Supabase y probar."
     },
     {
       "id": "feat-015",

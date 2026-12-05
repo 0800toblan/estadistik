@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-030 (función desplegada; falta la prueba funcional con la cuenta admin)
-**Rama:** `main` (feat-028, feat-031 y feat-016 cerradas; feat-030 desplegada, falta probar)
+**Tarea activa:** feat-014 (migración 0012 lista; falta aplicar y probar); feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-028, feat-031 y feat-016 cerradas; feat-030 desplegada, falta probar; feat-014 en progreso)
 
 ### Hecho (What's Done)
 
@@ -65,13 +65,17 @@ El backlog completo está en `feature_list.json`.
   Verificado por API: las 5 funciones existen y devuelven `false` para anon; lectura pública 200; escritura anónima 401.
 - `manage-organizers` desplegada (feat-030, falta probar): el usuario desplegó la versión endurecida. Falta la
   prueba funcional con la cuenta admin.
+- RLS de partidos finalizados y dueño de liga (feat-014, en progreso): la `0012_partidos_finalizados_y_dueno_liga.sql`
+  agrega `can_edit_match()` (no finalizados para cualquier `is_organizer`; finalizados solo para el organizador de
+  la liga o admin) y lo aplica a `matches`, `stats` y `match_events`. Un trigger bloquea el cambio de
+  `leagues.organizador_id` salvo al admin. La UI ya restringía ambos casos. Falta aplicar la migración y probar.
 
 ### Próximo (What's Next)
 
 1. Probar con la cuenta admin (feat-030): crear un planillero y confirmar que no gestiona ligas, crear un
    organizador, probar email repetido y clave corta, reset y borrado.
-2. Activar MFA para la cuenta admin y subir la política de contraseñas.
-3. Después: feat-014 (edición de partidos finalizados).
+2. Aplicar `0012_partidos_finalizados_y_dueno_liga.sql` (feat-014) y probar los tres casos.
+3. Activar MFA para la cuenta admin y subir la política de contraseñas.
 4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
 
 ## Bloqueos / riesgos (Blockers / Risks)
