@@ -149,8 +149,8 @@
       "name": "Documentación al día",
       "description": "README: pasos con todas las migraciones, crear .env.example (lo mencionan README y AGENTS.md pero no existe), estructura actual y CI. Decidir si @vercel/analytics se usa o se quita. Corregir el comentario de syncDb.js que apunta a App.jsx.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "README actualizado: badges React 19/Vite 8, stack con Vitest, tabla de las 12 migraciones, alta del admin por ADMIN_EMAIL, .env.example, init.sh, deploy por Actions con preview/producción, workflows y estructura real (views/components/lib/functions). Nuevo .env.example. Se quitó @vercel/analytics (no se usaba en src) de package.json y package-lock. Comentario de syncDb.js ahora apunta a constants.js y menciona el test de COLUMNS. ./init.sh OK (88 tests)."
     },
     {
       "id": "feat-020",
