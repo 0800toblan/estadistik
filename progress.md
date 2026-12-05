@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-013 (cerrada); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-021 y feat-013 cerradas; feat-030 desplegada, falta probar)
+**Tarea activa:** feat-020 (modal de borrado listo, falta probar a mano); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-021 y feat-013 cerradas; feat-020 a medio probar; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -75,6 +75,8 @@ El backlog completo está en `feature_list.json`.
 - Fecha por defecto en hora local (feat-013, hecho): `fechaISOLocal()` en `formatters.js` usa los getters locales en
   vez de `toISOString()`. Reemplazado en alta de partido, generador de fixture y cuartos desde Copa, así que después
   de las 21 h ya no propone el día siguiente.
+- Borrar partido desde el listado (feat-020, en progreso): `MatchesView` guardaba `deleteTarget` pero no renderizaba
+  `DeleteMatchModal`; ahora lo muestra y avisa con un toast. Falta probarlo a mano en celu y escritorio.
 
 ### Próximo (What's Next)
 

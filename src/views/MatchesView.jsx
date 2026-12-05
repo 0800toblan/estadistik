@@ -382,6 +382,16 @@ export default function MatchesView({
           setToast={setToast}
         />
       )}
+
+      {deleteTarget && (
+        <DeleteMatchModal
+          db={db}
+          match={deleteTarget}
+          commit={commit}
+          onClose={() => setDeleteTarget(null)}
+          afterDelete={() => setToast("Partido eliminado.")}
+        />
+      )}
     </div>
   );
 }
