@@ -16,15 +16,15 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 | #   | Hallazgo                                                                                 | Severidad   | Estado                                                   |
 | --- | ---------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------- |
 | 1   | `manage-organizers` no validaba al admin                                                 | —           | **Descartado**: sí lo valida (JWT + email, 403 al resto) |
-| 2   | Usuarios creados como planillero quedaban con `rol = 'organizador'`                      | Media       | **Corregido en feat-030** (falta deploy)                 |
-| 3   | Crear con un email ya registrado resetea su contraseña en silencio                       | Media       | **Corregido en feat-030** (falta deploy)                 |
-| 4   | Admin por email fijo expuesto en el bundle, sin MFA y con clave mínima de 6              | Media       | Recomendación / feat-030                                 |
-| 5   | Planilleros y organizadores editan partidos/stats de cualquier liga, incluso finalizados | Media       | feat-014                                                 |
-| 6   | Un organizador puede reasignar `organizador_id` de su liga                               | Media/baja  | feat-014                                                 |
+| 2   | Usuarios creados como planillero quedaban con `rol = 'organizador'`                      | Media       | **Corregido en feat-030** (desplegado y probado)         |
+| 3   | Crear con un email ya registrado resetea su contraseña en silencio                       | Media       | **Corregido en feat-030** (desplegado y probado)         |
+| 4   | Admin por email fijo expuesto en el bundle, sin MFA y con clave mínima de 6              | Media       | Recomendación / configuración (MFA pendiente)            |
+| 5   | Planilleros y organizadores editan partidos/stats de cualquier liga, incluso finalizados | Media       | **Corregido en feat-014** (aplicado y probado)           |
+| 6   | Un organizador puede reasignar `organizador_id` de su liga                               | Media/baja  | **Corregido en feat-014** (aplicado y probado)           |
 | 7   | Un planillero puede agregar jugadores a cualquier equipo                                 | Baja        | Revisar diseño                                           |
 | 8   | La función devuelve mensajes crudos de Postgres/Auth                                     | Baja        | **Corregido en feat-030**                                |
 | 9   | `reset_password` y `delete` aceptan cualquier `user_id`, no solo organizadores           | Baja        | **Corregido en feat-030**                                |
-| 10  | Sin rate limiting en la función y sin MFA para el admin                                  | Baja/media  | feat-030 / configuración                                 |
+| 10  | Sin rate limiting en la función y sin MFA para el admin                                  | Baja/media  | Configuración (rate limiting y MFA pendientes)           |
 | 11  | Lectura pública amplia de datos deportivos                                               | Informativo | Diseño intencional                                       |
 
 **Conclusión:** no se encontró una brecha de escalada desde una cuenta anónima ni desde `manage-organizers`: la
@@ -35,12 +35,12 @@ escribir desde la app. Es un hallazgo **Alto** de configuración, no de código;
 
 También apareció un problema de **asignación de rol**: como la tabla `organizers` tiene `rol` con default
 `'organizador'` y la función insertaba solo `user_id`, un usuario creado como planillero quedaba con permisos de
-organizador en la base. Está corregido en el código de feat-030 (falta desplegar).
+organizador en la base. Está corregido en el código de feat-030, desplegado y probado con la cuenta admin el 2026-12-05.
 
 ## La Edge Function `manage-organizers`
 
-Código versionado en `supabase/functions/manage-organizers/index.ts` (feat-016). La versión endurecida de feat-030
-todavía **no está desplegada**.
+Código versionado en `supabase/functions/manage-organizers/index.ts` (feat-016). La versión endurecida de feat-030 está
+desplegada en Supabase (2026-12-04) y probada con la cuenta admin (2026-12-05).
 
 ### Lo que hace bien
 
@@ -58,7 +58,7 @@ invocando la función directamente. La UI de Usuarios no es el único control: l
 
 ### Hallazgos y correcciones (feat-030)
 
-**Corregido en el código (falta desplegar):**
+**Corregido y desplegado (probado con la cuenta admin el 2026-12-05):**
 
 1. **Rol por defecto inseguro (Media).** La tabla `organizers` tiene `rol` con default `'organizador'` y la función
    insertaba solo `user_id`. Un usuario creado como **planillero** quedaba con `rol = 'organizador'` y
@@ -136,7 +136,7 @@ liga ni si el partido está finalizado. Cualquier planillero u organizador puede
 estadísticas de cualquier partido, incluso cerrado. Es un problema de **integridad y trazabilidad**, no de
 confidencialidad.
 
-**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (falta aplicar):** `can_edit_match()` deja editar los
+**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (aplicada y probada):** `can_edit_match()` deja editar los
 partidos no finalizados a cualquier `is_organizer()` y los finalizados solo a `can_manage_league()` (organizador de
 la liga o admin). Se aplica a `matches`, `stats` y `match_events`.
 
@@ -145,7 +145,7 @@ la liga o admin). Se aplica a `matches`, `stats` y `match_events`.
 La política de UPDATE de `leagues` permite al organizador cambiar el dueño de su liga (y tomar una liga sin
 asignar). No escala a admin, pero permite transferencias de ownership no auditadas.
 
-**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (falta aplicar):** el trigger `protect_league_owner`
+**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (aplicada y probada):** el trigger `protect_league_owner`
 bloquea el cambio de `organizador_id` salvo al admin. El SQL Editor y `service_role` no se ven afectados.
 
 ### Alta de jugadores sin límite de liga (Baja)
@@ -189,20 +189,16 @@ ese aviso.
 
 1. **Migraciones aplicadas** (feat-031/feat-028): `0010`, `0011`, `0005` y `0009` ya están en Supabase. La base
    separa roles y el admin tiene acceso total. Verificado por API (funciones y RLS).
-2. **feat-030 (desplegado, falta probar):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
-   política de clave, errores, alcance de `user_id`, manejo de errores). La función ya está desplegada; falta la
-   prueba funcional con la cuenta admin.
+2. **feat-030 (desplegado y probado):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
+   política de clave, errores, alcance de `user_id`, manejo de errores). Probado con la cuenta admin el 2026-12-05.
 3. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
-4. **feat-014 (implementado, falta aplicar):** `0012_partidos_finalizados_y_dueno_liga.sql` bloquea la edición de
-   partidos finalizados por planilleros y el cambio de dueño de liga por organizadores. Aplicar en Supabase y probar.
+4. **feat-014 (aplicado y probado):** `0012_partidos_finalizados_y_dueno_liga.sql` bloquea la edición de
+   partidos finalizados por planilleros y el cambio de dueño de liga por organizadores.
 5. Decidir si el alta de jugadores se limita a la liga.
 6. Reevaluar feat-015 (admin por `user_id`/rol en vez de email) cuando haya tiempo.
 
 ## Pendiente para cerrar del todo
 
-- Probar `manage-organizers` con la cuenta admin (feat-030): alta de planillero/organizador, clave corta, email
-  repetido, reset y borrado.
-- Aplicar `0012_partidos_finalizados_y_dueno_liga.sql` (feat-014) y probar: planillero no edita un partido
-  finalizado; organizador de la liga sí puede reabrirlo; organizador no cambia `organizador_id`.
 - Configuración de MFA y políticas de contraseña del proyecto Supabase.
+- Rate limiting de `manage-organizers` (hoy solo valida admin).
 - Revisar logs de Auth/Functions por intentos anómalos (no accesible desde el repo).
