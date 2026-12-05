@@ -165,8 +165,8 @@
       "name": "Chequeo de COLUMNS contra migraciones",
       "description": "Test que verifique que cada columna de COLUMNS en src/lib/syncDb.js exista en supabase/migrations (habría detectado fase/ronda de la Copa). Corre en el CI vía npm test.",
       "dependencies": ["feat-005"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "src/lib/schemaMigrations.js lee create table y alter table add column de supabase/migrations; src/lib/schemaMigrations.test.js recorre COLUMNS (exportado desde syncDb.js) y falla si alguna columna no existe en las migraciones. Corre en npm test y en el CI. ./init.sh OK (83 tests)."
     },
     {
       "id": "feat-022",

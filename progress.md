@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-014 (migración 0012 lista; falta aplicar y probar); feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-028, feat-031 y feat-016 cerradas; feat-030 desplegada, falta probar; feat-014 en progreso)
+**Tarea activa:** feat-021 (cerrada); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-021, feat-014 listas; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -69,6 +69,9 @@ El backlog completo está en `feature_list.json`.
   agrega `can_edit_match()` (no finalizados para cualquier `is_organizer`; finalizados solo para el organizador de
   la liga o admin) y lo aplica a `matches`, `stats` y `match_events`. Un trigger bloquea el cambio de
   `leagues.organizador_id` salvo al admin. La UI ya restringía ambos casos. Falta aplicar la migración y probar.
+- Chequeo de `COLUMNS` contra migraciones (feat-021, hecho): `schemaMigrations.js` extrae las columnas de los
+  `create table` y `alter table ... add column` de `supabase/migrations/`; `schemaMigrations.test.js` verifica que
+  cada columna de `COLUMNS` (`syncDb.js`, ahora exportado) exista. Corre en `npm test` y en el CI.
 
 ### Próximo (What's Next)
 

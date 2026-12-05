@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 
 // Columnas de cada tabla. Si sumás una métrica nueva en STAT_FIELDS (App.jsx),
 // agregá también la columna en "stats" acá y en una migración SQL nueva.
-const COLUMNS = {
+export const COLUMNS = {
   leagues: ["id", "nombre", "organizador_id"],
   teams: ["id", "liga_id", "nombre"],
   players: ["id", "equipo_id", "nombre", "numero", "sexo"],
