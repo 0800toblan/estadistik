@@ -101,8 +101,8 @@
       "name": "Fecha por defecto en hora local",
       "description": "new Date().toISOString().slice(0, 10) usa UTC: después de las 21 h en Argentina propone el día siguiente (NewMatchView.jsx, FixtureGeneratorView.jsx, handleGenerateCupMatches). Usar un helper de fecha local en formatters.js, con test.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "formatters.js: fechaISOLocal() arma YYYY-MM-DD con getFullYear/getMonth/getDate (hora local). Reemplaza el toISOString().slice(0,10) en NewMatchView (fecha por defecto), FixtureGeneratorView (fecha de inicio) y handleGenerateCupMatches de App.jsx. Test en formatters.test.js: caso de las 21 h con toISOString espiado (no se llama) y caso con fake timers. ./init.sh OK (85 tests)."
     },
     {
       "id": "feat-014",

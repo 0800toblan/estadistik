@@ -14,7 +14,7 @@ import {
   COLOR_A,
   COLOR_B,
 } from "../lib/constants";
-import { sumarDiasISO, sumarMinutosHora } from "../lib/formatters";
+import { sumarDiasISO, sumarMinutosHora, fechaISOLocal } from "../lib/formatters";
 
 function generarRondasRoundRobin(teamIds, idaYVuelta = false) {
   if (teamIds.length < 2) return [];
@@ -70,7 +70,7 @@ export default function FixtureGeneratorView({
 
   const [selectedIds, setSelectedIds] = useState(() => equiposLiga.map((t) => t.id));
   const [formato, setFormato] = useState("ida"); // "ida" | "ida_vuelta" | "dos_zonas"
-  const [fechaInicio, setFechaInicio] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fechaInicio, setFechaInicio] = useState(() => fechaISOLocal());
   const [diasEntreFechas, setDiasEntreFechas] = useState(7);
   const [horaInicio, setHoraInicio] = useState("10:00");
   const [intervaloMin, setIntervaloMin] = useState(50);

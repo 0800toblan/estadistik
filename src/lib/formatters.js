@@ -29,6 +29,15 @@ export function fmtFecha(fecha) {
   return `${d}/${m}/${y}`;
 }
 
+// Fecha YYYY-MM-DD en hora local. No usar toISOString(): pasa a UTC y después
+// de las 21 h en Argentina devuelve el día siguiente.
+export function fechaISOLocal(fecha = new Date()) {
+  const y = fecha.getFullYear();
+  const m = String(fecha.getMonth() + 1).padStart(2, "0");
+  const d = String(fecha.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function fmtRelojNeto(totalSegundos) {
   const segs = Math.max(0, Math.floor(totalSegundos || 0));
   const mm = String(Math.floor(segs / 60)).padStart(2, "0");
