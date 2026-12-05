@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-020 (modal de borrado listo, falta probar a mano); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-021 y feat-013 cerradas; feat-020 a medio probar; feat-030 desplegada, falta probar)
+**Tarea activa:** feat-012 (cerrada); feat-020 falta probar a mano; feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-021, feat-013 y feat-012 cerradas; feat-020 a medio probar; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -77,6 +77,8 @@ El backlog completo está en `feature_list.json`.
   de las 21 h ya no propone el día siguiente.
 - Borrar partido desde el listado (feat-020, en progreso): `MatchesView` guardaba `deleteTarget` pero no renderizaba
   `DeleteMatchModal`; ahora lo muestra y avisa con un toast. Falta probarlo a mano en celu y escritorio.
+- IDs válidos fuera de HTTPS (feat-012, hecho): `uid()` siempre devuelve un UUID v4. Si no hay `crypto.randomUUID`
+  (http por IP), arma 16 bytes con `crypto.getRandomValues` y fija versión/variante; con test de los tres caminos.
 
 ### Próximo (What's Next)
 
