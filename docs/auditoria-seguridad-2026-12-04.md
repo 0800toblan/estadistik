@@ -129,17 +129,24 @@ Detalle del tercer error: `0005` crea políticas que usan `public.is_organizer()
 editor falla con `42883: function public.is_organizer() does not exist`. `0011` la recrea tal como la define
 `0001`; `0009` después la redefine para incluir al admin.
 
-### Edición de partidos y stats sin límite de liga ni de estado (Media)
+### Edición de partidos y stats sin límite de liga ni de estado (Media, corregido en feat-014)
 
 Las políticas de `matches` y `stats` usan `is_organizer()` para INSERT/UPDATE (y DELETE en stats), sin mirar la
 liga ni si el partido está finalizado. Cualquier planillero u organizador puede modificar resultados, reloj o
 estadísticas de cualquier partido, incluso cerrado. Es un problema de **integridad y trazabilidad**, no de
-confidencialidad. Anotado como feat-014.
+confidencialidad.
 
-### Reasignación de `organizador_id` (Media/baja)
+**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (falta aplicar):** `can_edit_match()` deja editar los
+partidos no finalizados a cualquier `is_organizer()` y los finalizados solo a `can_manage_league()` (organizador de
+la liga o admin). Se aplica a `matches`, `stats` y `match_events`.
+
+### Reasignación de `organizador_id` (Media/baja, corregido en feat-014)
 
 La política de UPDATE de `leagues` permite al organizador cambiar el dueño de su liga (y tomar una liga sin
-asignar). No escala a admin, pero permite transferencias de ownership no auditadas. También feat-014.
+asignar). No escala a admin, pero permite transferencias de ownership no auditadas.
+
+**Corregido en `0012_partidos_finalizados_y_dueno_liga.sql` (falta aplicar):** el trigger `protect_league_owner`
+bloquea el cambio de `organizador_id` salvo al admin. El SQL Editor y `service_role` no se ven afectados.
 
 ### Alta de jugadores sin límite de liga (Baja)
 
@@ -186,7 +193,8 @@ ese aviso.
    política de clave, errores, alcance de `user_id`, manejo de errores). La función ya está desplegada; falta la
    prueba funcional con la cuenta admin.
 3. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
-4. **feat-014:** bloquear edición de partidos finalizados y cambio de dueño de liga.
+4. **feat-014 (implementado, falta aplicar):** `0012_partidos_finalizados_y_dueno_liga.sql` bloquea la edición de
+   partidos finalizados por planilleros y el cambio de dueño de liga por organizadores. Aplicar en Supabase y probar.
 5. Decidir si el alta de jugadores se limita a la liga.
 6. Reevaluar feat-015 (admin por `user_id`/rol en vez de email) cuando haya tiempo.
 
@@ -194,5 +202,7 @@ ese aviso.
 
 - Probar `manage-organizers` con la cuenta admin (feat-030): alta de planillero/organizador, clave corta, email
   repetido, reset y borrado.
+- Aplicar `0012_partidos_finalizados_y_dueno_liga.sql` (feat-014) y probar: planillero no edita un partido
+  finalizado; organizador de la liga sí puede reabrirlo; organizador no cambia `organizador_id`.
 - Configuración de MFA y políticas de contraseña del proyecto Supabase.
 - Revisar logs de Auth/Functions por intentos anómalos (no accesible desde el repo).
