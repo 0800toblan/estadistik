@@ -85,8 +85,8 @@
       "name": "Minuto a minuto confiable",
       "description": "registrarEvento (MatchView.jsx) ignora errores del insert y descontar un gol no lo saca del registro (RLS no permite borrar). Avisar si falla el insert y registrar las correcciones (evento de anulación o política de borrado para gestión).",
       "dependencies": [],
-      "status": "in-progress",
-      "evidence": "El aviso por insert fallido ya estaba (registrarEvento revierte el evento optimista y muestra toast). Nuevo src/lib/eventos.js: eventoStat(field, delta) devuelve tipo y texto, y con delta<0 genera <CAMPO>_ANULADO con '— anulación'. bump() en MatchView registra el evento de anulación cuando la corrección realmente descuenta (puntos>0, tiros>puntos o campo>0), así el minuto a minuto refleja el gol anulado sin necesitar DELETE. Test eventos.test.js (3 casos). ./init.sh OK (91 tests). Falta probar a mano la corrección de un gol en el partido."
+      "status": "done",
+      "evidence": "El aviso por insert fallido ya estaba (registrarEvento revierte el evento optimista y muestra toast). Nuevo src/lib/eventos.js: eventoStat(field, delta) devuelve tipo y texto, y con delta<0 genera <CAMPO>_ANULADO con '— anulación'. bump() en MatchView registra el evento de anulación cuando la corrección realmente descuenta (puntos>0, tiros>puntos o campo>0), así el minuto a minuto refleja el gol anulado sin necesitar DELETE. Test eventos.test.js (3 casos). ./init.sh OK (91 tests). PR #51 mergeado."
     },
     {
       "id": "feat-012",

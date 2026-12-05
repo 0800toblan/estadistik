@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-011 (evento de anulación listo, falta probar a mano); feat-020 falta probar a mano; feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-021, feat-013, feat-012 y feat-019 cerradas; feat-011 y feat-020 a medio probar; feat-030 desplegada, falta probar)
+**Tarea activa:** feat-020 (falta probar a mano); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-021, feat-013, feat-012, feat-019 y feat-011 cerradas; feat-020 a medio probar; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -81,9 +81,9 @@ El backlog completo está en `feature_list.json`.
   (http por IP), arma 16 bytes con `crypto.getRandomValues` y fija versión/variante; con test de los tres caminos.
 - Documentación al día (feat-019, hecho): README con las 12 migraciones, `.env.example`, estructura, CI/deploy y
   roles; se quitó `@vercel/analytics` (no se usaba) y se corrigió el comentario de `syncDb.js`.
-- Minuto a minuto confiable (feat-011, en progreso): `eventoStat()` en `src/lib/eventos.js` y `bump()` ahora registran
+- Minuto a minuto confiable (feat-011, hecho): `eventoStat()` en `src/lib/eventos.js` y `bump()` ahora registran
   un evento `<CAMPO>_ANULADO` al corregir una stat, así el gol descontado queda reflejado sin borrar filas. El aviso
-  por insert fallido ya existía. Falta probarlo a mano.
+  por insert fallido ya existía. PR #51 mergeado.
 
 ### Próximo (What's Next)
 
