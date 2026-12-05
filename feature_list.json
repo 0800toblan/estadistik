@@ -93,8 +93,8 @@
       "name": "IDs válidos fuera de HTTPS",
       "description": "uid() (src/lib/helpers.js) genera un id que no es UUID cuando no existe crypto.randomUUID (http por IP de la red local, navegadores viejos) y la base lo rechaza. Generar un UUID v4 válido con crypto.getRandomValues, con test.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "helpers.js: uid() usa crypto.randomUUID si existe; si no, arma 16 bytes con crypto.getRandomValues (o Math.random como último recurso) y fija versión 4 y variante 10xx. helpers.test.js: camino randomUUID, camino getRandomValues (id determinístico ffffffff-ffff-4fff-bfff-ffffffffffff) y camino sin crypto, los tres con formato UUID v4 válido. ./init.sh OK (88 tests)."
     },
     {
       "id": "feat-013",
