@@ -247,6 +247,22 @@
       "dependencies": ["feat-003", "feat-028"],
       "status": "done",
       "evidence": "Detectado al aplicar 0009: faltaban is_admin(), is_organizer() y leagues.organizador_id era text. Aplicadas en Supabase el 2026-12-04: 0010_fix_organizador_id_uuid.sql (ya estaba), 0011_restaurar_is_organizer.sql, 0005_rls_por_rol.sql y 0009_admin_acceso_total.sql. Verificado por API: is_admin, is_organizer, can_manage, can_manage_league y can_manage_team existen y devuelven false para anon; lectura pública 200; POST anónimo en teams 401. 0005 y 0009 tienen guards para las dependencias."
+    },
+    {
+      "id": "feat-032",
+      "name": "Configurar Auth de Supabase (MFA y contraseñas)",
+      "description": "Configuración manual en el panel de Supabase, sin cambios de código: Authentication → Sign In / Providers → Email con las altas deshabilitadas, 'Prevent use of leaked passwords' activado, mínimo 12 caracteres con letras y números; revisar Authentication → Rate Limits del login; activar el MFA de la cuenta de Supabase en supabase.com/dashboard/account/security y guardar los recovery codes. Rotar la clave del admin después de cambiar la política. El MFA del admin dentro de la app (TOTP con mfa.enroll/challenge/verify en Root.jsx) es una tarea de código aparte: activar TOTP en el panel no lo hace obligatorio.",
+      "dependencies": ["feat-030"],
+      "status": "not-started",
+      "evidence": ""
+    },
+    {
+      "id": "feat-033",
+      "name": "Secrets de Dependabot para el preview de Vercel",
+      "description": "Los workflows disparados por Dependabot no leen los secrets de Actions, así que el job Preview queda en rojo. Crear un token en vercel.com/account/tokens y obtener VERCEL_ORG_ID y VERCEL_PROJECT_ID (con `npx vercel login` + `npx vercel link` y leer .vercel/project.json, o con la API /v9/projects usando el token: el campo id es VERCEL_PROJECT_ID y accountId es VERCEL_ORG_ID). Cargar los tres en Settings → Secrets and variables → Dependabot (o `gh secret set <NOMBRE> --app dependabot`). Verificar con `gh secret list --app dependabot` y re-ejecutando el Preview de un PR de Dependabot.",
+      "dependencies": ["feat-005"],
+      "status": "not-started",
+      "evidence": ""
     }
   ]
 }

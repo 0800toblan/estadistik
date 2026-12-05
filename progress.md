@@ -5,9 +5,10 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** ninguna; backlog retomable (feat-008, feat-010, feat-023, feat-018)
-**Rama:** `main` (feat-030, feat-014, feat-020 y feat-011 cerradas; solo quedan configuración de Supabase y secrets)
+**Última actualización (Last Updated):** 2026-12-05
+**Tarea activa:** ninguna; la próxima sesión arranca definiendo la funcionalidad nueva que pida el usuario
+**Rama:** `main` (feat-030, feat-014, feat-020 y feat-011 cerradas; la configuración de Auth y los secrets de
+Dependabot quedaron diferidos como feat-032 y feat-033)
 
 ### Hecho (What's Done)
 
@@ -87,10 +88,11 @@ El backlog completo está en `feature_list.json`.
 
 ### Próximo (What's Next)
 
-1. Activar MFA para la cuenta admin y subir la política de contraseñas.
-2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
-3. Retomar el backlog: feat-008 (partido en vivo público), feat-010 (Copa), feat-023 (react-hooks 7) o feat-018
-   (estilos inline a Tailwind).
+1. La próxima sesión arranca definiendo la funcionalidad nueva que pida el usuario.
+2. Configuración diferida, cuando el usuario la retome: **feat-032** (Auth de Supabase: MFA y contraseñas) y
+   **feat-033** (secrets de Dependabot para el preview de Vercel).
+3. Backlog retomable: feat-008 (partido en vivo público), feat-010 (Copa), feat-023 (react-hooks 7), feat-018
+   (estilos inline a Tailwind) y feat-015 (admin por rol, a definir por el requisito de admin por email).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
@@ -98,7 +100,7 @@ El backlog completo está en `feature_list.json`.
 - feat-023 pendiente: `eslint-plugin-react-hooks` 7 marca 10 `setState` dentro de `useEffect`; hay que refactorizar
   esos efectos antes de subir el plugin.
 - Los PRs de Dependabot dejan `Preview` en rojo: los workflows disparados por Dependabot no leen los secrets de
-  Actions; hay que repetirlos en Settings → Secrets and variables → Dependabot.
+  Actions; quedó como feat-033 (Settings → Secrets and variables → Dependabot).
 - Las migraciones no se pueden probar localmente (no hay Supabase CLI configurado). La 0006 ya se aplicó a mano en
   el SQL Editor y se verificó por API; la 0007 todavía no está aplicada.
 - feat-026: `computeLockedBracket` asume ida y vuelta (30 partidos para 6 equipos). Si un fixture se genera solo
@@ -138,4 +140,7 @@ El backlog completo está en `feature_list.json`.
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
+- La nueva funcionalidad la define el usuario al arrancar: no hay tarea `in-progress`.
+- Configuración diferida: feat-032 (Auth de Supabase) y feat-033 (secrets de Dependabot). No hay cambios de código
+  pendientes por ese lado; se hacen desde el panel y desde GitHub.
 - En Windows, después de que entró Prettier: `git add --renormalize .` si `format:check` marca archivos que no tocaste.
