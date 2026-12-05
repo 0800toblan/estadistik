@@ -19,6 +19,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { eventoStat } from "../lib/eventos";
 import BackBar from "../components/BackBar";
 import { EmptyState, Modal } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
@@ -535,27 +536,23 @@ export default function MatchView({
       }
     }
 
-    if (delta > 0) {
-      const etiquetas = {
-        puntos: "GOL convertido",
-        tiros: "Tiro fallado",
-        asistencias: "Asistencia",
-        rebotes: "Rebote capturado",
-        robos: "Robo de balón",
-        perdidas: "Pérdida de balón",
-        free_pass: "Falta (Free pass)",
-        penales: "Falta de penal",
-        amarillas: "Tarjeta AMARILLA",
-        rojas: "Tarjeta ROJA (Expulsión)",
-      };
+    const actual = getStat(jugadorId);
+    const valorActual =
+      field === "puntos"
+        ? actual.puntos
+        : field === "tiros"
+          ? actual.tiros - actual.puntos
+          : Number(actual[field]) || 0;
+
+    if (delta > 0 || valorActual > 0) {
+      const { tipo, texto } = eventoStat(field, delta);
       registrarEvento({
         jugadorId: jugador.id,
         equipoId: jugador.equipo_id,
-        tipo: field.toUpperCase(),
-        detalle: `${verNombre(jugador.nombre)} — ${etiquetas[field] || field}`,
+        tipo,
+        detalle: `${verNombre(jugador.nombre)} — ${texto}`,
       });
     }
-
     commit((prev) => {
       const stats = [...prev.stats];
       const idx = stats.findIndex((s) => s.partido_id === matchId && s.jugador_id === jugadorId);
