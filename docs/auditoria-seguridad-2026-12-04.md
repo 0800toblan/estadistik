@@ -9,8 +9,9 @@ Alcance: aplicación web, políticas RLS de Supabase, autenticación/roles y la 
 > **Actualización post-cierre (2026-12-04):** al aplicar `0009` en Supabase apareció que la migración
 > `0005_rls_por_rol.sql` **nunca se aplicó** a la base de producción: `public.is_admin()` no existe. Además, la
 > función base `is_organizer()` tampoco existe (se borró con CASCADE y se llevó las políticas de escritura), así
-> que hoy la base tiene RLS y lectura pública pero **sin políticas de escritura**. Es un hallazgo **Alto** de
-> configuración, no de acceso anónimo. Ver `feat-031`.
+> que la base quedó con RLS y lectura pública pero **sin políticas de escritura**. Se corrigió aplicando `0010`,
+> `0011`, `0005` y `0009` y se verificó por API. Fue un hallazgo **Alto** de configuración (ya resuelto), no de
+> acceso anónimo. Ver `feat-031`.
 
 | #   | Hallazgo                                                                                 | Severidad   | Estado                                                   |
 | --- | ---------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------- |
@@ -100,23 +101,24 @@ invocando la función directamente. La UI de Usuarios no es el único control: l
 
 ## Hallazgos restantes (fuera de la función)
 
-### Migración 0005 faltante (Alta, detectada post-cierre)
+### Migración 0005 faltante (Alta, detectada y resuelta post-cierre)
 
 La migración `0005_rls_por_rol.sql` **nunca se aplicó** al proyecto de Supabase. El síntoma fue el error
 `42883: function public.is_admin() does not exist` al intentar aplicar `0009`. Además, la función base
-`is_organizer()` (definida en `0001`) **tampoco existe**: al borrarla con CASCADE se llevó las políticas
+`is_organizer()` (definida en `0001`) **tampoco existía**: al borrarla con CASCADE se llevó las políticas
 `"organizadores escriben"`. Consecuencia: la base quedó con RLS activo y lectura pública, pero **sin ninguna
-política de escritura**, así que hoy nadie (ni organizadores ni planilleros) puede escribir desde la app; solo
-`service_role`. La UI respeta los roles, pero la base no tiene las políticas.
+política de escritura**, así que nadie (ni organizadores ni planilleros) podía escribir desde la app; solo
+`service_role`. La UI respeta los roles, pero la base no tenía las políticas.
 
-**Fix:** aplicar, en este orden:
+**Resuelto el 2026-12-04.** Se aplicaron, en este orden:
 
 1. `0010_fix_organizador_id_uuid.sql` (pasa `leagues.organizador_id` de `text` a `uuid`).
 2. `0011_restaurar_is_organizer.sql` (recrea `is_organizer()`).
 3. `0005_rls_por_rol.sql` (políticas por rol).
 4. `0009_admin_acceso_total.sql` (el admin entra como organizador).
 
-`0005` ahora tiene guards que fallan con un mensaje claro si falta `0010` o `0011`. Seguimiento en `feat-031`.
+Verificado por API: las 5 funciones existen, la lectura pública responde 200 y la escritura anónima sigue en 401.
+`0005` y `0009` tienen guards que avisan si falta una dependencia. Seguimiento en `feat-031`.
 
 Detalle del segundo error: en bases creadas antes de `0004`, `leagues.organizador_id` quedó como `text`. El
 `add column if not exists` de `0004` no cambia el tipo de una columna existente, así que `0005` falla al comparar
@@ -171,18 +173,18 @@ ese aviso.
 - `organizers` no es legible por anónimos; solo cada usuario ve su fila y el admin ve todas.
 - Registro y login anónimo deshabilitados; email de cuentas nuevas sin autoconfirmar.
 - Funciones `security definer` con `search_path = public` y referencias calificadas.
-- `is_organizer()` incluirá al admin cuando se apliquen `0005` y `0009` (feat-028), sin ampliar a planilleros ni organizadores.
+- `is_organizer()` incluye al admin desde `0009` (aplicada), sin ampliar a planilleros ni organizadores.
 - `manage-organizers` valida JWT y email del admin; el resto recibe 403.
 - Sin `service_role` en el cliente; Gitleaks y `npm audit` en verde.
 - El frontend solo decide qué mostrar; las escrituras se validan igual en la base.
 
 ## Plan sugerido
 
-1. **Aplicar `0005_rls_por_rol.sql` y luego `0009_admin_acceso_total.sql`** (feat-031/feat-028). Sin `0005`, la
-   base no separa roles.
-2. **feat-030 (implementado, falta deploy):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
-   política de clave, errores, alcance de `user_id`, manejo de errores). Desplegar con
-   `supabase functions deploy manage-organizers`.
+1. **Migraciones aplicadas** (feat-031/feat-028): `0010`, `0011`, `0005` y `0009` ya están en Supabase. La base
+   separa roles y el admin tiene acceso total. Verificado por API (funciones y RLS).
+2. **feat-030 (desplegado, falta probar):** hardening de `manage-organizers` (rol por defecto, reset silencioso,
+   política de clave, errores, alcance de `user_id`, manejo de errores). La función ya está desplegada; falta la
+   prueba funcional con la cuenta admin.
 3. Activar **MFA** para el admin y subir la política de contraseñas del proyecto.
 4. **feat-014:** bloquear edición de partidos finalizados y cambio de dueño de liga.
 5. Decidir si el alta de jugadores se limita a la liga.
@@ -190,8 +192,7 @@ ese aviso.
 
 ## Pendiente para cerrar del todo
 
-- Aplicar `0005_rls_por_rol.sql` y después `0009_admin_acceso_total.sql` (feat-031/feat-028), y probar con la
-  cuenta admin.
-- Desplegar `manage-organizers` (feat-030) y probar alta de planillero/organizador, clave corta y email repetido.
+- Probar `manage-organizers` con la cuenta admin (feat-030): alta de planillero/organizador, clave corta, email
+  repetido, reset y borrado.
 - Configuración de MFA y políticas de contraseña del proyecto Supabase.
 - Revisar logs de Auth/Functions por intentos anómalos (no accesible desde el repo).

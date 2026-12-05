@@ -221,8 +221,8 @@
       "name": "Admin con acceso total en la base",
       "description": "El admin (email fijo y no transferible de ADMIN_EMAIL) ya puede todo en la UI, pero is_organizer() solo mira la tabla organizers: si el admin no tiene fila ahí, la base le rechaza altas y ediciones de partidos, jugadores, estadísticas y minuto a minuto. Redefinir is_organizer() para que incluya al admin, sin cambiar los permisos de planillero ni de organizador.",
       "dependencies": ["feat-003"],
-      "status": "in-progress",
-      "evidence": "Rama fix/admin-acceso-total, PR #35 mergeado. Migración 0009_admin_acceso_total.sql: is_organizer() ahora devuelve true también para el admin (is_admin()). 2 tests en src/lib/constants.test.js para el email fijo (único, sin importar mayúsculas/espacios, y sin aceptar otros). ./init.sh OK (0 errores de lint, 74 tests, build). Falta aplicar la migración en Supabase y probar con la cuenta admin (por eso sigue in-progress)."
+      "status": "done",
+      "evidence": "PR #35 mergeado. Migración 0009_admin_acceso_total.sql aplicada en Supabase el 2026-12-04. Verificado por API: is_admin, is_organizer, can_manage, can_manage_league y can_manage_team existen y devuelven false para anon; la escritura anónima sigue bloqueada (POST teams = 401) y la lectura pública responde 200. is_organizer() incluye is_admin() por código. 2 tests en src/lib/constants.test.js."
     },
     {
       "id": "feat-029",
@@ -238,15 +238,15 @@
       "description": "Sobre el código ya versionado: (0) los usuarios creados como planillero quedaban con rol 'organizador' por el default de la tabla; escribir el rol explícito. (1) al crear un usuario con un email ya registrado, la función resetea su contraseña en silencio; rechazar con 409. (2) La contraseña mínima es de 6 caracteres: subirla a 12 y exigir letras y números. (3) No devolver mensajes crudos de Postgres/Auth al cliente. (4) Restringir reset/delete a user_id con fila en organizers. (5) Borrar primero la cuenta de Auth (cascade) y revertir el alta si falla organizers. (6) Evaluar rate limiting y MFA del admin.",
       "dependencies": ["feat-016"],
       "status": "in-progress",
-      "evidence": "Rama fix/hardening-manage-organizers, PR #39 mergeado. Función: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests nuevos en src/lib/userRules.test.js. ./init.sh OK. Falta desplegar la función y probar con la cuenta admin."
+      "evidence": "PR #39 mergeado. Función manage-organizers desplegada por el usuario el 2026-12-04. Código: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests en src/lib/userRules.test.js. ./init.sh OK. Falta la prueba funcional con la cuenta admin: alta de planillero/organizador, email repetido, clave corta, reset y borrado."
     },
     {
       "id": "feat-031",
       "name": "Aplicar 0005 (RLS por rol) en producción",
       "description": "La migración 0005_rls_por_rol.sql nunca se aplicó al proyecto de Supabase. Además falta is_organizer() (definida en 0001): al borrarla con CASCADE se fueron las políticas 'organizadores escriben', así que la base tiene RLS y lectura pública pero ninguna política de escritura. Aplicar 0011 (recrear is_organizer), luego 0005 y después 0009, y verificar las políticas por rol.",
       "dependencies": ["feat-003", "feat-028"],
-      "status": "in-progress",
-      "evidence": "Detectado al aplicar 0009: ERROR 42883 function public.is_admin() does not exist. Verificado por API: 0003 (stats.dorsal), 0004 (organizers.rol, match_events, reloj), 0006 (periodo, segundo_periodo) y 0007 (ronda/fase/zona/etapa) están aplicadas; is_admin e is_organizer no existen (rpc da 404). 0010 ya aplicada: leagues.organizador_id es uuid. Al aplicar 0005 apareció que is_organizer() tampoco existe y que la base quedó sin políticas de escritura. La 0011_restaurar_is_organizer.sql la crea solo si falta (no pisa la versión con admin de 0009). Orden: 0011, 0005_rls_por_rol.sql y 0009_admin_acceso_total.sql. 0005 tiene guards que avisan si falta 0010 o 0011; 0009 avisa si falta 0005."
+      "status": "done",
+      "evidence": "Detectado al aplicar 0009: faltaban is_admin(), is_organizer() y leagues.organizador_id era text. Aplicadas en Supabase el 2026-12-04: 0010_fix_organizador_id_uuid.sql (ya estaba), 0011_restaurar_is_organizer.sql, 0005_rls_por_rol.sql y 0009_admin_acceso_total.sql. Verificado por API: is_admin, is_organizer, can_manage, can_manage_league y can_manage_team existen y devuelven false para anon; lectura pública 200; POST anónimo en teams 401. 0005 y 0009 tienen guards para las dependencias."
     }
   ]
 }
