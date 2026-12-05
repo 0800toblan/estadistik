@@ -7,6 +7,7 @@ import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
 import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import { partidosDeCuartos } from "./lib/copa";
 import { resumenCambios } from "./lib/saveRecovery";
+import { fechaISOLocal } from "./lib/formatters";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -380,7 +381,7 @@ export default function App({
   const handleGenerateCupMatches = (lockedSlots) => {
     if (!isLigaOrganizer) return;
 
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = fechaISOLocal();
     const aCrear = (existentes) =>
       partidosDeCuartos({
         lockedSlots,

@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-021 (cerrada); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-021, feat-014 listas; feat-030 desplegada, falta probar)
+**Tarea activa:** feat-013 (cerrada); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
+**Rama:** `main` (feat-021 y feat-013 cerradas; feat-030 desplegada, falta probar)
 
 ### Hecho (What's Done)
 
@@ -72,6 +72,9 @@ El backlog completo está en `feature_list.json`.
 - Chequeo de `COLUMNS` contra migraciones (feat-021, hecho): `schemaMigrations.js` extrae las columnas de los
   `create table` y `alter table ... add column` de `supabase/migrations/`; `schemaMigrations.test.js` verifica que
   cada columna de `COLUMNS` (`syncDb.js`, ahora exportado) exista. Corre en `npm test` y en el CI.
+- Fecha por defecto en hora local (feat-013, hecho): `fechaISOLocal()` en `formatters.js` usa los getters locales en
+  vez de `toISOString()`. Reemplazado en alta de partido, generador de fixture y cuartos desde Copa, así que después
+  de las 21 h ya no propone el día siguiente.
 
 ### Próximo (What's Next)
 

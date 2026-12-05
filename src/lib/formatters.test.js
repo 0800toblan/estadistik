@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   apellidoDe,
   calcularSegundosActuales,
+  fechaISOLocal,
   fmtFecha,
   fmtRelojNeto,
   porApellido,
@@ -52,6 +53,25 @@ describe("fmtFecha", () => {
   });
   it("devuelve vacío sin fecha", () => {
     expect(fmtFecha(null)).toBe("");
+  });
+});
+
+describe("fechaISOLocal", () => {
+  it("usa la fecha local y no la UTC", () => {
+    // 4/12/2026 a las 21:00 hora local: en UTC ya es el 5.
+    const fecha = new Date(2026, 11, 4, 21, 0, 0);
+    const toISOString = vi.spyOn(fecha, "toISOString").mockReturnValue("2026-12-05T00:00:00.000Z");
+
+    expect(fechaISOLocal(fecha)).toBe("2026-12-04");
+    expect(toISOString).not.toHaveBeenCalled();
+    toISOString.mockRestore();
+  });
+
+  it("sin argumentos devuelve la fecha de hoy", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 9, 8, 30));
+    expect(fechaISOLocal()).toBe("2026-01-09");
+    vi.useRealTimers();
   });
 });
 

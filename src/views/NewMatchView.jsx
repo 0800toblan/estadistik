@@ -3,6 +3,7 @@ import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { RED, cardStyle, labelStyle, inputStyle, btnPrimary } from "../lib/constants";
 import { uid, teamsOf } from "../lib/helpers";
+import { fechaISOLocal } from "../lib/formatters";
 
 export default function NewMatchView({
   db,
@@ -17,7 +18,7 @@ export default function NewMatchView({
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const [equipoA, setEquipoA] = useState("");
   const [equipoB, setEquipoB] = useState("");
-  const [fecha, setFecha] = useState(() => new Date().toISOString().slice(0, 10));
+  const [fecha, setFecha] = useState(() => fechaISOLocal());
   const [hora, setHora] = useState("");
   const [lugar, setLugar] = useState("");
   const [error, setError] = useState("");
