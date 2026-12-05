@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-04
-**Tarea activa:** feat-020 (falta probar a mano); feat-014 con la 0012 lista; feat-030 desplegada, falta la prueba funcional
-**Rama:** `main` (feat-021, feat-013, feat-012, feat-019 y feat-011 cerradas; feat-020 a medio probar; feat-030 desplegada, falta probar)
+**Tarea activa:** ninguna; backlog retomable (feat-008, feat-010, feat-023, feat-018)
+**Rama:** `main` (feat-030, feat-014, feat-020 y feat-011 cerradas; solo quedan configuración de Supabase y secrets)
 
 ### Hecho (What's Done)
 
@@ -48,35 +48,35 @@ El backlog completo está en `feature_list.json`.
 - Admin con acceso total (feat-028): `is_organizer()` no incluía al admin, así que sin fila en `organizers` la
   base le rechazaba partidos, planilla, estadísticas y minuto a minuto. La migración
   `0009_admin_acceso_total.sql` hace que el admin también cuente como organizador, sin ampliar los permisos de
-  planillero ni de organizador. PR #35 mergeado; **falta aplicar la 0009** en Supabase y probar con la cuenta admin.
+  planillero ni de organizador. PR #35 mergeado; `0009` aplicada y verificada por API.
 - Auditoría de seguridad (feat-029, cerrada): informe en `docs/auditoria-seguridad-2026-12-04.md`. RLS, Auth y la
   Edge Function revisadas. `manage-organizers` sí valida el JWT contra Auth y exige el email del admin, así que no
   hay escalada de privilegios; quedan problemas de hardening (feat-030) e integridad (feat-014).
 - Edge Function versionada (feat-016): el código de `manage-organizers` está en
-  `supabase/functions/manage-organizers/index.ts` (PR #37). La versión endurecida de feat-030 todavía no se desplegó.
-- Hardening de `manage-organizers` (feat-030, en progreso): al revisar el código apareció que los usuarios creados
+  `supabase/functions/manage-organizers/index.ts` (PR #37). La versión endurecida de feat-030 está desplegada.
+- Hardening de `manage-organizers` (feat-030, hecho): al revisar el código apareció que los usuarios creados
   como planillero quedaban con `rol = 'organizador'` por el default de la tabla. Ahora la función escribe el rol
   explícito, rechaza emails ya registrados sin resetear la clave, exige 12 caracteres con letras y números, no
   devuelve errores internos crudos y limita reset/delete a filas de `organizers`. La UI usa `src/lib/userRules.js`
-  (7 tests). PR #39 mergeado; falta desplegar la función y probar con la cuenta admin.
+  (7 tests). PR #39 mergeado; desplegada el 2026-12-04 y probada con la cuenta admin el 2026-12-05.
 - Migraciones 0011/0005/0009 aplicadas (feat-031, hecho): la base productiva tenía `is_admin()` e
   `is_organizer()` faltantes, `leagues.organizador_id` como `text` y ninguna política de escritura. Se aplicaron
   `0010` (ya estaba), `0011_restaurar_is_organizer.sql`, `0005_rls_por_rol.sql` y `0009_admin_acceso_total.sql`.
   Verificado por API: las 5 funciones existen y devuelven `false` para anon; lectura pública 200; escritura anónima 401.
-- `manage-organizers` desplegada (feat-030, falta probar): el usuario desplegó la versión endurecida. Falta la
-  prueba funcional con la cuenta admin.
-- RLS de partidos finalizados y dueño de liga (feat-014, en progreso): la `0012_partidos_finalizados_y_dueno_liga.sql`
+- `manage-organizers` desplegada y probada (feat-030, hecho): alta de planillero y de organizador, email repetido
+  (409 sin reset), clave corta, reset y borrado verificados con la cuenta admin.
+- RLS de partidos finalizados y dueño de liga (feat-014, hecho): la `0012_partidos_finalizados_y_dueno_liga.sql`
   agrega `can_edit_match()` (no finalizados para cualquier `is_organizer`; finalizados solo para el organizador de
   la liga o admin) y lo aplica a `matches`, `stats` y `match_events`. Un trigger bloquea el cambio de
-  `leagues.organizador_id` salvo al admin. La UI ya restringía ambos casos. Falta aplicar la migración y probar.
+  `leagues.organizador_id` salvo al admin. La UI ya restringía ambos casos. Aplicada y probada el 2026-12-05.
 - Chequeo de `COLUMNS` contra migraciones (feat-021, hecho): `schemaMigrations.js` extrae las columnas de los
   `create table` y `alter table ... add column` de `supabase/migrations/`; `schemaMigrations.test.js` verifica que
   cada columna de `COLUMNS` (`syncDb.js`, ahora exportado) exista. Corre en `npm test` y en el CI.
 - Fecha por defecto en hora local (feat-013, hecho): `fechaISOLocal()` en `formatters.js` usa los getters locales en
   vez de `toISOString()`. Reemplazado en alta de partido, generador de fixture y cuartos desde Copa, así que después
   de las 21 h ya no propone el día siguiente.
-- Borrar partido desde el listado (feat-020, en progreso): `MatchesView` guardaba `deleteTarget` pero no renderizaba
-  `DeleteMatchModal`; ahora lo muestra y avisa con un toast. Falta probarlo a mano en celu y escritorio.
+- Borrar partido desde el listado (feat-020, hecho): `MatchesView` guardaba `deleteTarget` pero no renderizaba
+  `DeleteMatchModal`; ahora lo muestra y avisa con un toast. Probado en celu y escritorio (PR #48).
 - IDs válidos fuera de HTTPS (feat-012, hecho): `uid()` siempre devuelve un UUID v4. Si no hay `crypto.randomUUID`
   (http por IP), arma 16 bytes con `crypto.getRandomValues` y fija versión/variante; con test de los tres caminos.
 - Documentación al día (feat-019, hecho): README con las 12 migraciones, `.env.example`, estructura, CI/deploy y
@@ -87,15 +87,13 @@ El backlog completo está en `feature_list.json`.
 
 ### Próximo (What's Next)
 
-1. Probar con la cuenta admin (feat-030): crear un planillero y confirmar que no gestiona ligas, crear un
-   organizador, probar email repetido y clave corta, reset y borrado.
-2. Aplicar `0012_partidos_finalizados_y_dueno_liga.sql` (feat-014) y probar los tres casos.
-3. Activar MFA para la cuenta admin y subir la política de contraseñas.
-4. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+1. Activar MFA para la cuenta admin y subir la política de contraseñas.
+2. Cargar los secrets de Dependabot (`VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`).
+3. Retomar el backlog: feat-008 (partido en vivo público), feat-010 (Copa), feat-023 (react-hooks 7) o feat-018
+   (estilos inline a Tailwind).
 
 ## Bloqueos / riesgos (Blockers / Risks)
 
-- feat-016 bloqueada: el código de la Edge Function `manage-organizers` solo está en Supabase.
 - feat-022 bloqueada: ESLint 10 no instala mientras `eslint-plugin-react` no publique soporte (ver `dependabot.yml`).
 - feat-023 pendiente: `eslint-plugin-react-hooks` 7 marca 10 `setState` dentro de `useEffect`; hay que refactorizar
   esos efectos antes de subir el plugin.

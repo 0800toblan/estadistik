@@ -109,8 +109,8 @@
       "name": "RLS: partidos finalizados y dueño de liga",
       "description": "Un planillero puede modificar cualquier partido y sus stats, incluso finalizados; un organizador puede cambiar organizador_id de su liga. Migración nueva con trigger o políticas que lo impidan. Explicar el cambio en el PR.",
       "dependencies": ["feat-003"],
-      "status": "in-progress",
-      "evidence": "Rama fix/feat-014-partidos-finalizados. Migración 0012_partidos_finalizados_y_dueno_liga.sql: can_edit_match() permite editar partidos no finalizados a cualquier is_organizer y los finalizados solo a can_manage_league (organizador de la liga o admin). Se aplica a update de matches, insert/update/delete de stats e insert de match_events. El trigger protect_league_owner bloquea el cambio de leagues.organizador_id salvo al admin (permite SQL Editor y service_role). La UI ya restringía ambos casos: el select de organizador es solo para admin y no se edita un partido finalizado sin ser organizador/admin. ./init.sh OK. Falta aplicar la 0012 en Supabase y probar."
+      "status": "done",
+      "evidence": "Rama fix/feat-014-partidos-finalizados. Migración 0012_partidos_finalizados_y_dueno_liga.sql: can_edit_match() permite editar partidos no finalizados a cualquier is_organizer y los finalizados solo a can_manage_league (organizador de la liga o admin). Se aplica a update de matches, insert/update/delete de stats e insert de match_events. El trigger protect_league_owner bloquea el cambio de leagues.organizador_id salvo al admin (permite SQL Editor y service_role). La UI ya restringía ambos casos. ./init.sh OK. Aplicada en Supabase (can_edit_match verificado por API, trigger existente) y probada el 2026-12-05: planillero no edita un finalizado, el organizador de la liga sí lo reabre, el organizador no cambia organizador_id y el admin sí. PR #45."
     },
     {
       "id": "feat-015",
@@ -157,8 +157,8 @@
       "name": "Borrar partido desde el listado",
       "description": "En MatchesView el botón de borrar guarda deleteTarget pero nunca se muestra DeleteMatchModal (ya pasaba antes del refactor; lo marca ESLint como variable sin usar). Desde la vista del partido sí se puede borrar.",
       "dependencies": [],
-      "status": "in-progress",
-      "evidence": "MatchesView.jsx ahora renderiza DeleteMatchModal cuando deleteTarget no es null (mismo componente que usa MatchView), con onClose y toast 'Partido eliminado.'. El botón solo aparece para quien gestiona la liga. ./init.sh OK (85 tests, sin variables sin usar). Falta probar a mano el borrado desde el listado (celu y escritorio)."
+      "status": "done",
+      "evidence": "MatchesView.jsx ahora renderiza DeleteMatchModal cuando deleteTarget no es null (mismo componente que usa MatchView), con onClose y toast 'Partido eliminado.'. El botón solo aparece para quien gestiona la liga. ./init.sh OK (85 tests, sin variables sin usar). Probado en celu (DevTools) y escritorio: abre el modal, cancelar no borra y confirmar borra con el toast. PR #48."
     },
     {
       "id": "feat-021",
@@ -237,8 +237,8 @@
       "name": "Hardening de manage-organizers",
       "description": "Sobre el código ya versionado: (0) los usuarios creados como planillero quedaban con rol 'organizador' por el default de la tabla; escribir el rol explícito. (1) al crear un usuario con un email ya registrado, la función resetea su contraseña en silencio; rechazar con 409. (2) La contraseña mínima es de 6 caracteres: subirla a 12 y exigir letras y números. (3) No devolver mensajes crudos de Postgres/Auth al cliente. (4) Restringir reset/delete a user_id con fila en organizers. (5) Borrar primero la cuenta de Auth (cascade) y revertir el alta si falla organizers. (6) Evaluar rate limiting y MFA del admin.",
       "dependencies": ["feat-016"],
-      "status": "in-progress",
-      "evidence": "PR #39 mergeado. Función manage-organizers desplegada por el usuario el 2026-12-04. Código: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests en src/lib/userRules.test.js. ./init.sh OK. Falta la prueba funcional con la cuenta admin: alta de planillero/organizador, email repetido, clave corta, reset y borrado."
+      "status": "done",
+      "evidence": "PR #39 mergeado. Función manage-organizers desplegada por el usuario el 2026-12-04. Código: create recibe rol (planillero por defecto) y lo escribe; email existente devuelve 409 sin resetear clave; clave mínima 12 con letras y números; errores internos solo al log; reset/delete exigen fila en organizers; delete borra la cuenta de Auth (cascade) y create revierte la cuenta si falla organizers. UI: UsersAdminView usa src/lib/userRules.js (normalizeEmail, isValidEmail, passwordError) y muestra el mensaje del servidor; generar clave pasa a 15 caracteres. 7 tests en src/lib/userRules.test.js. ./init.sh OK. Probada con la cuenta admin el 2026-12-05: alta de planillero (queda como planillero, no gestiona ligas), alta de organizador, email repetido (409 sin reset), clave corta rechazada, reset y borrado. PR #39/#40."
     },
     {
       "id": "feat-031",
