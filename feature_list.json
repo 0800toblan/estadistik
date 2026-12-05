@@ -157,8 +157,8 @@
       "name": "Borrar partido desde el listado",
       "description": "En MatchesView el botón de borrar guarda deleteTarget pero nunca se muestra DeleteMatchModal (ya pasaba antes del refactor; lo marca ESLint como variable sin usar). Desde la vista del partido sí se puede borrar.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "in-progress",
+      "evidence": "MatchesView.jsx ahora renderiza DeleteMatchModal cuando deleteTarget no es null (mismo componente que usa MatchView), con onClose y toast 'Partido eliminado.'. El botón solo aparece para quien gestiona la liga. ./init.sh OK (85 tests, sin variables sin usar). Falta probar a mano el borrado desde el listado (celu y escritorio)."
     },
     {
       "id": "feat-021",
