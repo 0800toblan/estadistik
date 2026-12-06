@@ -5,12 +5,18 @@ import {
   COLOR_A,
   COLOR_B,
   FLUOR,
+  ON_FLUOR,
+  ACCENT_TEXT,
+  ACCENT_LINE,
   FAINT,
   TEXT,
   MUTED,
   LINE,
+  LINE_SOFT,
   INK,
   SURFACE,
+  MARQUEE_BG,
+  MARQUEE_TEXT,
   ORANGE,
   SEGUNDOS_POR_TIEMPO,
 } from "../lib/constants";
@@ -32,19 +38,19 @@ export function FlipLink({ num, label, count, onClick }) {
       }}
       className="flip-link-row"
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, minWidth: 0, flex: 1 }}>
         <span
           className="font-mono-tech tabular-nums"
-          style={{ fontSize: 11, fontWeight: 700, color: FLUOR, flexShrink: 0 }}
+          style={{ fontSize: 11, fontWeight: 700, color: ACCENT_TEXT, flexShrink: 0 }}
         >
           [{num}]
         </span>
         <span
           className="flip-link-stack font-display"
           style={{
-            fontSize: "clamp(2rem, 6vw, 4.2rem)",
+            fontSize: "clamp(1.45rem, 6vw, 4.2rem)",
             fontWeight: 900,
-            letterSpacing: "-0.03em",
+            letterSpacing: "-0.02em",
             textTransform: "uppercase",
             color: TEXT,
           }}
@@ -72,7 +78,7 @@ export function FlipLink({ num, label, count, onClick }) {
             {String(count).padStart(2, "0")}
           </span>
         )}
-        <ChevronRight size={20} color={FLUOR} />
+        <ChevronRight size={20} color={ACCENT_TEXT} />
       </div>
     </div>
   );
@@ -188,7 +194,7 @@ export default function HomeView({
       {/* CABECERA BRUTALISTA DE LIGA */}
       <div
         style={{
-          borderBottom: `1px solid ${LINE}`,
+          borderBottom: `1px solid ${LINE_SOFT}`,
           paddingBottom: 18,
           display: "flex",
           justifyContent: "space-between",
@@ -200,7 +206,7 @@ export default function HomeView({
         <div>
           <p
             className="font-mono-tech"
-            style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: FLUOR }}
+            style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.16em", color: ACCENT_TEXT }}
           >
             ESTADISTIK // TELEMETRÍA OFICIAL
           </p>
@@ -246,7 +252,7 @@ export default function HomeView({
             }
           }}
           style={{
-            border: `1px solid ${FLUOR}`,
+            border: `1px solid ${LINE}`,
             background: SURFACE,
             cursor: "pointer",
             overflow: "hidden",
@@ -258,8 +264,8 @@ export default function HomeView({
               alignItems: "center",
               justifyContent: "space-between",
               padding: "10px 18px",
-              background: `${FLUOR}18`,
-              borderBottom: `1px solid ${FLUOR}40`,
+              background: FLUOR,
+              borderBottom: `1px solid ${LINE}`,
             }}
           >
             <span
@@ -270,7 +276,7 @@ export default function HomeView({
                 gap: 8,
                 fontSize: 11,
                 fontWeight: 900,
-                color: FLUOR,
+                color: ON_FLUOR,
                 letterSpacing: "0.08em",
               }}
             >
@@ -279,15 +285,14 @@ export default function HomeView({
                   display: "inline-block",
                   width: 8,
                   height: 8,
-                  background: FLUOR,
-                  boxShadow: `0 0 8px ${FLUOR}`,
+                  background: ON_FLUOR,
                 }}
               />
               {textoRelojVivo}
             </span>
             <span
               className="font-mono-tech"
-              style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}
+              style={{ fontSize: 11, fontWeight: 800, color: ON_FLUOR }}
             >
               ABRIR PLANILLA →
             </span>
@@ -309,7 +314,7 @@ export default function HomeView({
               <p
                 className="font-display"
                 style={{
-                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontSize: "clamp(1.05rem, 3vw, 2.2rem)",
                   fontWeight: 900,
                   textTransform: "uppercase",
                   overflow: "hidden",
@@ -338,7 +343,7 @@ export default function HomeView({
                 style={{
                   fontSize: "clamp(2rem, 4.5vw, 3rem)",
                   fontWeight: 900,
-                  color: "white",
+                  color: TEXT,
                   lineHeight: 1,
                 }}
               >
@@ -349,7 +354,7 @@ export default function HomeView({
                 style={{
                   fontSize: "clamp(2rem, 4.5vw, 3rem)",
                   fontWeight: 900,
-                  color: "white",
+                  color: TEXT,
                   lineHeight: 1,
                 }}
               >
@@ -364,7 +369,7 @@ export default function HomeView({
               <p
                 className="font-display"
                 style={{
-                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontSize: "clamp(1.05rem, 3vw, 2.2rem)",
                   fontWeight: 900,
                   textTransform: "uppercase",
                   overflow: "hidden",
@@ -383,7 +388,7 @@ export default function HomeView({
             className="estadistik-marquee-wrap"
             style={{
               borderTop: `1px solid ${LINE}`,
-              background: INK,
+              background: MARQUEE_BG,
               padding: "9px 0",
               overflow: "hidden",
               display: "flex",
@@ -395,7 +400,7 @@ export default function HomeView({
               style={{
                 flexShrink: 0,
                 background: FLUOR,
-                color: INK,
+                color: ON_FLUOR,
                 fontSize: 10,
                 fontWeight: 900,
                 padding: "2px 8px",
@@ -409,7 +414,7 @@ export default function HomeView({
             <div style={{ overflow: "hidden", flex: 1 }}>
               <div
                 className="estadistik-marquee-track font-mono-tech"
-                style={{ fontSize: 12, fontWeight: 700, color: TEXT }}
+                style={{ fontSize: 12, fontWeight: 700, color: MARQUEE_TEXT }}
               >
                 <span style={{ paddingRight: 48 }}>
                   {ultimaAccionTexto || "SIN INCIDENCIAS REGISTRADAS TODAVÍA"} &nbsp;///&nbsp;
@@ -461,10 +466,11 @@ export default function HomeView({
             <span
               className="font-display"
               style={{
-                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontSize: "clamp(1.05rem, 2.6vw, 1.9rem)",
                 fontWeight: 900,
                 textTransform: "uppercase",
                 color: COLOR_A.text,
+                minWidth: 0,
               }}
             >
               {teamName(db, proximoPartido.equipo_a_id)}
@@ -478,6 +484,7 @@ export default function HomeView({
                 padding: "4px 12px",
                 border: `1px solid ${LINE}`,
                 background: INK,
+                flexShrink: 0,
               }}
             >
               VS
@@ -485,10 +492,12 @@ export default function HomeView({
             <span
               className="font-display"
               style={{
-                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontSize: "clamp(1.05rem, 2.6vw, 1.9rem)",
                 fontWeight: 900,
                 textTransform: "uppercase",
                 color: COLOR_B.text,
+                minWidth: 0,
+                textAlign: "right",
               }}
             >
               {teamName(db, proximoPartido.equipo_b_id)}
@@ -508,7 +517,7 @@ export default function HomeView({
               }}
             >
               <span>{proximoPartido.lugar}</span>
-              <span style={{ color: FLUOR, fontWeight: 800 }}>VER FICHA →</span>
+              <span style={{ color: ACCENT_TEXT, fontWeight: 800 }}>VER FICHA →</span>
             </div>
           )}
         </div>
@@ -611,10 +620,10 @@ export default function HomeView({
               alignItems: "center",
               gap: 6,
               background: "transparent",
-              border: `1px solid ${user ? `${FLUOR}55` : "transparent"}`,
+              border: `1px solid ${user ? ACCENT_LINE : "transparent"}`,
               padding: "5px 10px",
               fontSize: 11,
-              color: user ? FLUOR : FAINT,
+              color: user ? ACCENT_TEXT : FAINT,
               cursor: "pointer",
             }}
           >

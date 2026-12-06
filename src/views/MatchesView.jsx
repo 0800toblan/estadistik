@@ -4,6 +4,9 @@ import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import {
+  ACCENT_LINE,
+  ACCENT_SOFT,
+  ACCENT_TEXT,
   COLOR_A,
   COLOR_B,
   FLUOR,
@@ -15,6 +18,7 @@ import {
   ELEVATED,
   RED,
   ORANGE,
+  ORANGE_SOFT,
   cardStyle,
   btnPrimary,
   btnGhost,
@@ -50,9 +54,9 @@ export function MatchCard({ db, match, onClick, onEdit, onDelete }) {
             padding: "4px 10px",
             fontSize: 11,
             fontWeight: 700,
-            background: finalized ? SURFACE : pendiente ? `${ORANGE}1A` : `${FLUOR}1A`,
-            color: finalized ? MUTED : pendiente ? ORANGE : FLUOR,
-            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : FLUOR}`,
+            background: finalized ? SURFACE : pendiente ? ORANGE_SOFT : ACCENT_SOFT,
+            color: finalized ? MUTED : pendiente ? ORANGE : ACCENT_TEXT,
+            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : ACCENT_LINE}`,
           }}
         >
           {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN CURSO"}

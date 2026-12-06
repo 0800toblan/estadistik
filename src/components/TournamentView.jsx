@@ -4,17 +4,34 @@ import { Trophy, Calendar, Lock, Sparkles, ArrowRight, CheckCircle2 } from "luci
 import { computeLockedBracket } from "../lib/bracketClincher";
 import { fmtFecha } from "../lib/formatters";
 import { agruparJornadas, resultadoPartido } from "../lib/jornadas";
+import {
+  ACCENT_LINE,
+  ACCENT_SOFT,
+  ACCENT_TEXT,
+  ACCENT_TINT,
+  ELEVATED,
+  FAINT,
+  FLUOR,
+  GOLD,
+  GOLD_LINE,
+  GOLD_SOFT,
+  INK,
+  LINE,
+  MUTED,
+  ON_FLUOR,
+  ON_GOLD,
+  SURFACE,
+  TEXT,
+} from "../lib/constants";
 
-const INK = "#0B0C0E";
-const SURFACE = "#111317";
-const LINE = "#24272E";
-const FLUOR = "#CCFF00";
-const GOLD = "#D4AF37";
-const TEXT = "#F4F4F6";
-const MUTED = "#8E939E";
-const FAINT = "#525866";
-
-function BracketSeedSlot({ rankLabel, lockedEntry, provisionalEntry, accent = GOLD }) {
+function BracketSeedSlot({
+  rankLabel,
+  lockedEntry,
+  provisionalEntry,
+  accent = GOLD,
+  accentSoft = GOLD_SOFT,
+  accentOn = ON_GOLD,
+}) {
   const isLocked = Boolean(lockedEntry);
   const activeRow = lockedEntry || provisionalEntry;
 
@@ -27,7 +44,7 @@ function BracketSeedSlot({ rankLabel, lockedEntry, provisionalEntry, accent = GO
         gap: 8,
         padding: "9px 11px",
         border: `1px solid ${isLocked ? accent : LINE}`,
-        background: isLocked ? `${accent}12` : INK,
+        background: isLocked ? accentSoft : INK,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
@@ -38,7 +55,7 @@ function BracketSeedSlot({ rankLabel, lockedEntry, provisionalEntry, accent = GO
             fontSize: 10,
             fontWeight: 800,
             background: isLocked ? accent : SURFACE,
-            color: isLocked ? INK : MUTED,
+            color: isLocked ? accentOn : MUTED,
             border: isLocked ? "none" : `1px solid ${LINE}`,
             flexShrink: 0,
           }}
@@ -226,7 +243,7 @@ export default function TournamentView({
                 display: "inline-block",
                 padding: "3px 8px",
                 background: FLUOR,
-                color: INK,
+                color: ON_FLUOR,
                 fontSize: 10,
                 fontWeight: 900,
                 letterSpacing: "0.08em",
@@ -269,7 +286,7 @@ export default function TournamentView({
               }}
             >
               <span style={{ color: MUTED }}>FASE REGULAR</span>
-              <span style={{ color: allRegularFinished ? FLUOR : TEXT, fontWeight: 800 }}>
+              <span style={{ color: allRegularFinished ? ACCENT_TEXT : TEXT, fontWeight: 800 }}>
                 {finishedCount}/{totalRegularMatches} ({progressPct}%)
               </span>
             </div>
@@ -294,7 +311,7 @@ export default function TournamentView({
               }}
             >
               <span>JORNADA ACTUAL</span>
-              <span style={{ color: jornadaActual ? FLUOR : FAINT, fontWeight: 800 }}>
+              <span style={{ color: jornadaActual ? ACCENT_TEXT : FAINT, fontWeight: 800 }}>
                 {jornadaActual ? String(jornadaActual).padStart(2, "0") : "—"}
               </span>
             </div>
@@ -311,7 +328,7 @@ export default function TournamentView({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Trophy size={18} color={FLUOR} />
+            <Trophy size={18} color={ACCENT_TEXT} />
             <div>
               <div className="font-display" style={{ fontSize: 14, fontWeight: 800 }}>
                 1.° Y 2.° DE LA LIGA
@@ -335,7 +352,7 @@ export default function TournamentView({
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <CheckCircle2 size={18} color={FLUOR} />
+            <CheckCircle2 size={18} color={ACCENT_TEXT} />
             <div>
               <div className="font-display" style={{ fontSize: 14, fontWeight: 800 }}>
                 LLENADO AUTOMÁTICO
@@ -377,7 +394,7 @@ export default function TournamentView({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <Calendar size={16} color={FLUOR} />
+              <Calendar size={16} color={ACCENT_TEXT} />
               <h2
                 className="font-display"
                 style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase" }}
@@ -411,15 +428,16 @@ export default function TournamentView({
                     : esActual
                       ? "ACTUAL"
                       : "PENDIENTE";
-              const chipColor = completa || enVivo ? FLUOR : parcial || esActual ? GOLD : MUTED;
+              const chipColor =
+                completa || enVivo ? ACCENT_TEXT : parcial || esActual ? GOLD : MUTED;
               const chipBg =
-                completa || enVivo ? `${FLUOR}1A` : parcial || esActual ? `${GOLD}14` : SURFACE;
+                completa || enVivo ? ACCENT_SOFT : parcial || esActual ? GOLD_SOFT : SURFACE;
 
               return (
                 <div
                   key={j.numero}
                   style={{
-                    border: `1px solid ${completa ? `${FLUOR}55` : esActual ? FLUOR : LINE}`,
+                    border: `1px solid ${completa ? ACCENT_LINE : esActual ? ACCENT_TEXT : LINE}`,
                     background: INK,
                     padding: 12,
                   }}
@@ -438,7 +456,7 @@ export default function TournamentView({
                     <div style={{ minWidth: 0 }}>
                       <span
                         className="font-mono-tech"
-                        style={{ fontSize: 12, fontWeight: 800, color: FLUOR }}
+                        style={{ fontSize: 12, fontWeight: 800, color: ACCENT_TEXT }}
                       >
                         JORNADA {String(j.numero).padStart(2, "0")}
                       </span>
@@ -507,9 +525,9 @@ export default function TournamentView({
                             gap: 6,
                             width: "100%",
                             padding: "6px 8px",
-                            background: empate ? `${GOLD}0D` : SURFACE,
+                            background: empate ? GOLD_SOFT : SURFACE,
                             border: `1px solid ${
-                              enJuego ? FLUOR : empate ? `${GOLD}66` : "transparent"
+                              enJuego ? ACCENT_TEXT : empate ? GOLD_LINE : "transparent"
                             }`,
                             color: TEXT,
                             fontSize: 11,
@@ -537,8 +555,8 @@ export default function TournamentView({
                                 flexDirection: "column",
                                 alignItems: "center",
                                 padding: "1px 6px",
-                                background: `${GOLD}1A`,
-                                border: `1px solid ${GOLD}66`,
+                                background: GOLD_SOFT,
+                                border: `1px solid ${GOLD_LINE}`,
                                 color: GOLD,
                                 flexShrink: 0,
                               }}
@@ -557,7 +575,7 @@ export default function TournamentView({
                               style={{
                                 padding: "1px 6px",
                                 background: INK,
-                                color: enJuego ? FLUOR : jugado ? TEXT : MUTED,
+                                color: enJuego ? ACCENT_TEXT : jugado ? TEXT : MUTED,
                                 fontWeight: 800,
                                 flexShrink: 0,
                               }}
@@ -593,7 +611,7 @@ export default function TournamentView({
         <aside
           className="col-span-12 xl:col-span-5"
           style={{
-            border: `1px solid ${GOLD}66`,
+            border: `1px solid ${GOLD_LINE}`,
             background: SURFACE,
             padding: 18,
             display: "flex",
@@ -636,7 +654,7 @@ export default function TournamentView({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ border: `1px solid ${LINE}`, background: "#0E1014", padding: 10 }}>
+              <div style={{ border: `1px solid ${LINE}`, background: ELEVATED, padding: 10 }}>
                 <div
                   className="font-mono-tech"
                   style={{
@@ -666,7 +684,7 @@ export default function TournamentView({
                 </div>
               </div>
 
-              <div style={{ border: `1px solid ${LINE}`, background: "#0E1014", padding: 10 }}>
+              <div style={{ border: `1px solid ${LINE}`, background: ELEVATED, padding: 10 }}>
                 <div
                   className="font-mono-tech"
                   style={{
@@ -707,7 +725,7 @@ export default function TournamentView({
               [02] SEMIFINALES (1.° Y 2.° ESPERAN RIVAL)
             </div>
 
-            <div style={{ border: `1px solid ${LINE}`, background: "#0E1014", padding: 10 }}>
+            <div style={{ border: `1px solid ${LINE}`, background: ELEVATED, padding: 10 }}>
               <div
                 className="font-mono-tech"
                 style={{
@@ -727,12 +745,14 @@ export default function TournamentView({
                   lockedEntry={lockedSlots[1]}
                   provisionalEntry={standings[0]}
                   accent={FLUOR}
+                  accentSoft={ACCENT_TINT}
+                  accentOn={ON_FLUOR}
                 />
                 <div
                   style={{
                     padding: "8px 11px",
                     border: `1px dashed ${winnerCF1 || tieCF1 ? GOLD : LINE}`,
-                    background: winnerCF1 || tieCF1 ? `${GOLD}14` : INK,
+                    background: winnerCF1 || tieCF1 ? GOLD_SOFT : INK,
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
@@ -761,7 +781,7 @@ export default function TournamentView({
               </div>
             </div>
 
-            <div style={{ border: `1px solid ${LINE}`, background: "#0E1014", padding: 10 }}>
+            <div style={{ border: `1px solid ${LINE}`, background: ELEVATED, padding: 10 }}>
               <div
                 className="font-mono-tech"
                 style={{
@@ -781,12 +801,14 @@ export default function TournamentView({
                   lockedEntry={lockedSlots[2]}
                   provisionalEntry={standings[1]}
                   accent={FLUOR}
+                  accentSoft={ACCENT_TINT}
+                  accentOn={ON_FLUOR}
                 />
                 <div
                   style={{
                     padding: "8px 11px",
                     border: `1px dashed ${winnerCF2 || tieCF2 ? GOLD : LINE}`,
-                    background: winnerCF2 || tieCF2 ? `${GOLD}14` : INK,
+                    background: winnerCF2 || tieCF2 ? GOLD_SOFT : INK,
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
@@ -820,7 +842,7 @@ export default function TournamentView({
           <div
             style={{
               border: `1px solid ${GOLD}`,
-              background: `${GOLD}12`,
+              background: GOLD_SOFT,
               padding: 12,
             }}
           >
@@ -857,9 +879,9 @@ export default function TournamentView({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div
               style={{
-                border: `1px solid ${FLUOR}`,
-                background: lockedSlots[1] ? FLUOR : `${FLUOR}14`,
-                color: lockedSlots[1] ? INK : TEXT,
+                border: `1px solid ${lockedSlots[1] ? LINE : ACCENT_LINE}`,
+                background: lockedSlots[1] ? FLUOR : ACCENT_TINT,
+                color: lockedSlots[1] ? ON_FLUOR : TEXT,
                 padding: 12,
               }}
             >
@@ -880,8 +902,8 @@ export default function TournamentView({
             <div
               style={{
                 border: `1px solid ${GOLD}`,
-                background: cupChampion ? GOLD : `${GOLD}14`,
-                color: cupChampion ? INK : TEXT,
+                background: cupChampion ? GOLD : GOLD_SOFT,
+                color: cupChampion ? ON_GOLD : TEXT,
                 padding: 12,
               }}
             >
@@ -917,7 +939,7 @@ export default function TournamentView({
                 width: "100%",
                 padding: "12px 14px",
                 background: GOLD,
-                color: INK,
+                color: ON_GOLD,
                 border: "none",
                 fontSize: 11,
                 fontWeight: 900,

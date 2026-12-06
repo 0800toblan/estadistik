@@ -16,8 +16,23 @@ import {
   Menu as MenuIcon,
   X,
   FileText,
+  Sun,
+  Moon,
 } from "lucide-react";
-import { INK, SURFACE, ELEVATED, LINE, FLUOR, MUTED, FAINT, RED, TEXT } from "../lib/constants";
+import {
+  INK,
+  SURFACE,
+  ELEVATED,
+  LINE,
+  FLUOR,
+  ON_FLUOR,
+  ACCENT_TEXT,
+  ACCENT_SOFT,
+  ACCENT_LINE,
+  MUTED,
+  RED,
+  TEXT,
+} from "../lib/constants";
 
 export default function TopNav({
   view,
@@ -33,6 +48,8 @@ export default function TopNav({
   onLogin,
   onLogout,
   onOpenPrivacy,
+  theme = "dark",
+  onToggleTheme,
 }) {
   const items = [
     { name: "home", label: "Inicio", icon: Home },
@@ -91,7 +108,10 @@ export default function TopNav({
         : st === "error"
           ? "ERR_SYNC"
           : "SALIR";
-  const authColor = st === "error" ? RED : st === "saved" ? FLUOR : canEdit ? FLUOR : MUTED;
+  const authColor =
+    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : canEdit ? ACCENT_TEXT : MUTED;
+  const isLight = theme === "light";
+  const themeLabel = isLight ? "Cambiar a tema oscuro" : "Cambiar a tema claro";
   const authClick = canEdit
     ? () => {
         if (st === "pending") return;
@@ -192,7 +212,7 @@ export default function TopNav({
                 alignItems: "center",
                 justifyContent: "center",
                 background: FLUOR,
-                color: INK,
+                color: ON_FLUOR,
                 fontWeight: 900,
                 fontSize: 12,
               }}
@@ -248,7 +268,7 @@ export default function TopNav({
                     border: "none",
                     cursor: "pointer",
                     background: active ? FLUOR : "transparent",
-                    color: active ? INK : MUTED,
+                    color: active ? ON_FLUOR : MUTED,
                   }}
                 >
                   <Icon size={14} strokeWidth={2.3} />
@@ -264,13 +284,35 @@ export default function TopNav({
                 padding: "4px 8px",
                 fontSize: 10,
                 fontWeight: 800,
-                background: rolDestacado ? `${FLUOR}1A` : ELEVATED,
-                color: rolDestacado ? FLUOR : MUTED,
-                border: `1px solid ${rolDestacado ? FLUOR : LINE}`,
+                background: rolDestacado ? ACCENT_SOFT : ELEVATED,
+                color: rolDestacado ? ACCENT_TEXT : MUTED,
+                border: `1px solid ${rolDestacado ? ACCENT_LINE : LINE}`,
               }}
             >
               {rolEtiqueta}
             </span>
+          )}
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={themeLabel}
+              title={themeLabel}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: 36,
+                width: 36,
+                flexShrink: 0,
+                border: `1px solid ${LINE}`,
+                background: "transparent",
+                color: MUTED,
+                cursor: "pointer",
+              }}
+            >
+              {isLight ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
           )}
           {onOpenPrivacy && (
             <button
@@ -312,7 +354,7 @@ export default function TopNav({
               fontSize: 11,
               fontWeight: 700,
               letterSpacing: "0.06em",
-              border: `1px solid ${canEdit ? FLUOR : LINE}`,
+              border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
               background: INK,
               color: authColor,
               cursor: st === "pending" ? "default" : "pointer",
@@ -364,7 +406,7 @@ export default function TopNav({
                 fontSize: 15,
                 fontWeight: 900,
                 letterSpacing: "-0.02em",
-                color: FLUOR,
+                color: ACCENT_TEXT,
               }}
             >
               ESTADISTIK
@@ -392,6 +434,17 @@ export default function TopNav({
               minWidth: 0,
             }}
           >
+            {onToggleTheme && (
+              <button
+                type="button"
+                aria-label={themeLabel}
+                title={themeLabel}
+                onClick={onToggleTheme}
+                style={{ ...iconBtn, color: MUTED }}
+              >
+                {isLight ? <Moon size={18} /> : <Sun size={18} />}
+              </button>
+            )}
             <button
               type="button"
               aria-label={authLabel}
@@ -448,7 +501,7 @@ export default function TopNav({
                   alignItems: "center",
                   justifyContent: "center",
                   background: FLUOR,
-                  color: INK,
+                  color: ON_FLUOR,
                   fontWeight: 900,
                   fontSize: 12,
                 }}
@@ -480,10 +533,10 @@ export default function TopNav({
               style={{
                 marginBottom: 12,
                 padding: "8px 12px",
-                border: `1px solid ${rolDestacado ? FLUOR : LINE}`,
+                border: `1px solid ${rolDestacado ? ACCENT_LINE : LINE}`,
                 background: SURFACE,
                 fontSize: 11,
-                color: rolDestacado ? FLUOR : MUTED,
+                color: rolDestacado ? ACCENT_TEXT : MUTED,
               }}
             >
               ROL:{" "}
@@ -567,7 +620,7 @@ export default function TopNav({
                     textTransform: "uppercase",
                     cursor: "pointer",
                     background: active ? FLUOR : SURFACE,
-                    color: active ? INK : TEXT,
+                    color: active ? ON_FLUOR : TEXT,
                   }}
                 >
                   <Icon size={20} strokeWidth={2.2} />
@@ -576,6 +629,32 @@ export default function TopNav({
               );
             })}
           </nav>
+
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                minHeight: 50,
+                marginTop: 16,
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                color: TEXT,
+                fontSize: 13,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                cursor: "pointer",
+              }}
+            >
+              {isLight ? <Moon size={16} /> : <Sun size={16} />}
+              <span>{isLight ? "TEMA OSCURO" : "TEMA CLARO"}</span>
+            </button>
+          )}
 
           {onOpenPrivacy && (
             <button
@@ -617,9 +696,9 @@ export default function TopNav({
               gap: 10,
               minHeight: 50,
               marginTop: 16,
-              border: `1px solid ${canEdit ? FLUOR : LINE}`,
+              border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
               background: SURFACE,
-              color: canEdit ? FLUOR : TEXT,
+              color: canEdit ? ACCENT_TEXT : TEXT,
               fontSize: 13,
               fontWeight: 700,
               textTransform: "uppercase",

@@ -1,5 +1,5 @@
 import React from "react";
-import { LINE, SURFACE } from "../lib/constants";
+import { LINE, MODAL_BACKDROP, MUTED, SURFACE, TEXT } from "../lib/constants";
 
 export function EmptyState({ text, action }) {
   return (
@@ -10,7 +10,7 @@ export function EmptyState({ text, action }) {
         padding: 28,
         textAlign: "center",
         fontSize: 14,
-        color: "#8E939E",
+        color: MUTED,
       }}
     >
       <p>{text}</p>
@@ -29,7 +29,7 @@ export function Modal({ children, onClose, wide, disableBackdropClose = false })
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        background: "rgba(0,0,0,0.8)",
+        background: MODAL_BACKDROP,
         padding: 16,
         overflowY: "auto",
       }}
@@ -41,7 +41,7 @@ export function Modal({ children, onClose, wide, disableBackdropClose = false })
           maxWidth: wide ? 480 : 400,
           border: `1px solid ${LINE}`,
           background: SURFACE,
-          color: "#F4F4F6",
+          color: TEXT,
           padding: 22,
         }}
         onClick={(e) => e.stopPropagation()}
