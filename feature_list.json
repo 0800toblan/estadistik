@@ -271,6 +271,14 @@
       "dependencies": ["feat-005"],
       "status": "not-started",
       "evidence": ""
+    },
+    {
+      "id": "feat-035",
+      "name": "Fila de jugador responsive con muchas estadísticas",
+      "description": "Cuando un jugador acumula muchas estadísticas, el resumen de su fila (dorsal, nombre, stats y botones) empujaba el panel más allá del ancho de la pantalla y el botón CAMBIO quedaba fuera. Ahora las filas y sus contenedores se achican (min-width: 0) y el resumen de stats envuelve en varias líneas en vez de recortarse; el encabezado del panel también envuelve en pantallas angostas. Aplica a las filas en cancha y del banco (CAMBIO, ENTRAR) sin cambios de datos.",
+      "dependencies": ["feat-034"],
+      "status": "done",
+      "evidence": "Reproducido con datos mock de 8 stats por jugador: a 320 px la fila medía 596 px y el botón CAMBIO quedaba en x=616 (fuera de pantalla). Después del cambio la fila mide 262 px a 320 y 332 px a 390, con el último botón dentro del viewport y el `scrollWidth` del documento igual al ancho; a 1440 se mantiene en una sola línea. `./init.sh` pasa (formato, lint sin errores, 91 tests y build)."
     }
   ]
 }

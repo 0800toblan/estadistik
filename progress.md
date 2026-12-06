@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-05
-**Tarea activa:** feat-034 terminada en su rama, sin PR (el usuario pidió no abrirla todavía)
-**Rama:** `feature/planilla-pantalla-completa`
+**Tarea activa:** feat-035 terminada en su rama; feat-034 (pantalla completa) en PR #55
+**Rama:** `fix/fila-jugador-responsive`
 
 ### Hecho (What's Done)
 
@@ -84,12 +84,12 @@ El backlog completo está en `feature_list.json`.
 - Minuto a minuto confiable (feat-011, hecho): `eventoStat()` en `src/lib/eventos.js` y `bump()` ahora registran
   un evento `<CAMPO>_ANULADO` al corregir una stat, así el gol descontado queda reflejado sin borrar filas. El aviso
   por insert fallido ya existía. PR #51 mergeado.
-- Planilla en vivo a pantalla completa (feat-034, hecha, sin PR): `MatchView` gana un modo inmersivo con
-  `position: fixed` (z-index 45) que reutiliza `LiveTeamPanel` y conserva todo el estado local. Se entra desde los
-  botones de la barra (solo `canEdit` y partido no finalizado), se muestra un equipo a la vez con las pestañas, el
-  header propio trae estado/período, FINALIZAR y SALIR, se cierra con Esc y bloquea el scroll del fondo. El marcador
-  deja de ser sticky y el pad de acciones sigue pegado abajo. Verificado con datos mock en Chrome headless a
-  390x844 y 1440x900.
+- Planilla en vivo a pantalla completa (feat-034, PR #55 abierta): `MatchView` gana un modo inmersivo con
+  `position: fixed` (z-index 45) que reutiliza `LiveTeamPanel`.
+- Fila de jugador responsive (feat-035, hecha): con muchas stats el resumen empujaba la fila (596 px) más allá del
+  ancho de la pantalla y el botón CAMBIO quedaba fuera. Ahora los contenedores pueden achicarse (`min-width: 0`) y
+  el resumen de stats envuelve en varias líneas; el encabezado del panel también envuelve en pantallas angostas.
+  Medido a 320, 390 y 1440 px: el último botón queda siempre dentro del viewport.
 
 ### Próximo (What's Next)
 

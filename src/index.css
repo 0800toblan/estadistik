@@ -264,6 +264,12 @@ body {
 }
 
 /* ---- Partido en vivo ---- */
+/* El panel y las filas de jugadores pueden achicarse hasta el ancho disponible:
+   las stats largas envuelven en varias líneas y los botones (CAMBIO, ENTRAR)
+   quedan siempre dentro de la pantalla. */
+.team-panel {
+  min-width: 0;
+}
 .team-tabs {
   display: flex;
   gap: 8px;
