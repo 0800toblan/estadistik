@@ -109,7 +109,6 @@ export default function HomeView({
 
   const [relojVivo, setRelojVivo] = useState(() => calcularSegundosActuales(partidoEnVivo));
   const [ultimaAccionTexto, setUltimaAccionTexto] = useState("");
-  const [tapCount, setTapCount] = useState(0);
 
   // Tick local del cronómetro neto del partido en curso
   useEffect(() => {
@@ -183,21 +182,6 @@ export default function HomeView({
       : estadoVivo === "finalizado" && periodoVivo === 1
         ? `ENTRETIEMPO · ${fmtRelojNeto(relojPeriodoVivo)}`
         : `EN VIVO · ${periodoCorto(periodoVivo)} ${fmtRelojNeto(relojPeriodoVivo)}`;
-
-  const handleSecretAccess = () => {
-    const next = tapCount + 1;
-    if (next >= 2) {
-      setTapCount(0);
-      if (canEdit && onOpenAdmin) {
-        onOpenAdmin();
-      } else if (onOpenLogin) {
-        onOpenLogin();
-      }
-    } else {
-      setTapCount(next);
-      setTimeout(() => setTapCount(0), 1400);
-    }
-  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
@@ -551,7 +535,7 @@ export default function HomeView({
         />
       </nav>
 
-      {/* PIE DE PÁGINA CON ACCESO CAMUFLADO PARA ORGANIZADORES / PLANILLEROS */}
+      {/* PIE DE PÁGINA */}
       <footer
         style={{
           marginTop: 12,
@@ -563,23 +547,25 @@ export default function HomeView({
           gap: 12,
         }}
       >
-        <button
-          type="button"
-          onClick={handleSecretAccess}
-          title="Mesa de control"
+        <a
+          href="https://github.com/0800toblan/estadistik"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Repositorio en GitHub"
+          aria-label="Copyright Estadistik — Ver repositorio en GitHub"
           className="font-mono-tech"
           style={{
-            background: "transparent",
-            border: "none",
-            padding: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            minHeight: 44,
             fontSize: 11,
-            color: tapCount > 0 ? FLUOR : FAINT,
-            cursor: "pointer",
+            color: FAINT,
+            textDecoration: "none",
             letterSpacing: "0.08em",
           }}
         >
-          {tapCount > 0 ? "[TOQUE DE NUEVO PARA ACCESO CONTROL]" : "v2.6 // ESTADISTIK_SYS"}
-        </button>
+          © {new Date().getFullYear()} ESTADISTIK_SYS // v2.6
+        </a>
 
         <div
           style={{
