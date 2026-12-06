@@ -548,11 +548,11 @@ export default function HomeView({
         }}
       >
         <a
-          href="https://github.com/0800toblan/estadistik"
+          href="https://github.com/0800toblan"
           target="_blank"
           rel="noopener noreferrer"
-          title="Repositorio en GitHub"
-          aria-label="Copyright Estadistik — Ver repositorio en GitHub"
+          title="Perfil de GitHub"
+          aria-label="Copyright Estadistik — Perfil de GitHub"
           className="font-mono-tech"
           style={{
             display: "inline-flex",
