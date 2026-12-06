@@ -1842,6 +1842,7 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
         display: "flex",
         alignItems: "center",
         gap: 8,
+        minWidth: 0,
         padding: "7px 8px",
         boxSizing: "border-box",
         cursor: onSelect ? "pointer" : "default",
@@ -1891,10 +1892,9 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
         <p
           className="font-mono-tech tabular-nums"
           style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            overflowWrap: "anywhere",
             fontSize: 11,
+            lineHeight: 1.35,
             color: MUTED,
           }}
         >
@@ -2081,7 +2081,7 @@ function LiveTeamPanel({
     const completo = lista.length === POR_ZONA && v === POR_SEXO && m === POR_SEXO;
     const excedido = lista.length > POR_ZONA || v > POR_SEXO || m > POR_SEXO;
     return (
-      <div key={titulo}>
+      <div key={titulo} style={{ minWidth: 0 }}>
         <p
           className="font-mono-tech tabular-nums"
           style={{
@@ -2106,7 +2106,7 @@ function LiveTeamPanel({
             </span>
           )}
         </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
           {lista.map(filaEnCancha)}
         </div>
       </div>
@@ -2127,7 +2127,7 @@ function LiveTeamPanel({
     : suplentesHabilitados.filter(mismoSexoCambio);
 
   return (
-    <div style={{ border: `1px solid ${LINE}`, background: SURFACE }}>
+    <div style={{ minWidth: 0, border: `1px solid ${LINE}`, background: SURFACE }}>
       <div
         style={{ borderBottom: `1px solid ${LINE}`, padding: "12px 14px", background: color.bg }}
       >
@@ -2167,6 +2167,7 @@ function LiveTeamPanel({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
             gap: 8,
             fontSize: 11,
             color: TEXT,
@@ -2273,7 +2274,7 @@ function LiveTeamPanel({
           />
         </div>
       ) : (
-        <div style={{ padding: 12 }}>
+        <div style={{ minWidth: 0, padding: 12 }}>
           {enCancha.length === 0 && !readOnly && (
             <p style={{ padding: "4px 2px 12px", fontSize: 13, color: MUTED }}>
               Elegí quiénes arrancan: tocá <strong style={{ color: TEXT }}>ENTRAR</strong> en los
@@ -2304,7 +2305,7 @@ function LiveTeamPanel({
                   JUGARON
                 </p>
               )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
                 {resto
                   .filter((x) => x.jugo)
                   .map((x) => (
@@ -2336,7 +2337,7 @@ function LiveTeamPanel({
               >
                 BANCO ({resto.length})
               </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
                 {resto.map((x) => {
                   const expulsado = estaExpulsado(x.s);
                   const motivoExp = x.s.rojas > 0 ? "EXPULSADO (🟥)" : "EXPULSADO (2🟨)";
