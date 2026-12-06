@@ -257,6 +257,14 @@
       "evidence": ""
     },
     {
+      "id": "feat-034",
+      "name": "Planilla en vivo a pantalla completa",
+      "description": "Agregar una vista inmersiva (overlay fixed) para la planilla en vivo, visible solo para quienes cargan el partido (canEdit). Un equipo a la vez con selector en el marcador, reloj y minutos completos, y el panel de jugadores reutilizado para no perder ninguna función: acciones, cambios, zonas, banco y expulsiones. Pensada como base para la futura cancha horizontal con defensa y ataque.",
+      "dependencies": ["feat-025"],
+      "status": "done",
+      "evidence": "Modo pantalla completa en `MatchView` (overlay `position: fixed`, z-index 45) visible solo con `canEdit` y partido no finalizado: un equipo a la vez con las pestañas, header con estado/período, FINALIZAR y SALIR, cierre con Esc y scroll del fondo bloqueado. Probado con datos mock en Chrome headless a 390x844 y 1440x900: overlay de 100dvh, `scrollWidth` igual al viewport (sin overflow horizontal), solo el panel activo visible y el pad de acciones sticky. `./init.sh` pasa (formato, lint sin errores, 91 tests y build). Sin PR todavía, por pedido del usuario."
+    },
+    {
       "id": "feat-033",
       "name": "Secrets de Dependabot para el preview de Vercel",
       "description": "Los workflows disparados por Dependabot no leen los secrets de Actions, así que el job Preview queda en rojo. Crear un token en vercel.com/account/tokens y obtener VERCEL_ORG_ID y VERCEL_PROJECT_ID (con `npx vercel login` + `npx vercel link` y leer .vercel/project.json, o con la API /v9/projects usando el token: el campo id es VERCEL_PROJECT_ID y accountId es VERCEL_ORG_ID). Cargar los tres en Settings → Secrets and variables → Dependabot (o `gh secret set <NOMBRE> --app dependabot`). Verificar con `gh secret list --app dependabot` y re-ejecutando el Preview de un PR de Dependabot.",

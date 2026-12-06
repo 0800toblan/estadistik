@@ -287,3 +287,91 @@ body {
     margin-bottom: 12px !important;
   }
 }
+
+/* ---- Planilla en vivo a pantalla completa ---- */
+.live-planilla-fullscreen {
+  --live-gutter: max(clamp(8px, 2.5vw, 32px), calc((100vw - 1500px) / 2));
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-asphalt);
+  padding: 0 var(--live-gutter) calc(28px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+
+.live-planilla-fullscreen-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin-left: calc(-1 * var(--live-gutter));
+  margin-right: calc(-1 * var(--live-gutter));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: var(--live-gutter);
+  padding-right: var(--live-gutter);
+  border-bottom: 1px solid var(--border-grid);
+  background: var(--bg-surface);
+}
+
+/* En pantalla completa se muestra un solo equipo, el elegido en las pestañas,
+   y el marcador deja de quedar pegado al header (el overlay ya hace de marco). */
+.live-planilla-fullscreen .live-scoreboard {
+  position: static;
+  margin-top: 12px;
+  margin-bottom: 12px !important;
+}
+
+.live-planilla-fullscreen .team-tabs {
+  display: flex;
+}
+
+.live-planilla-fullscreen .team-panel[data-active="false"] {
+  display: none;
+}
+
+.live-planilla-fullscreen .live-team-grid {
+  display: block;
+}
+
+/* En escritorio las 10 acciones entran en una sola fila y dejan más lugar
+   para la lista de jugadores. */
+@media (min-width: 1024px) {
+  .live-planilla-fullscreen .live-action-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Controles del reloj a pantalla completa: objetivos táctiles cómodos. */
+.live-planilla-fullscreen button {
+  touch-action: manipulation;
+}
+
+@media (max-width: 639px) {
+  .live-planilla-fullscreen .live-clock-panel {
+    padding: 8px 10px !important;
+  }
+  .live-planilla-fullscreen .live-score {
+    gap: 8px !important;
+    padding: 4px 10px !important;
+  }
+  .live-planilla-fullscreen .live-score-num {
+    font-size: 28px !important;
+  }
+  .live-planilla-fullscreen .live-score-team {
+    font-size: 16px !important;
+  }
+  .live-planilla-fullscreen .clock-meta,
+  .live-planilla-fullscreen .minute-team-name,
+  .live-planilla-fullscreen .live-tip {
+    display: none;
+  }
+  .live-planilla-fullscreen .live-minute-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+  }
+  .live-planilla-fullscreen .live-minute-row > span {
+    grid-column: 1 / -1;
+  }
+}
