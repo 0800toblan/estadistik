@@ -20,6 +20,7 @@ import {
   X,
   Radio,
   Link2,
+  User,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
@@ -100,6 +101,9 @@ export default function MatchView({
   db,
   commit,
   syncMatchRow,
+  syncStatRow,
+  removeStatRow,
+  clearMatchStats,
   matchId,
   setView,
   canEdit,
@@ -109,6 +113,8 @@ export default function MatchView({
 }) {
   const match = db.matches.find((m) => m.id === matchId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetStatsOpen, setResetStatsOpen] = useState(false);
+  const [resettingStats, setResettingStats] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [dorsalTarget, setDorsalTarget] = useState(null);
@@ -128,13 +134,34 @@ export default function MatchView({
   );
   const [localTimerOk, setLocalTimerOk] = useState(false);
   const localWsRef = useRef(null);
+  const planilleroRef = useRef(null);
   const [eventos, setEventos] = useState([]);
   const [cargandoEventos, setCargandoEventos] = useState(false);
+  const [planilleroInput, setPlanilleroInput] = useState("");
 
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const pendiente = match?.estado === "pendiente";
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
+
+  useEffect(() => {
+    setPlanilleroInput(match?.planillero_nombre || "");
+  }, [match?.id, match?.planillero_nombre]);
+
+  const planilleroTrim = planilleroInput.replace(/\s+/g, " ").trim();
+  const planilleroValido = planilleroTrim.split(" ").filter(Boolean).length >= 2;
+
+  const guardarPlanillero = (valor = planilleroInput) => {
+    if (!canEdit || finalized || !match) return;
+    const limpio = valor.replace(/\s+/g, " ").trim();
+    if (limpio === (match.planillero_nombre || "")) return;
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId ? { ...m, planillero_nombre: limpio || null } : m,
+      ),
+    }));
+  };
 
   const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
   const periodo = Number(match?.periodo) || 1;
@@ -190,7 +217,24 @@ export default function MatchView({
     match?.timeout_inicio_en,
   ]);
 
-  // Sincronización en tiempo real entre múltiples planilleros y espectadores.
+  // Sincronización en tiempo real entre múltiples planilleros y espectadores (PC + celular).
+  const refrescarPartidoEnVivo = useCallback(async () => {
+    if (!matchId) return;
+    const { data: matchRow } = await supabase
+      .from("matches")
+      .select("*")
+      .eq("id", matchId)
+      .maybeSingle();
+    if (matchRow) {
+      syncMatchRow?.(matchRow);
+      setNowMs(Date.now());
+    }
+    const { data: statsRows } = await supabase.from("stats").select("*").eq("partido_id", matchId);
+    if (Array.isArray(statsRows)) {
+      statsRows.forEach((row) => syncStatRow?.(row));
+    }
+  }, [matchId, syncMatchRow, syncStatRow]);
+
   useEffect(() => {
     if (!matchId || typeof supabase?.channel !== "function") return;
     const channel = supabase
@@ -213,6 +257,22 @@ export default function MatchView({
       .on(
         "postgres_changes",
         {
+          event: "*",
+          schema: "public",
+          table: "stats",
+          filter: `partido_id=eq.${matchId}`,
+        },
+        (payload) => {
+          if (payload?.eventType === "DELETE" && payload?.old?.id) {
+            removeStatRow?.(payload.old.id);
+          } else if (payload?.new) {
+            syncStatRow?.(payload.new);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
           event: "INSERT",
           schema: "public",
           table: "match_events",
@@ -228,11 +288,30 @@ export default function MatchView({
         setRealtimeOk(status === "SUBSCRIBED");
       });
 
+    const alVolver = () => {
+      if (document.visibilityState === "visible") refrescarPartidoEnVivo();
+    };
+    window.addEventListener("focus", refrescarPartidoEnVivo);
+    window.addEventListener("online", refrescarPartidoEnVivo);
+    document.addEventListener("visibilitychange", alVolver);
+
     return () => {
       setRealtimeOk(false);
+      window.removeEventListener("focus", refrescarPartidoEnVivo);
+      window.removeEventListener("online", refrescarPartidoEnVivo);
+      document.removeEventListener("visibilitychange", alVolver);
       supabase.removeChannel(channel);
     };
-  }, [matchId, syncMatchRow]);
+  }, [matchId, syncMatchRow, syncStatRow, removeStatRow, refrescarPartidoEnVivo]);
+
+  // Respaldo de polling cada 5s si Realtime no está conectado (ej. WebSocket dormido en celular)
+  useEffect(() => {
+    if (!matchId || finalized || realtimeOk) return;
+    const id = setInterval(() => {
+      refrescarPartidoEnVivo();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [matchId, finalized, realtimeOk, refrescarPartidoEnVivo]);
 
   // Puente opcional hacia KORFBALL TIMER local (ws://localhost:3000/ws)
   useEffect(() => {
@@ -446,6 +525,19 @@ export default function MatchView({
 
   const iniciarPrimerTiempo = async () => {
     if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
+    if (!planilleroValido) {
+      setToast("Ingresá nombre y apellido del planillero antes de iniciar el partido.");
+      planilleroRef.current?.focus();
+      return;
+    }
+    if (planilleroTrim !== (match?.planillero_nombre || "")) {
+      commit((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) =>
+          m.id === matchId ? { ...m, planillero_nombre: planilleroTrim } : m,
+        ),
+      }));
+    }
     const ahora = new Date();
     const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
 
@@ -813,19 +905,19 @@ export default function MatchView({
     });
   };
 
-  const rotarZonas = (teamId) => {
+  const rotarZonas = () => {
     if (finalized) return;
     commit((prev) => ({
       ...prev,
       stats: prev.stats.map((st) => {
         if (st.partido_id !== matchId || !st.en_cancha) return st;
-        if (prev.players.find((x) => x.id === st.jugador_id)?.equipo_id !== teamId) return st;
         return {
           ...st,
           zona: st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona,
         };
       }),
     }));
+    setToast("Rotación de zonas aplicada a ambos equipos (Ataque ⇄ Defensa).");
   };
 
   const moverZona = (jugadorId) => {
@@ -919,6 +1011,34 @@ export default function MatchView({
       ...prev,
       matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)),
     }));
+  };
+
+  const reestablecerEstadisticas = async () => {
+    if (!gestionaLiga || !matchId || resettingStats) return;
+    setResettingStats(true);
+    try {
+      const { data, error } = await supabase.rpc("reset_match_stats", {
+        p_match_id: matchId,
+      });
+      if (error) {
+        console.error("reset_match_stats:", error);
+        const msg =
+          error.code === "PGRST202" || error.code === "42883"
+            ? "Falta aplicar la migración 0016_reset_estadisticas_partido.sql en Supabase."
+            : error.message || "No se pudieron reestablecer las estadísticas.";
+        setToast(msg);
+        return;
+      }
+      if (data?.match) syncMatchRow?.(data.match);
+      clearMatchStats?.(matchId);
+      setEventos([]);
+      enviarALocalTimer("RESET_STAGE");
+      setResetStatsOpen(false);
+      setFullscreen(false);
+      setToast("Estadísticas, eventos y reloj del partido reestablecidos.");
+    } finally {
+      setResettingStats(false);
+    }
   };
 
   const abrirPlanillaCompleta = () => {
@@ -1127,6 +1247,11 @@ export default function MatchView({
               <MapPin size={12} /> {match.lugar}
             </span>
           )}
+          {match.planillero_nombre && (
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <User size={12} /> PLANILLERO: {match.planillero_nombre}
+            </span>
+          )}
         </div>
         <div
           style={{
@@ -1197,6 +1322,80 @@ export default function MatchView({
           </div>
         </div>
       </div>
+
+      {canEdit && !finalized && (
+        <div
+          style={{
+            marginBottom: 12,
+            border: `1px solid ${!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : LINE}`,
+            background: !planilleroValido && puedeIniciarPrimerTiempo ? AMBER_BG : SURFACE,
+            padding: "10px 14px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <User
+              size={14}
+              color={!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : ACCENT_TEXT}
+            />
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: "0.06em",
+                color: TEXT,
+              }}
+            >
+              PLANILLERO (NOMBRE Y APELLIDO)
+            </span>
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                padding: "2px 6px",
+                border: `1px solid ${planilleroValido ? ACCENT_LINE : GOLD}`,
+                color: planilleroValido ? ACCENT_TEXT : GOLD,
+                background: planilleroValido ? ACCENT_SOFT : GOLD_SOFT,
+              }}
+            >
+              {planilleroValido ? "LISTO" : "OBLIGATORIO PARA INICIAR"}
+            </span>
+          </div>
+
+          <input
+            ref={planilleroRef}
+            type="text"
+            value={planilleroInput}
+            onChange={(e) => setPlanilleroInput(e.target.value)}
+            onBlur={() => guardarPlanillero()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Ej: Juan Pérez"
+            aria-label="Nombre y apellido del planillero"
+            style={{
+              flex: "1 1 240px",
+              maxWidth: 360,
+              minHeight: 40,
+              padding: "8px 12px",
+              fontSize: 14,
+              fontWeight: 600,
+              background: INK,
+              color: TEXT,
+              border: `1px solid ${planilleroValido ? ACCENT_LINE : LINE}`,
+              outline: "none",
+            }}
+          />
+        </div>
+      )}
 
       {/* PANEL DE TIMER EN VIVO, ETAPAS, MINUTOS Y CONTROLES */}
       <div
@@ -1377,6 +1576,8 @@ export default function MatchView({
 
               {[
                 { label: "+1m", seg: 60 },
+                { label: "+5m", seg: 300 },
+                { label: "+10m", seg: 600 },
                 { label: "+10s", seg: 10 },
                 { label: "-10s", seg: -10 },
               ].map((adj) => (
@@ -1935,7 +2136,15 @@ export default function MatchView({
         </>
       )}
 
-      <div style={{ marginTop: 32, display: "flex", justifyContent: "center" }}>
+      <div
+        style={{
+          marginTop: 32,
+          display: "flex",
+          justifyContent: "center",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
         {!canEdit ? null : finalized ? (
           gestionaLiga ? (
             <button
@@ -1968,7 +2177,59 @@ export default function MatchView({
             <Trophy size={16} /> Finalizar partido
           </button>
         ) : null}
+
+        {gestionaLiga && (
+          <button
+            type="button"
+            onClick={() => setResetStatsOpen(true)}
+            style={{
+              ...btnGhost,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "12px 20px",
+              color: RED,
+              borderColor: RED,
+            }}
+          >
+            <RotateCcw size={16} /> Reestablecer estadísticas
+          </button>
+        )}
       </div>
+
+      {resetStatsOpen && gestionaLiga && (
+        <Modal onClose={() => !resettingStats && setResetStatsOpen(false)}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            ¿Reestablecer estadísticas del partido?
+          </h3>
+          <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
+            Se borrarán todas las estadísticas de jugadores, el minuto a minuto, los cambios y el
+            marcador (0 - 0), y el partido volverá a estado pendiente con el reloj en cero. Esta
+            acción no se puede deshacer.
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <button
+              type="button"
+              disabled={resettingStats}
+              onClick={() => setResetStatsOpen(false)}
+              style={btnGhost}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={resettingStats}
+              onClick={reestablecerEstadisticas}
+              style={btnDanger}
+            >
+              {resettingStats ? "Reestableciendo..." : "Sí, reestablecer"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {confirmOpen && (
         <Modal onClose={() => setConfirmOpen(false)}>
@@ -2746,11 +3007,11 @@ function LiveTeamPanel({
                   )}
                 </div>
 
-                {!readOnly && enCancha.length > 0 && (
+                {!readOnly && db.stats.some((st) => st.partido_id === match.id && st.en_cancha) && (
                   <button
                     type="button"
-                    onClick={() => rotarZonas(teamId)}
-                    title="Rotar zonas (Ataque ⇄ Defensa)"
+                    onClick={() => rotarZonas()}
+                    title="Rotar ambos equipos (Ataque ⇄ Defensa)"
                     className="font-mono-tech"
                     style={{
                       display: "flex",
@@ -2765,7 +3026,7 @@ function LiveTeamPanel({
                       cursor: "pointer",
                     }}
                   >
-                    <Repeat size={11} /> ROTAR
+                    <Repeat size={11} /> ROTAR AMBOS
                   </button>
                 )}
 
