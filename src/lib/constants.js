@@ -158,3 +158,6 @@ export const btnDanger = {
   border: "none",
   cursor: "pointer",
 };
+
+export const TIMER_PORTABLE_URL =
+  "https://github.com/0800toblan/estadistik/releases/download/timer-v1.0.0/korfball-timer-portable.zip";

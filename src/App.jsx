@@ -18,6 +18,7 @@ import StatsView from "./views/StatsView";
 import FixtureGeneratorView from "./views/FixtureGeneratorView";
 import LeaguesView from "./views/LeaguesView";
 import UsersAdminView from "./views/UsersAdminView";
+import TvView from "./views/TvView";
 import {
   isSuperAdmin,
   SAVE_DELAY,
@@ -509,6 +510,19 @@ export default function App({
     userId,
     onOpenPrivacy: openPrivacy,
   };
+
+  const tvMatchId = new URLSearchParams(window.location.search).get("tv");
+  if (tvMatchId) {
+    return (
+      <TvView
+        db={db}
+        matchId={tvMatchId}
+        syncMatchRow={syncMatchRow}
+        syncStatRow={syncStatRow}
+        removeStatRow={removeStatRow}
+      />
+    );
+  }
 
   return (
     <div style={{ background: INK, minHeight: "100dvh", color: TEXT }}>
