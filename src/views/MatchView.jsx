@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Play,
   Pause,
@@ -15,14 +15,19 @@ import {
   Trash2,
   Unlock,
   Trophy,
-  ArrowUpDown,
   UserPlus,
   Maximize2,
   X,
+  Radio,
+  Link2,
+  User,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
+import { TIMER_STAGES, calcularEstadoTimer, esEtapaDeJuego, restanteDeEtapa } from "../lib/timer";
+import { mapearComandoATimerLocal } from "../lib/localTimerBridge";
 import BackBar from "../components/BackBar";
+import CourtBoard from "../components/CourtBoard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import {
@@ -45,6 +50,7 @@ import {
   SURFACE,
   ELEVATED,
   LINE,
+  LINE_SOFT,
   FLUOR,
   ON_FLUOR,
   MUTED,
@@ -94,6 +100,10 @@ import {
 export default function MatchView({
   db,
   commit,
+  syncMatchRow,
+  syncStatRow,
+  removeStatRow,
+  clearMatchStats,
   matchId,
   setView,
   canEdit,
@@ -103,6 +113,8 @@ export default function MatchView({
 }) {
   const match = db.matches.find((m) => m.id === matchId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetStatsOpen, setResetStatsOpen] = useState(false);
+  const [resettingStats, setResettingStats] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [dorsalTarget, setDorsalTarget] = useState(null);
@@ -110,19 +122,55 @@ export default function MatchView({
   const [vistaLog, setVistaLog] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
-  const [segundosNetos, setSegundosNetos] = useState(() => calcularSegundosActuales(match));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [timerBusy, setTimerBusy] = useState(false);
+  const [realtimeOk, setRealtimeOk] = useState(false);
+  const [localTimerEnabled, setLocalTimerEnabled] = useState(
+    () => window.localStorage?.getItem("estadistik_local_timer_enabled") === "1",
+  );
+  const [localTimerToken, setLocalTimerToken] = useState(
+    () => window.localStorage?.getItem("estadistik_local_timer_token") || "",
+  );
+  const [localTimerOk, setLocalTimerOk] = useState(false);
+  const localWsRef = useRef(null);
+  const planilleroRef = useRef(null);
   const [eventos, setEventos] = useState([]);
   const [cargandoEventos, setCargandoEventos] = useState(false);
+  const [planilleroInput, setPlanilleroInput] = useState("");
 
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const pendiente = match?.estado === "pendiente";
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
 
+  useEffect(() => {
+    setPlanilleroInput(match?.planillero_nombre || "");
+  }, [match?.id, match?.planillero_nombre]);
+
+  const planilleroTrim = planilleroInput.replace(/\s+/g, " ").trim();
+  const planilleroValido = planilleroTrim.split(" ").filter(Boolean).length >= 2;
+
+  const guardarPlanillero = (valor = planilleroInput) => {
+    if (!canEdit || finalized || !match) return;
+    const limpio = valor.replace(/\s+/g, " ").trim();
+    if (limpio === (match.planillero_nombre || "")) return;
+    commit((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === matchId ? { ...m, planillero_nombre: limpio || null } : m,
+      ),
+    }));
+  };
+
+  const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
   const periodo = Number(match?.periodo) || 1;
   const periodoEstado = estadoPeriodo(match);
   const basePeriodo = Number(match?.periodo_base_segundos) || 0;
-  const segundosPeriodo = Math.max(0, segundosNetos - basePeriodo);
+  const segundosPeriodo = esEtapaDeJuego(timerEstado.etapa) ? timerEstado.transcurridoSeg : 0;
+  const segundosNetos = esEtapaDeJuego(timerEstado.etapa)
+    ? basePeriodo + timerEstado.transcurridoSeg
+    : Number(match?.reloj_segundos) || 0;
   const periodoEnCurso = enCurso && periodoEstado === "en_curso";
   const primerTiempoFinalizado = enCurso && periodo === 1 && periodoEstado === "finalizado";
   const segundoTiempoFinalizado = enCurso && periodo === 2 && periodoEstado === "finalizado";
@@ -130,67 +178,267 @@ export default function MatchView({
     canEdit && !finalized && periodo === 1 && periodoEstado === "pendiente";
   const puedeIniciarSegundoTiempo = canEdit && primerTiempoFinalizado;
   const puedeReanudarSegundoTiempo = canEdit && segundoTiempoFinalizado;
-  const tiempoCumplido = segundosPeriodo >= SEGUNDOS_POR_TIEMPO;
+  const tiempoCumplido = esEtapaDeJuego(timerEstado.etapa) && timerEstado.restanteSeg === 0;
   const etiquetaPeriodo = primerTiempoFinalizado
     ? "ENTRETIEMPO"
     : `${periodoCorto(periodo)} · ${periodoLabel(periodo).toUpperCase()}`;
-  const estadoRelojTexto = pendiente
-    ? "SIN INICIAR"
-    : periodoEstado === "pendiente"
-      ? "POR INICIAR"
-      : periodoEnCurso
-        ? tiempoCumplido
-          ? "TIEMPO CUMPLIDO"
-          : match?.reloj_corriendo
-            ? "NETO ●"
-            : "PAUSADO"
-        : primerTiempoFinalizado
-          ? "ENTRETIEMPO"
-          : "FINALIZADO";
+  const estadoRelojTexto = timerEstado.timeoutActivo
+    ? "TIEMPO MUERTO"
+    : !esEtapaDeJuego(timerEstado.etapa)
+      ? timerEstado.corriendo
+        ? `${timerEstado.corto} ●`
+        : timerEstado.etiqueta
+      : pendiente
+        ? "SIN INICIAR"
+        : periodoEstado === "pendiente"
+          ? "POR INICIAR"
+          : periodoEnCurso
+            ? tiempoCumplido
+              ? "TIEMPO CUMPLIDO"
+              : timerEstado.corriendo
+                ? "NETO ●"
+                : "PAUSADO"
+            : primerTiempoFinalizado
+              ? "ENTRETIEMPO"
+              : "FINALIZADO";
 
   useEffect(() => {
-    setSegundosNetos(calcularSegundosActuales(match));
-    if (!match?.reloj_corriendo || match?.estado !== "en_curso") return;
+    setNowMs(Date.now());
+    if (!match?.reloj_corriendo && !match?.timeout_activo) return;
     const id = setInterval(() => {
-      setSegundosNetos(calcularSegundosActuales(match));
-    }, 1000);
+      setNowMs(Date.now());
+    }, 250);
     return () => clearInterval(id);
   }, [
     match?.id,
     match?.reloj_corriendo,
-    match?.reloj_segundos,
     match?.reloj_actualizado_en,
-    match?.estado,
+    match?.timeout_activo,
+    match?.timeout_inicio_en,
   ]);
 
-  // Al llegar a los 25 minutos netos del tiempo, el reloj se detiene solo.
+  // Sincronización en tiempo real entre múltiples planilleros y espectadores (PC + celular).
+  const refrescarPartidoEnVivo = useCallback(async () => {
+    if (!matchId) return;
+    const { data: matchRow } = await supabase
+      .from("matches")
+      .select("*")
+      .eq("id", matchId)
+      .maybeSingle();
+    if (matchRow) {
+      syncMatchRow?.(matchRow);
+      setNowMs(Date.now());
+    }
+    const { data: statsRows } = await supabase.from("stats").select("*").eq("partido_id", matchId);
+    if (Array.isArray(statsRows)) {
+      statsRows.forEach((row) => syncStatRow?.(row));
+    }
+  }, [matchId, syncMatchRow, syncStatRow]);
+
   useEffect(() => {
-    if (!periodoEnCurso || !match?.reloj_corriendo || !tiempoCumplido) return;
-    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
-    const isoAhora = new Date().toISOString();
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: limite,
-              reloj_corriendo: false,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(limite);
-    setToast(`Se cumplieron los 25 minutos del ${periodoLabel(periodo)}.`);
+    if (!matchId || typeof supabase?.channel !== "function") return;
+    const channel = supabase
+      .channel(`match-live-${matchId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "matches",
+          filter: `id=eq.${matchId}`,
+        },
+        (payload) => {
+          if (payload?.new) {
+            syncMatchRow?.(payload.new);
+            setNowMs(Date.now());
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "stats",
+          filter: `partido_id=eq.${matchId}`,
+        },
+        (payload) => {
+          if (payload?.eventType === "DELETE" && payload?.old?.id) {
+            removeStatRow?.(payload.old.id);
+          } else if (payload?.new) {
+            syncStatRow?.(payload.new);
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "match_events",
+          filter: `partido_id=eq.${matchId}`,
+        },
+        (payload) => {
+          const nuevo = payload?.new;
+          if (!nuevo?.id) return;
+          setEventos((prev) => (prev.some((e) => e.id === nuevo.id) ? prev : [nuevo, ...prev]));
+        },
+      )
+      .subscribe((status) => {
+        setRealtimeOk(status === "SUBSCRIBED");
+      });
+
+    const alVolver = () => {
+      if (document.visibilityState === "visible") refrescarPartidoEnVivo();
+    };
+    window.addEventListener("focus", refrescarPartidoEnVivo);
+    window.addEventListener("online", refrescarPartidoEnVivo);
+    document.addEventListener("visibilitychange", alVolver);
+
+    return () => {
+      setRealtimeOk(false);
+      window.removeEventListener("focus", refrescarPartidoEnVivo);
+      window.removeEventListener("online", refrescarPartidoEnVivo);
+      document.removeEventListener("visibilitychange", alVolver);
+      supabase.removeChannel(channel);
+    };
+  }, [matchId, syncMatchRow, syncStatRow, removeStatRow, refrescarPartidoEnVivo]);
+
+  // Respaldo de polling cada 5s si Realtime no está conectado (ej. WebSocket dormido en celular)
+  useEffect(() => {
+    if (!matchId || finalized || realtimeOk) return;
+    const id = setInterval(() => {
+      refrescarPartidoEnVivo();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [matchId, finalized, realtimeOk, refrescarPartidoEnVivo]);
+
+  // Puente opcional hacia KORFBALL TIMER local (ws://localhost:3000/ws)
+  useEffect(() => {
+    const token = localTimerToken.trim().toUpperCase();
+    window.localStorage?.setItem("estadistik_local_timer_enabled", localTimerEnabled ? "1" : "0");
+    window.localStorage?.setItem("estadistik_local_timer_token", token);
+
+    if (!localTimerEnabled || !token || typeof WebSocket === "undefined") {
+      setLocalTimerOk(false);
+      if (localWsRef.current) {
+        localWsRef.current.close();
+        localWsRef.current = null;
+      }
+      return;
+    }
+
+    let disposed = false;
+    const ws = new WebSocket("ws://localhost:3000/ws");
+    localWsRef.current = ws;
+
+    ws.onopen = () => {
+      if (disposed) {
+        ws.close();
+        return;
+      }
+      ws.send(JSON.stringify({ type: "REGISTER", role: "controller", token }));
+      setLocalTimerOk(true);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(String(event.data));
+        if (msg?.type === "ERROR" && msg?.code === "UNAUTHORIZED") {
+          setLocalTimerOk(false);
+          setToast("PIN de Timer Local (:3000) inválido.");
+        }
+      } catch {
+        // Ignorar mensajes malformados
+      }
+    };
+
+    ws.onclose = () => {
+      if (!disposed) setLocalTimerOk(false);
+      if (localWsRef.current === ws) localWsRef.current = null;
+    };
+
+    ws.onerror = () => {
+      ws.close();
+    };
+
+    return () => {
+      disposed = true;
+      setLocalTimerOk(false);
+      ws.close();
+      if (localWsRef.current === ws) localWsRef.current = null;
+    };
+  }, [localTimerEnabled, localTimerToken, setToast]);
+
+  const enviarALocalTimer = useCallback((command, payload = {}) => {
+    const ws = localWsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const localCmd = mapearComandoATimerLocal(command, payload);
+    if (localCmd) {
+      ws.send(JSON.stringify({ type: "COMMAND", command: localCmd }));
+    }
+  }, []);
+
+  const ejecutarComandoTimer = useCallback(
+    async (command, payload = {}, expectedVersionOverride = undefined) => {
+      if (!canEdit || finalized || !matchId) return null;
+      setTimerBusy(true);
+      try {
+        const expectedVersion =
+          expectedVersionOverride === undefined
+            ? Number(match?.timer_version) || 0
+            : expectedVersionOverride;
+        const { data, error } = await supabase.rpc("timer_command", {
+          p_match_id: matchId,
+          p_command: command,
+          p_payload: payload,
+          p_expected_version: expectedVersion,
+        });
+        if (error) {
+          console.error("timer_command:", error);
+          const msg =
+            error.code === "PGRST202" || error.code === "42883"
+              ? "Falta aplicar la migración 0013_timer_en_vivo.sql en Supabase."
+              : error.message || "No se pudo actualizar el timer.";
+          setToast(msg);
+          return null;
+        }
+        if (data?.server_now) {
+          setServerOffsetMs(new Date(data.server_now).getTime() - Date.now());
+        }
+        if (data?.match) {
+          syncMatchRow?.(data.match);
+          setNowMs(Date.now());
+        }
+        if (data?.conflict) {
+          setToast("Otro planillero actualizó el timer recién. Estado sincronizado.");
+          return data;
+        }
+        if (data?.ok === false && data?.reason === "TIMEOUT_ACTIVE") {
+          setToast("Hay un tiempo muerto activo. Cancelalo o esperá a que termine.");
+          return data;
+        }
+        enviarALocalTimer(command, payload);
+        return data;
+      } finally {
+        setTimerBusy(false);
+      }
+    },
+    [canEdit, finalized, matchId, match?.timer_version, syncMatchRow, setToast, enviarALocalTimer],
+  );
+
+  // Al llegar a 00:00 en la etapa actual mientras corre, el timer se pausa solo.
+  useEffect(() => {
+    if (!canEdit || !match?.reloj_corriendo || timerEstado.restanteSeg > 0) return;
+    ejecutarComandoTimer("PAUSE", {}, Number(match?.timer_version) || 0);
+    setToast(`Se cumplió el tiempo de ${timerEstado.etiqueta}.`);
   }, [
-    periodoEnCurso,
+    canEdit,
     match?.reloj_corriendo,
-    tiempoCumplido,
-    basePeriodo,
-    periodo,
-    matchId,
-    commit,
+    match?.timer_version,
+    timerEstado.restanteSeg,
+    timerEstado.etiqueta,
+    ejecutarComandoTimer,
     setToast,
   ]);
 
@@ -240,12 +488,10 @@ export default function MatchView({
     periodoOverride = null,
     segundoPeriodoOverride = null,
   }) => {
-    const seg = segOverride !== null ? segOverride : calcularSegundosActuales(match);
+    const seg = segOverride !== null ? segOverride : segundosNetos;
     const periodoEvento = periodoOverride !== null ? periodoOverride : Number(match.periodo) || 1;
     const segundoPeriodo =
-      segundoPeriodoOverride !== null
-        ? segundoPeriodoOverride
-        : Math.max(0, seg - (Number(match.periodo_base_segundos) || 0));
+      segundoPeriodoOverride !== null ? segundoPeriodoOverride : segundosPeriodo;
     const nuevo = {
       id: uid(),
       partido_id: matchId,
@@ -277,33 +523,31 @@ export default function MatchView({
     );
   }
 
-  const iniciarPrimerTiempo = () => {
+  const iniciarPrimerTiempo = async () => {
     if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
+    if (!planilleroValido) {
+      setToast("Ingresá nombre y apellido del planillero antes de iniciar el partido.");
+      planilleroRef.current?.focus();
+      return;
+    }
+    if (planilleroTrim !== (match?.planillero_nombre || "")) {
+      commit((prev) => ({
+        ...prev,
+        matches: prev.matches.map((m) =>
+          m.id === matchId ? { ...m, planillero_nombre: planilleroTrim } : m,
+        ),
+      }));
+    }
     const ahora = new Date();
-    const hh = String(ahora.getHours()).padStart(2, "0");
-    const mm = String(ahora.getMinutes()).padStart(2, "0");
-    const horaReal = `${hh}:${mm}`;
-    const isoAhora = ahora.toISOString();
+    const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              estado: "en_curso",
-              hora_inicio_real: m.hora_inicio_real || horaReal,
-              periodo: 1,
-              periodo_estado: "en_curso",
-              periodo_base_segundos: 0,
-              reloj_segundos: 0,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(0);
+    const setRes = await ejecutarComandoTimer("SET_STAGE", {
+      stage: "FIRST_HALF",
+      duration_seg: SEGUNDOS_POR_TIEMPO,
+    });
+    if (!setRes?.ok) return;
+    await ejecutarComandoTimer("PLAY", {}, setRes.match?.timer_version);
+
     registrarEvento({
       tipo: "INICIO",
       detalle: `Inicio del 1er tiempo (${horaReal} hs)`,
@@ -314,107 +558,66 @@ export default function MatchView({
     setToast(`1er tiempo iniciado a las ${horaReal} hs.`);
   };
 
-  const toggleReloj = () => {
-    if (!canEdit || !periodoEnCurso) return;
-    const actual = calcularSegundosActuales(match);
-    const segundosActualesPeriodo = Math.max(0, actual - basePeriodo);
-    if (!match.reloj_corriendo && segundosActualesPeriodo >= SEGUNDOS_POR_TIEMPO) {
-      setToast(`El ${periodoLabel(periodo)} ya está completo. Finalizalo para continuar.`);
+  const toggleReloj = async () => {
+    if (!canEdit || finalized) return;
+    if (timerEstado.timeoutActivo) {
+      setToast("Hay un tiempo muerto activo. Cancelalo o esperá a que termine.");
       return;
     }
-    const proximoEstado = !match.reloj_corriendo;
-    const isoAhora = new Date().toISOString();
-
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: actual,
-              reloj_corriendo: proximoEstado,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
+    if (!timerEstado.corriendo && timerEstado.restanteSeg <= 0) {
+      setToast(`${timerEstado.etiqueta} en 00:00. Cambiá de etapa o reiniciá el timer.`);
+      return;
+    }
+    await ejecutarComandoTimer(timerEstado.corriendo ? "PAUSE" : "PLAY");
   };
 
-  const sumarTiempoReloj = (deltaSegundos) => {
-    if (!canEdit || !periodoEnCurso) return;
-    const actual = calcularSegundosActuales(match);
-    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
-    const nuevoTotal = Math.max(basePeriodo, Math.min(limite, actual + deltaSegundos));
-    const isoAhora = new Date().toISOString();
-
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: nuevoTotal,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(nuevoTotal);
+  const sumarTiempoReloj = async (deltaRestanteSeg) => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("ADD_SECONDS", { delta: deltaRestanteSeg });
   };
 
-  const finalizarPrimerTiempo = () => {
+  const cambiarEtapaTimer = async (stage, durationSeg) => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("SET_STAGE", { stage, duration_seg: durationSeg });
+  };
+
+  const reiniciarEtapaTimer = async () => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("RESET_STAGE");
+  };
+
+  const cancelarTiempoMuerto = async () => {
+    if (!canEdit || finalized || !timerEstado.timeoutActivo) return;
+    await ejecutarComandoTimer("CANCEL_TIMEOUT");
+  };
+
+  const finalizarPrimerTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "en_curso") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const segPer = segundosPeriodo;
+    const res = await ejecutarComandoTimer("SET_STAGE", { stage: "HALFTIME", duration_seg: 300 });
+    if (!res?.ok) return;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: actual,
-              reloj_corriendo: false,
-              reloj_actualizado_en: isoAhora,
-              periodo_estado: "finalizado",
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "FIN_1T",
       detalle: "Fin del 1er tiempo",
       segOverride: actual,
       periodoOverride: 1,
-      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+      segundoPeriodoOverride: segPer,
     });
-    setToast("1er tiempo finalizado. Cuando corresponda, iniciá el 2do tiempo.");
+    setToast("1er tiempo finalizado. Entretiempo (05:00) listo.");
   };
 
-  const iniciarSegundoTiempo = () => {
+  const iniciarSegundoTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "finalizado") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const setRes = await ejecutarComandoTimer("SET_STAGE", {
+      stage: "SECOND_HALF",
+      duration_seg: SEGUNDOS_POR_TIEMPO,
+    });
+    if (!setRes?.ok) return;
+    await ejecutarComandoTimer("PLAY", {}, setRes.match?.timer_version);
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              periodo: 2,
-              periodo_estado: "en_curso",
-              periodo_base_segundos: actual,
-              reloj_segundos: actual,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "INICIO_2T",
       detalle: "Inicio del 2do tiempo",
@@ -425,32 +628,19 @@ export default function MatchView({
     setToast("2do tiempo iniciado.");
   };
 
-  const reanudarSegundoTiempo = () => {
+  const reanudarSegundoTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 2 || periodoEstado !== "finalizado") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const segPer = segundosPeriodo;
+    const res = await ejecutarComandoTimer("PLAY");
+    if (!res?.ok) return;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              periodo_estado: "en_curso",
-              reloj_segundos: actual,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "REANUDACION_2T",
       detalle: "Reanudación del 2do tiempo",
       segOverride: actual,
       periodoOverride: 2,
-      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+      segundoPeriodoOverride: segPer,
     });
     setToast("2do tiempo reanudado.");
   };
@@ -465,8 +655,8 @@ export default function MatchView({
       return;
     }
 
-    const seg = calcularSegundosActuales(match);
-    const segundoPeriodo = Math.max(0, seg - basePeriodo);
+    const seg = segundosNetos;
+    const segundoPeriodo = segundosPeriodo;
     const ok = await registrarEvento({
       equipoId: teamId,
       tipo: "MINUTO",
@@ -477,25 +667,9 @@ export default function MatchView({
     });
     if (!ok) return;
 
-    if (match.reloj_corriendo) {
-      const isoAhora = new Date().toISOString();
-      commit((prev) => ({
-        ...prev,
-        matches: prev.matches.map((m) =>
-          m.id === matchId
-            ? {
-                ...m,
-                reloj_segundos: seg,
-                reloj_corriendo: false,
-                reloj_actualizado_en: isoAhora,
-              }
-            : m,
-        ),
-      }));
-      setSegundosNetos(seg);
-    }
+    await ejecutarComandoTimer("START_TIMEOUT", { equipo_id: teamId, duration_seg: 60 });
     setToast(
-      `Minuto solicitado por ${teamName(db, teamId)} (${usados + 1}/${MINUTOS_POR_EQUIPO}) en el ${periodoLabel(periodo)}. Reloj en pausa.`,
+      `Minuto solicitado por ${teamName(db, teamId)} (${usados + 1}/${MINUTOS_POR_EQUIPO}). Timer de 60s en marcha.`,
     );
   };
 
@@ -731,19 +905,19 @@ export default function MatchView({
     });
   };
 
-  const rotarZonas = (teamId) => {
+  const rotarZonas = () => {
     if (finalized) return;
     commit((prev) => ({
       ...prev,
       stats: prev.stats.map((st) => {
         if (st.partido_id !== matchId || !st.en_cancha) return st;
-        if (prev.players.find((x) => x.id === st.jugador_id)?.equipo_id !== teamId) return st;
         return {
           ...st,
           zona: st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona,
         };
       }),
     }));
+    setToast("Rotación de zonas aplicada a ambos equipos (Ataque ⇄ Defensa).");
   };
 
   const moverZona = (jugadorId) => {
@@ -823,7 +997,7 @@ export default function MatchView({
           : m,
       ),
     }));
-    setSegundosNetos(segFinal);
+    enviarALocalTimer("PAUSE");
     setConfirmOpen(false);
     setFullscreen(false);
   };
@@ -837,6 +1011,35 @@ export default function MatchView({
       ...prev,
       matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)),
     }));
+  };
+
+  const reestablecerEstadisticas = async () => {
+    if (!gestionaLiga || !matchId || resettingStats) return;
+    setResettingStats(true);
+    try {
+      const { data, error } = await supabase.rpc("reset_match_stats", {
+        p_match_id: matchId,
+      });
+      if (error) {
+        console.error("reset_match_stats:", error);
+        const msg =
+          error.code === "PGRST202" || error.code === "42883"
+            ? "Falta aplicar la migración 0016_reset_estadisticas_partido.sql en Supabase."
+            : error.message || "No se pudieron reestablecer las estadísticas.";
+        setToast(msg);
+        return;
+      }
+      if (data?.match) syncMatchRow?.(data.match);
+      clearMatchStats?.(matchId);
+      setEventos([]);
+      enviarALocalTimer("SET_STAGE", { stage: "WARMUP" });
+      enviarALocalTimer("RESET_STAGE");
+      setResetStatsOpen(false);
+      setFullscreen(false);
+      setToast("Partido reestablecido a cero.");
+    } finally {
+      setResettingStats(false);
+    }
   };
 
   const abrirPlanillaCompleta = () => {
@@ -1045,6 +1248,11 @@ export default function MatchView({
               <MapPin size={12} /> {match.lugar}
             </span>
           )}
+          {match.planillero_nombre && (
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <User size={12} /> PLANILLERO: {match.planillero_nombre}
+            </span>
+          )}
         </div>
         <div
           style={{
@@ -1116,12 +1324,86 @@ export default function MatchView({
         </div>
       </div>
 
-      {/* PANEL DE RELOJ POR TIEMPOS, MINUTOS Y CONTROLES */}
+      {canEdit && !finalized && (
+        <div
+          style={{
+            marginBottom: 12,
+            border: `1px solid ${!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : LINE}`,
+            background: !planilleroValido && puedeIniciarPrimerTiempo ? AMBER_BG : SURFACE,
+            padding: "10px 14px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <User
+              size={14}
+              color={!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : ACCENT_TEXT}
+            />
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: "0.06em",
+                color: TEXT,
+              }}
+            >
+              PLANILLERO (NOMBRE Y APELLIDO)
+            </span>
+            <span
+              className="font-mono-tech"
+              style={{
+                fontSize: 10,
+                fontWeight: 800,
+                padding: "2px 6px",
+                border: `1px solid ${planilleroValido ? ACCENT_LINE : GOLD}`,
+                color: planilleroValido ? ACCENT_TEXT : GOLD,
+                background: planilleroValido ? ACCENT_SOFT : GOLD_SOFT,
+              }}
+            >
+              {planilleroValido ? "LISTO" : "OBLIGATORIO PARA INICIAR"}
+            </span>
+          </div>
+
+          <input
+            ref={planilleroRef}
+            type="text"
+            value={planilleroInput}
+            onChange={(e) => setPlanilleroInput(e.target.value)}
+            onBlur={() => guardarPlanillero()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Ej: Juan Pérez"
+            aria-label="Nombre y apellido del planillero"
+            style={{
+              flex: "1 1 240px",
+              maxWidth: 360,
+              minHeight: 40,
+              padding: "8px 12px",
+              fontSize: 14,
+              fontWeight: 600,
+              background: INK,
+              color: TEXT,
+              border: `1px solid ${planilleroValido ? ACCENT_LINE : LINE}`,
+              outline: "none",
+            }}
+          />
+        </div>
+      )}
+
+      {/* PANEL DE TIMER EN VIVO, ETAPAS, MINUTOS Y CONTROLES */}
       <div
         className="live-clock-panel"
         style={{
           marginBottom: 16,
-          border: `1px solid ${periodoEnCurso ? ACCENT_LINE : LINE}`,
+          border: `1px solid ${timerEstado.timeoutActivo ? GOLD : periodoEnCurso || timerEstado.corriendo ? ACCENT_LINE : LINE}`,
           background: SURFACE,
           padding: "12px 16px",
         }}
@@ -1135,10 +1417,10 @@ export default function MatchView({
             gap: 12,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <div
               style={{
-                border: `1px solid ${LINE}`,
+                border: `1px solid ${timerEstado.timeoutActivo ? GOLD : LINE}`,
                 background: INK,
                 padding: "6px 14px",
                 display: "flex",
@@ -1146,24 +1428,37 @@ export default function MatchView({
                 gap: 8,
               }}
             >
-              <Clock size={16} color={match.reloj_corriendo ? ACCENT_TEXT : MUTED} />
+              <Clock
+                size={16}
+                color={
+                  timerEstado.timeoutActivo ? GOLD : timerEstado.corriendo ? ACCENT_TEXT : MUTED
+                }
+              />
               <span
                 className="font-mono-tech tabular-nums"
                 style={{
                   fontSize: 26,
                   fontWeight: 900,
-                  color: match.reloj_corriendo ? ACCENT_TEXT : TEXT,
+                  color: timerEstado.timeoutActivo
+                    ? GOLD
+                    : timerEstado.corriendo
+                      ? ACCENT_TEXT
+                      : TEXT,
                   lineHeight: 1,
                 }}
               >
-                {fmtRelojNeto(segundosPeriodo)}
+                {fmtRelojNeto(
+                  timerEstado.timeoutActivo
+                    ? timerEstado.timeoutRestanteSeg
+                    : timerEstado.restanteSeg,
+                )}
               </span>
               <span
                 className="font-mono-tech"
                 style={{
                   fontSize: 10,
                   fontWeight: 700,
-                  color: match.reloj_corriendo ? ACCENT_TEXT : GOLD,
+                  color: timerEstado.corriendo ? ACCENT_TEXT : GOLD,
                 }}
               >
                 {estadoRelojTexto}
@@ -1180,14 +1475,36 @@ export default function MatchView({
                 border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
               }}
             >
-              {etiquetaPeriodo}
+              {timerEstado.etiqueta}
             </span>
 
+            {esEtapaDeJuego(timerEstado.etapa) && (
+              <span
+                className="clock-meta font-mono-tech tabular-nums"
+                style={{ fontSize: 10, color: MUTED }}
+              >
+                NETO {fmtRelojNeto(segundosPeriodo)} · ACUM. {fmtRelojNeto(segundosNetos)}
+              </span>
+            )}
+
             <span
-              className="clock-meta font-mono-tech tabular-nums"
-              style={{ fontSize: 10, color: MUTED }}
+              className="clock-meta font-mono-tech"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                fontSize: 10,
+                fontWeight: 700,
+                color: realtimeOk ? ACCENT_TEXT : MUTED,
+              }}
+              title={
+                timerEstado.actualizadoPor
+                  ? `Último cambio: ${timerEstado.actualizadoPor}`
+                  : "Sincronización en tiempo real"
+              }
             >
-              ACUM. {fmtRelojNeto(segundosNetos)}
+              <Radio size={11} />
+              {realtimeOk ? "SYNC VIVO" : "CONECTANDO"}
             </span>
 
             {match.hora_inicio_real && (
@@ -1202,127 +1519,179 @@ export default function MatchView({
               className="live-clock-controls"
               style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
             >
+              {timerEstado.timeoutActivo ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={cancelarTiempoMuerto}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: WARNING_BG,
+                    color: GOLD,
+                    border: `1px solid ${GOLD}`,
+                  }}
+                >
+                  CANCELAR TIEMPO MUERTO
+                  {timerEstado.timeoutEquipoId
+                    ? ` (${teamName(db, timerEstado.timeoutEquipoId)})`
+                    : ""}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={toggleReloj}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: timerEstado.corriendo ? WARNING_BG : FLUOR,
+                    color: timerEstado.corriendo ? GOLD : ON_FLUOR,
+                    border: `1px solid ${timerEstado.corriendo ? GOLD : LINE}`,
+                  }}
+                >
+                  {timerEstado.corriendo ? (
+                    <>
+                      <Pause size={14} /> PAUSAR
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} />{" "}
+                      {timerEstado.etapa === "WARMUP" ? "PLAY TIMER" : "REANUDAR"}
+                    </>
+                  )}
+                </button>
+              )}
+
+              {[
+                { label: "+1m", seg: 60 },
+                { label: "+5m", seg: 300 },
+                { label: "+10m", seg: 600 },
+                { label: "+10s", seg: 10 },
+                { label: "-10s", seg: -10 },
+              ].map((adj) => (
+                <button
+                  key={adj.label}
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={() => sumarTiempoReloj(adj.seg)}
+                  className="font-mono-tech tabular-nums"
+                  style={{
+                    padding: "8px 9px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background: INK,
+                    color: TEXT,
+                    border: `1px solid ${LINE}`,
+                    cursor: timerBusy ? "wait" : "pointer",
+                  }}
+                >
+                  {adj.label}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={timerBusy}
+                onClick={reiniciarEtapaTimer}
+                title="Reiniciar etapa actual del timer"
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "8px 9px",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  background: INK,
+                  color: MUTED,
+                  border: `1px solid ${LINE}`,
+                  cursor: timerBusy ? "wait" : "pointer",
+                }}
+              >
+                <RotateCcw size={13} />
+              </button>
+
               {puedeIniciarPrimerTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={iniciarPrimerTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> INICIAR 1ER TIEMPO
                 </button>
-              ) : periodoEnCurso ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={toggleReloj}
-                    className="font-mono-tech"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      padding: "8px 12px",
-                      fontSize: 11,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      background: match.reloj_corriendo ? WARNING_BG : FLUOR,
-                      color: match.reloj_corriendo ? GOLD : ON_FLUOR,
-                      border: `1px solid ${match.reloj_corriendo ? GOLD : LINE}`,
-                    }}
-                  >
-                    {match.reloj_corriendo ? (
-                      <>
-                        <Pause size={14} /> PARAR RELOJ
-                      </>
-                    ) : (
-                      <>
-                        <Play size={14} /> REANUDAR
-                      </>
-                    )}
-                  </button>
-
-                  {[
-                    { label: "+1m", seg: 60 },
-                    { label: "+1s", seg: 1 },
-                    { label: "+5s", seg: 5 },
-                    { label: "+10s", seg: 10 },
-                  ].map((adj) => (
-                    <button
-                      key={adj.label}
-                      type="button"
-                      onClick={() => sumarTiempoReloj(adj.seg)}
-                      className="font-mono-tech tabular-nums"
-                      style={{
-                        padding: "8px 9px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        background: INK,
-                        color: TEXT,
-                        border: `1px solid ${LINE}`,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {adj.label}
-                    </button>
-                  ))}
-
-                  {periodo === 1 ? (
-                    <button
-                      type="button"
-                      onClick={finalizarPrimerTiempo}
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "8px 12px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                        background: GOLD_SOFT,
-                        color: GOLD,
-                        border: `1px solid ${GOLD}`,
-                      }}
-                    >
-                      FINALIZAR 1ER TIEMPO
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmOpen(true)}
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "8px 12px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                        background: DANGER_BG,
-                        color: RED,
-                        border: `1px solid ${RED}`,
-                      }}
-                    >
-                      FINALIZAR 2DO TIEMPO
-                    </button>
-                  )}
-                </>
+              ) : periodoEnCurso && periodo === 1 ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={finalizarPrimerTiempo}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: GOLD_SOFT,
+                    color: GOLD,
+                    border: `1px solid ${GOLD}`,
+                  }}
+                >
+                  FINALIZAR 1ER TIEMPO
+                </button>
+              ) : periodoEnCurso && periodo === 2 ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={() => setConfirmOpen(true)}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: DANGER_BG,
+                    color: RED,
+                    border: `1px solid ${RED}`,
+                  }}
+                >
+                  FINALIZAR 2DO TIEMPO
+                </button>
               ) : puedeIniciarSegundoTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={iniciarSegundoTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> INICIAR 2DO TIEMPO
@@ -1330,13 +1699,14 @@ export default function MatchView({
               ) : puedeReanudarSegundoTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={reanudarSegundoTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> REANUDAR 2DO TIEMPO
@@ -1345,6 +1715,102 @@ export default function MatchView({
             </div>
           )}
         </div>
+
+        {canEdit && !finalized && (
+          <div
+            style={{
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: `1px solid ${LINE}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span
+                className="font-mono-tech"
+                style={{ fontSize: 10, fontWeight: 800, color: MUTED, letterSpacing: "0.06em" }}
+              >
+                ETAPA TIMER:
+              </span>
+              {TIMER_STAGES.map((st) => {
+                const active = timerEstado.etapa === st.id;
+                const remStage = active ? timerEstado.restanteSeg : restanteDeEtapa(match, st.id);
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
+                    className="font-mono-tech tabular-nums"
+                    style={{
+                      padding: "5px 9px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: active ? FLUOR : INK,
+                      color: active ? ON_FLUOR : MUTED,
+                      border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                    }}
+                  >
+                    {st.short} · {fmtRelojNeto(remStage)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <Link2 size={12} color={localTimerOk ? ACCENT_TEXT : MUTED} />
+              <span
+                className="font-mono-tech"
+                style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
+              >
+                TIMER LOCAL :3000
+              </span>
+              <input
+                type="text"
+                value={localTimerToken}
+                onChange={(e) => setLocalTimerToken(e.target.value)}
+                placeholder="PIN (ej: 5E12BF)"
+                aria-label="PIN de Korfball Timer local"
+                className="font-mono-tech"
+                style={{
+                  width: 112,
+                  padding: "4px 8px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  background: INK,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setLocalTimerEnabled((v) => !v)}
+                className="font-mono-tech"
+                style={{
+                  padding: "5px 9px",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  background: localTimerOk ? FLUOR : localTimerEnabled ? WARNING_BG : INK,
+                  color: localTimerOk ? ON_FLUOR : localTimerEnabled ? GOLD : MUTED,
+                  border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
+                }}
+              >
+                {localTimerOk
+                  ? "ESPEJO ACTIVO"
+                  : localTimerEnabled
+                    ? "SIN CONEXIÓN :3000"
+                    : "CONECTAR"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {canEdit && !finalized && periodoEnCurso && (
           <div
@@ -1612,7 +2078,7 @@ export default function MatchView({
             </div>
           )}
 
-          <div className="team-tabs" role="tablist">
+          <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             {[
               ["a", match.equipo_a_id, COLOR_A],
               ["b", match.equipo_b_id, COLOR_B],
@@ -1645,60 +2111,41 @@ export default function MatchView({
             ))}
           </div>
 
-          <div className="live-team-grid grid gap-6 lg:grid-cols-2" style={{ alignItems: "start" }}>
-            <div className="team-panel" data-active={tab === "a"}>
-              <LiveTeamPanel
-                db={db}
-                match={match}
-                teamId={match.equipo_a_id}
-                equipoKey="a"
-                color={COLOR_A}
-                readOnly={finalized || !canEdit}
-                canAddPlayers={canEdit}
-                isAdmin={gestionaLiga}
-                getStat={getStat}
-                bump={bump}
-                entrar={entrar}
-                mandarABanca={mandarABanca}
-                revertirExpulsion={revertirExpulsion}
-                ajustarCambios={ajustarCambios}
-                onEditDorsal={setDorsalTarget}
-                setView={setView}
-                setToast={setToast}
-                rotarZonas={rotarZonas}
-                moverZona={moverZona}
-                setSexo={setSexo}
-              />
-            </div>
-            <div className="team-panel" data-active={tab === "b"}>
-              <LiveTeamPanel
-                db={db}
-                match={match}
-                teamId={match.equipo_b_id}
-                equipoKey="b"
-                color={COLOR_B}
-                readOnly={finalized || !canEdit}
-                canAddPlayers={canEdit}
-                isAdmin={gestionaLiga}
-                getStat={getStat}
-                bump={bump}
-                entrar={entrar}
-                mandarABanca={mandarABanca}
-                revertirExpulsion={revertirExpulsion}
-                ajustarCambios={ajustarCambios}
-                onEditDorsal={setDorsalTarget}
-                setView={setView}
-                setToast={setToast}
-                rotarZonas={rotarZonas}
-                moverZona={moverZona}
-                setSexo={setSexo}
-              />
-            </div>
-          </div>
+          <LiveTeamPanel
+            key={tab === "a" ? match.equipo_a_id : match.equipo_b_id}
+            db={db}
+            match={match}
+            teamId={tab === "a" ? match.equipo_a_id : match.equipo_b_id}
+            equipoKey={tab}
+            color={tab === "a" ? COLOR_A : COLOR_B}
+            readOnly={finalized || !canEdit}
+            canAddPlayers={canEdit}
+            isAdmin={gestionaLiga}
+            getStat={getStat}
+            bump={bump}
+            entrar={entrar}
+            mandarABanca={mandarABanca}
+            revertirExpulsion={revertirExpulsion}
+            ajustarCambios={ajustarCambios}
+            onEditDorsal={setDorsalTarget}
+            setView={setView}
+            setToast={setToast}
+            rotarZonas={rotarZonas}
+            moverZona={moverZona}
+            setSexo={setSexo}
+          />
         </>
       )}
 
-      <div style={{ marginTop: 32, display: "flex", justifyContent: "center" }}>
+      <div
+        style={{
+          marginTop: 32,
+          display: "flex",
+          justifyContent: "center",
+          gap: 12,
+          flexWrap: "wrap",
+        }}
+      >
         {!canEdit ? null : finalized ? (
           gestionaLiga ? (
             <button
@@ -1731,7 +2178,59 @@ export default function MatchView({
             <Trophy size={16} /> Finalizar partido
           </button>
         ) : null}
+
+        {gestionaLiga && (
+          <button
+            type="button"
+            onClick={() => setResetStatsOpen(true)}
+            style={{
+              ...btnGhost,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "12px 20px",
+              color: RED,
+              borderColor: RED,
+            }}
+          >
+            <RotateCcw size={16} /> Reestablecer partido
+          </button>
+        )}
       </div>
+
+      {resetStatsOpen && gestionaLiga && (
+        <Modal onClose={() => !resettingStats && setResetStatsOpen(false)}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            ¿Reestablecer partido?
+          </h3>
+          <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
+            Todo el partido volverá a cero: se borrarán las estadísticas de jugadores, el minuto a
+            minuto, los cambios, el marcador (0 - 0) y el reloj, quedando nuevamente en estado
+            pendiente. Esta acción no se puede deshacer.
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <button
+              type="button"
+              disabled={resettingStats}
+              onClick={() => setResetStatsOpen(false)}
+              style={btnGhost}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={resettingStats}
+              onClick={reestablecerEstadisticas}
+              style={btnDanger}
+            >
+              {resettingStats ? "Reestableciendo..." : "Sí, reestablecer"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {confirmOpen && (
         <Modal onClose={() => setConfirmOpen(false)}>
@@ -1821,108 +2320,6 @@ function Tarjetas({ s }) {
   );
 }
 
-function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, atenuado }) {
-  const dorsal = s.dorsal ?? p.numero;
-  const cambiado = s.dorsal != null && String(s.dorsal) !== String(p.numero);
-  const badge = {
-    display: "flex",
-    height: 34,
-    minWidth: 38,
-    padding: "0 6px",
-    flexShrink: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    boxSizing: "border-box",
-    background: selected ? FLUOR : INK,
-    color: selected ? ON_FLUOR : color.text,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 14,
-    fontWeight: 800,
-    border: cambiado ? `1px solid ${GOLD}` : `1px solid ${LINE}`,
-  };
-  return (
-    <div
-      onClick={onSelect}
-      tabIndex={onSelect ? 0 : undefined}
-      onKeyDown={
-        onSelect
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect();
-              }
-            }
-          : undefined
-      }
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        minWidth: 0,
-        padding: "7px 8px",
-        boxSizing: "border-box",
-        cursor: onSelect ? "pointer" : "default",
-        opacity: atenuado ? 0.65 : 1,
-        border: selected ? `1px solid ${ACCENT_LINE}` : `1px solid ${LINE}`,
-        background: selected ? ELEVATED : INK,
-      }}
-    >
-      {onEditDorsal ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEditDorsal(p);
-          }}
-          title="Cambiar el dorsal solo en este partido"
-          aria-label={`Dorsal de ${verNombre(p.nombre)}: tocar para cambiarlo`}
-          style={{ ...badge, cursor: "pointer" }}
-        >
-          {dorsal ?? "–"}
-        </button>
-      ) : (
-        <span style={badge}>{dorsal ?? "–"}</span>
-      )}
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <p
-          style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            fontSize: 14,
-            fontWeight: 700,
-            color: TEXT,
-          }}
-        >
-          {SEXO[p.sexo] && (
-            <span
-              aria-label={SEXO[p.sexo].nombre}
-              style={{ marginRight: 5, color: SEXO[p.sexo].color, fontWeight: 800 }}
-            >
-              {SEXO[p.sexo].sim}
-            </span>
-          )}
-          {verNombre(p.nombre)}
-          <Tarjetas s={s} />
-        </p>
-        <p
-          className="font-mono-tech tabular-nums"
-          style={{
-            overflowWrap: "anywhere",
-            fontSize: 11,
-            lineHeight: 1.35,
-            color: MUTED,
-          }}
-        >
-          {cambiado ? `hab. ${p.numero ?? "–"} · ` : ""}
-          {resumenStats(s)}
-        </p>
-      </div>
-      {right}
-    </div>
-  );
-}
-
 function LiveTeamPanel({
   db,
   match,
@@ -1950,6 +2347,8 @@ function LiveTeamPanel({
   const [entraId, setEntraId] = useState(null);
   const [cambioPendiente, setCambioPendiente] = useState(null);
   const [verTodos, setVerTodos] = useState(false);
+  const [showCotas, setShowCotas] = useState(false);
+  const [mobileGenderTab, setMobileGenderTab] = useState("varon");
 
   const players = db.players.filter((p) => p.equipo_id === teamId).sort(porGenero);
   const info = players.map((p) => ({
@@ -2026,107 +2425,38 @@ function LiveTeamPanel({
     }
   };
 
+  const entrarAZona = (x, zona) => {
+    const listaZona = zona === "ataque" ? ataque : defensa;
+    if (enCancha.length >= EN_CANCHA) {
+      pedirEntrada(x);
+      return;
+    }
+    if (listaZona.length >= POR_ZONA) {
+      setToast?.(
+        `Cupo completo en ${zona === "ataque" ? "Ataque" : "Defensa"} (${POR_ZONA}/${POR_ZONA}).`,
+      );
+      return;
+    }
+    if (x.p.sexo && listaZona.filter((item) => item.p.sexo === x.p.sexo).length >= POR_SEXO) {
+      setToast?.(
+        `Ya hay ${POR_SEXO} ${x.p.sexo === "varon" ? "varones" : "mujeres"} en ${zona === "ataque" ? "Ataque" : "Defensa"}.`,
+      );
+      return;
+    }
+    entrar(x.p.id, null, zona, false);
+    setSelId(x.p.id);
+  };
+
   const chico = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    height: 30,
-    width: 30,
+    height: 28,
+    width: 28,
     border: `1px solid ${LINE}`,
     background: SURFACE,
     color: TEXT,
     cursor: "pointer",
-  };
-
-  const filaEnCancha = (x) => (
-    <FilaJugador
-      key={x.p.id}
-      p={x.p}
-      s={x.s}
-      color={color}
-      selected={sel?.p.id === x.p.id}
-      onSelect={readOnly ? undefined : () => setSelId(sel?.p.id === x.p.id ? null : x.p.id)}
-      onEditDorsal={readOnly ? undefined : onEditDorsal}
-      right={
-        readOnly ? null : (
-          <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-            <button
-              type="button"
-              aria-label={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"} a ${verNombre(x.p.nombre)}`}
-              title={`Pasar a ${x.s.zona === "ataque" ? "defensa" : "ataque"}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                moverZona(x.p.id);
-              }}
-              style={chico}
-            >
-              <ArrowUpDown size={14} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Cambiar a ${verNombre(x.p.nombre)}`}
-              title="Enviar a la banca y pedir reemplazo"
-              onClick={(e) => {
-                e.stopPropagation();
-                iniciarCambio(x);
-              }}
-              className="font-mono-tech"
-              style={{
-                height: 30,
-                padding: "0 8px",
-                border: `1px solid ${LINE}`,
-                background: ELEVATED,
-                color: ACCENT_TEXT,
-                fontSize: 10,
-                fontWeight: 800,
-                textTransform: "uppercase",
-                cursor: "pointer",
-              }}
-            >
-              CAMBIO
-            </button>
-          </span>
-        )
-      }
-    />
-  );
-
-  const bloque = (titulo, lista, conTope = true) => {
-    const v = lista.filter((x) => x.p.sexo === "varon").length;
-    const m = lista.filter((x) => x.p.sexo === "mujer").length;
-    const completo = lista.length === POR_ZONA && v === POR_SEXO && m === POR_SEXO;
-    const excedido = lista.length > POR_ZONA || v > POR_SEXO || m > POR_SEXO;
-    return (
-      <div key={titulo} style={{ minWidth: 0 }}>
-        <p
-          className="font-mono-tech tabular-nums"
-          style={{
-            margin: "2px 2px 6px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: "0.06em",
-            textTransform: "uppercase",
-            color: MUTED,
-          }}
-        >
-          <span>
-            {titulo}
-            {conTope ? ` (${lista.length}/${POR_ZONA})` : ""}
-          </span>
-          {conTope && (
-            <span style={{ color: excedido ? RED : completo ? ACCENT_TEXT : MUTED }}>
-              {SEXO.varon.sim} {v}/{POR_SEXO} · {SEXO.mujer.sim} {m}/{POR_SEXO}
-            </span>
-          )}
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-          {lista.map(filaEnCancha)}
-        </div>
-      </div>
-    );
   };
 
   const entraJugador = entraId ? players.find((p) => p.id === entraId) : null;
@@ -2142,138 +2472,264 @@ function LiveTeamPanel({
     ? suplentesHabilitados
     : suplentesHabilitados.filter(mismoSexoCambio);
 
-  return (
-    <div style={{ minWidth: 0, border: `1px solid ${LINE}`, background: SURFACE }}>
+  const atqV = ataque.filter((x) => x.p.sexo === "varon").length;
+  const atqM = ataque.filter((x) => x.p.sexo === "mujer").length;
+  const defV = defensa.filter((x) => x.p.sexo === "varon").length;
+  const defM = defensa.filter((x) => x.p.sexo === "mujer").length;
+
+  const renderRosterRow = (x) => {
+    const inCourt = x.s.en_cancha;
+    const isSel = sel?.p.id === x.p.id;
+    const expulsado = !inCourt && estaExpulsado(x.s);
+    const dorsal = dorsalDe(x);
+    const zonaShort = x.s.zona === "ataque" ? "ATQ" : x.s.zona === "defensa" ? "DEF" : "CANC";
+    const statsText = resumenStats(x.s);
+
+    return (
       <div
-        style={{ borderBottom: `1px solid ${LINE}`, padding: "12px 14px", background: color.bg }}
+        key={x.p.id}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 6,
+          padding: "7px 8px",
+          border: `1px solid ${isSel ? ACCENT_LINE : LINE_SOFT}`,
+          background: isSel ? ACCENT_SOFT : INK,
+          opacity: expulsado ? 0.65 : 1,
+        }}
       >
         <div
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
-        >
-          <h3
-            className="font-display"
-            style={{
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              fontSize: 18,
-              fontWeight: 900,
-              textTransform: "uppercase",
-              color: color.text,
-            }}
-          >
-            {teamName(db, teamId)}
-          </h3>
-          <span
-            className="font-mono-tech tabular-nums"
-            style={{
-              flexShrink: 0,
-              fontSize: 11,
-              fontWeight: 700,
-              color: enCancha.length < EN_CANCHA && enCancha.length > 0 ? GOLD : color.text,
-            }}
-          >
-            CANCHA {enCancha.length}/{EN_CANCHA}
-          </span>
-        </div>
-        <div
-          className="font-mono-tech tabular-nums"
+          onClick={
+            !readOnly && inCourt ? () => setSelId(sel?.p.id === x.p.id ? null : x.p.id) : undefined
+          }
           style={{
-            marginTop: 8,
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 8,
-            fontSize: 11,
-            color: TEXT,
+            gap: 6,
+            minWidth: 0,
+            flex: 1,
+            cursor: !readOnly && inCourt ? "pointer" : "default",
           }}
         >
-          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            CAMBIOS{" "}
-            <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
-              {cambios}/{MAX_CAMBIOS}
-            </strong>
-            {!readOnly && (
+          {!readOnly && onEditDorsal ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditDorsal(x.p);
+              }}
+              title="Cambiar dorsal solo para este partido"
+              className="font-mono-tech"
+              style={{
+                minWidth: 28,
+                height: 24,
+                padding: "0 4px",
+                border: `1px solid ${LINE_SOFT}`,
+                background: SURFACE,
+                color: SEXO[x.p.sexo]?.color || color.text,
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              {dorsal}
+            </button>
+          ) : (
+            <span
+              className="font-mono-tech"
+              style={{
+                minWidth: 24,
+                fontSize: 11,
+                fontWeight: 800,
+                color: SEXO[x.p.sexo]?.color || color.text,
+                flexShrink: 0,
+              }}
+            >
+              {dorsal}
+            </span>
+          )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                fontSize: 12,
+                fontWeight: 700,
+                color: TEXT,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {verNombre(x.p.nombre)}
+              </span>
+              <Tarjetas s={x.s} />
+            </div>
+            {statsText !== "Sin acciones" && (
+              <p
+                className="font-mono-tech tabular-nums"
+                style={{ fontSize: 10, color: MUTED, lineHeight: 1.25 }}
+              >
+                {statsText}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {!readOnly && (
+          <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+            {expulsado ? (
+              <button
+                type="button"
+                onClick={() => revertirExpulsion(x.p.id)}
+                title="Revertir expulsión y reincorporar"
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 3,
+                  padding: "4px 6px",
+                  border: `1px solid ${GOLD}`,
+                  background: GOLD_SOFT,
+                  color: GOLD,
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                }}
+              >
+                <RotateCcw size={11} /> REV
+              </button>
+            ) : inCourt ? (
               <>
                 <button
                   type="button"
-                  aria-label="Restar un cambio"
-                  disabled={cambios === 0}
-                  onClick={() => ajustarCambios(equipoKey, -1)}
-                  style={{ ...chico, opacity: cambios === 0 ? 0.35 : 1 }}
+                  onClick={() => moverZona(x.p.id)}
+                  title="Cambiar entre Ataque y Defensa"
+                  className="font-mono-tech"
+                  style={{
+                    padding: "3px 6px",
+                    background: FLUOR,
+                    color: ON_FLUOR,
+                    border: "none",
+                    fontSize: 10,
+                    fontWeight: 900,
+                    cursor: "pointer",
+                  }}
                 >
-                  <Minus size={13} />
+                  {zonaShort}
                 </button>
                 <button
                   type="button"
-                  aria-label="Sumar un cambio"
-                  onClick={() => ajustarCambios(equipoKey, 1)}
-                  style={chico}
+                  onClick={() => iniciarCambio(x)}
+                  title="Enviar a la banca y elegir reemplazo"
+                  className="font-mono-tech"
+                  style={{
+                    padding: "3px 6px",
+                    border: `1px solid ${LINE_SOFT}`,
+                    background: ELEVATED,
+                    color: ACCENT_TEXT,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
                 >
-                  <Plus size={13} />
+                  CAMBIO
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    mandarABanca(x.p.id);
+                    if (selId === x.p.id) setSelId(null);
+                  }}
+                  title="Sacar al banco"
+                  className="font-mono-tech"
+                  style={{
+                    padding: "3px 6px",
+                    border: `1px solid ${LINE_SOFT}`,
+                    background: SURFACE,
+                    color: MUTED,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  SALIR
                 </button>
               </>
-            )}
-          </span>
-          <span style={{ whiteSpace: "nowrap" }}>
-            FP {tot.fp} · PEN {tot.pen} · 🟨 {tot.am} · 🟥 {tot.ro}
-          </span>
-        </div>
-        {!readOnly && (
-          <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {enCancha.length > 0 && (
-              <button
-                type="button"
-                onClick={() => rotarZonas(teamId)}
-                className="font-mono-tech"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  minHeight: 34,
-                  border: `1px solid ${color.ring}`,
-                  background: INK,
-                  padding: "0 12px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  color: color.text,
-                  cursor: "pointer",
-                }}
-              >
-                <Repeat size={14} /> ROTAR ZONAS (ATAQUE ⇄ DEFENSA)
-              </button>
-            )}
-            {canAddPlayers && (
-              <button
-                type="button"
-                onClick={() => setView({ name: "teams", teamId })}
-                className="font-mono-tech"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 5,
-                  minHeight: 34,
-                  border: `1px solid ${LINE}`,
-                  background: SURFACE,
-                  padding: "0 10px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  color: MUTED,
-                  cursor: "pointer",
-                }}
-              >
-                <UserPlus size={13} /> + JUGADOR
-              </button>
+            ) : (
+              <>
+                {isAdmin &&
+                  !x.p.sexo &&
+                  ["varon", "mujer"].map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setSexo(x.p.id, k)}
+                      title={`Marcar como ${SEXO[k].nombre.toLowerCase()}`}
+                      style={{
+                        ...chico,
+                        height: 26,
+                        width: 26,
+                        color: SEXO[k].color,
+                        fontSize: 13,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {SEXO[k].sim}
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  onClick={() => entrarAZona(x, "ataque")}
+                  className="font-mono-tech"
+                  style={{
+                    padding: "4px 6px",
+                    border: `1px solid ${COLOR_A.ring}`,
+                    background: COLOR_A.bg,
+                    color: COLOR_A.text,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  ATQ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => entrarAZona(x, "defensa")}
+                  className="font-mono-tech"
+                  style={{
+                    padding: "4px 6px",
+                    border: `1px solid ${COLOR_B.ring}`,
+                    background: COLOR_B.bg,
+                    color: COLOR_B.text,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  DEF
+                </button>
+              </>
             )}
           </div>
         )}
       </div>
+    );
+  };
 
+  const varones = info.filter((x) => x.p.sexo === "varon");
+  const mujeres = info.filter((x) => x.p.sexo === "mujer");
+  const sinGenero = info.filter((x) => x.p.sexo !== "varon" && x.p.sexo !== "mujer");
+
+  return (
+    <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
       {players.length === 0 ? (
-        <div style={{ padding: 16 }}>
+        <div style={{ border: `1px solid ${LINE}`, background: SURFACE, padding: 16 }}>
           <EmptyState
             text="Este equipo todavía no tiene jugadores cargados."
             action={
@@ -2290,170 +2746,368 @@ function LiveTeamPanel({
           />
         </div>
       ) : (
-        <div style={{ minWidth: 0, padding: 12 }}>
-          {enCancha.length === 0 && !readOnly && (
-            <p style={{ padding: "4px 2px 12px", fontSize: 13, color: MUTED }}>
-              Elegí quiénes arrancan: tocá <strong style={{ color: TEXT }}>ENTRAR</strong> en los
-              jugadores del banco (hasta {EN_CANCHA}: {POR_SEXO} varones y {POR_SEXO} mujeres por
-              zona).
-            </p>
-          )}
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            {(!readOnly || ataque.length > 0) && bloque("Ataque", ataque)}
-            {(!readOnly || defensa.length > 0) && bloque("Defensa", defensa)}
-            {sinZona.length > 0 && bloque("En cancha (sin zona)", sinZona, false)}
-          </div>
-
-          {readOnly ? (
-            <>
-              {resto.some((x) => x.jugo) && (
-                <p
+        <div className="court-workspace-grid">
+          {/* PANEL PLANTEL (Desktop izquierda / Mobile debajo de cancha) */}
+          <aside
+            className="order-2 min-[960px]:order-1"
+            style={{
+              border: `1px solid ${LINE}`,
+              background: SURFACE,
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "9px 12px",
+                borderBottom: `1px solid ${LINE_SOFT}`,
+                background: color.bg,
+              }}
+            >
+              <span
+                className="font-mono-tech tabular-nums"
+                style={{ fontSize: 11, fontWeight: 800, color: color.text }}
+              >
+                PLANTEL ({enCancha.length}/{EN_CANCHA})
+              </span>
+              {!readOnly && canAddPlayers && (
+                <button
+                  type="button"
+                  onClick={() => setView({ name: "teams", teamId })}
                   className="font-mono-tech"
                   style={{
-                    margin: "14px 2px 6px",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    color: MUTED,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "4px 8px",
+                    border: `1px solid ${LINE}`,
+                    background: SURFACE,
+                    color: TEXT,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
                   }}
                 >
-                  JUGARON
-                </p>
+                  <UserPlus size={12} /> + JUGADOR
+                </button>
               )}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-                {resto
-                  .filter((x) => x.jugo)
-                  .map((x) => (
-                    <FilaJugador key={x.p.id} p={x.p} s={x.s} color={color} />
-                  ))}
-              </div>
-              {resto.some((x) => !x.jugo) && (
-                <p style={{ margin: "14px 2px 0", fontSize: 12, color: MUTED }}>
-                  No jugaron:{" "}
-                  {resto
-                    .filter((x) => !x.jugo)
-                    .map((x) => verNombre(x.p.nombre))
-                    .join(" · ")}
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <p
-                className="font-mono-tech"
-                style={{
-                  margin: "16px 2px 6px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                  color: MUTED,
-                }}
+            </div>
+
+            {!readOnly && (
+              <div
+                className="grid grid-cols-2 border-b min-[960px]:hidden"
+                style={{ borderColor: LINE_SOFT }}
               >
-                BANCO ({resto.length})
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-                {resto.map((x) => {
-                  const expulsado = estaExpulsado(x.s);
-                  const motivoExp = x.s.rojas > 0 ? "EXPULSADO (🟥)" : "EXPULSADO (2🟨)";
+                {[
+                  ["varon", "VARONES ♂"],
+                  ["mujer", "MUJERES ♀"],
+                ].map(([k, lbl]) => {
+                  const active = mobileGenderTab === k;
                   return (
-                    <FilaJugador
-                      key={x.p.id}
-                      p={x.p}
-                      s={x.s}
-                      color={color}
-                      atenuado={expulsado}
-                      onEditDorsal={onEditDorsal}
-                      right={
-                        expulsado ? (
-                          <span
-                            style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
-                          >
-                            <span
-                              className="font-mono-tech"
-                              style={{
-                                padding: "0 4px",
-                                fontSize: 10,
-                                fontWeight: 800,
-                                color: RED,
-                              }}
-                            >
-                              {motivoExp}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => revertirExpulsion(x.p.id)}
-                              title="Revertir expulsión y reincorporar"
-                              className="font-mono-tech"
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 4,
-                                minHeight: 32,
-                                padding: "0 8px",
-                                border: `1px solid ${GOLD}`,
-                                background: GOLD_SOFT,
-                                color: GOLD,
-                                fontSize: 10,
-                                fontWeight: 800,
-                                textTransform: "uppercase",
-                                cursor: "pointer",
-                              }}
-                            >
-                              <RotateCcw size={12} /> REVERTIR
-                            </button>
-                          </span>
-                        ) : (
-                          <span
-                            style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
-                          >
-                            {isAdmin &&
-                              !x.p.sexo &&
-                              ["varon", "mujer"].map((k) => (
-                                <button
-                                  key={k}
-                                  type="button"
-                                  aria-label={`Es ${SEXO[k].nombre.toLowerCase()}`}
-                                  title={`Marcar como ${SEXO[k].nombre.toLowerCase()}`}
-                                  onClick={() => setSexo(x.p.id, k)}
-                                  style={{
-                                    ...chico,
-                                    color: SEXO[k].color,
-                                    fontSize: 15,
-                                    fontWeight: 800,
-                                  }}
-                                >
-                                  {SEXO[k].sim}
-                                </button>
-                              ))}
-                            <button
-                              type="button"
-                              onClick={() => pedirEntrada(x)}
-                              className="font-mono-tech"
-                              style={{
-                                minHeight: 36,
-                                border: "none",
-                                padding: "0 12px",
-                                fontSize: 11,
-                                fontWeight: 800,
-                                textTransform: "uppercase",
-                                color: "white",
-                                background: color.bar,
-                                cursor: "pointer",
-                              }}
-                            >
-                              ENTRAR
-                            </button>
-                          </span>
-                        )
-                      }
-                    />
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setMobileGenderTab(k)}
+                      className="font-mono-tech"
+                      style={{
+                        padding: "9px 6px",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        border: "none",
+                        borderBottom: `2px solid ${active ? SEXO[k].color : "transparent"}`,
+                        background: active ? ELEVATED : "transparent",
+                        color: active ? SEXO[k].color : MUTED,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {lbl}
+                    </button>
                   );
                 })}
               </div>
-            </>
-          )}
+            )}
+
+            <div
+              style={{
+                padding: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                maxHeight: 460,
+                overflowY: "auto",
+                flex: 1,
+              }}
+            >
+              {readOnly ? (
+                <>
+                  {info.filter((x) => x.s.en_cancha || x.jugo).length === 0 ? (
+                    <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                      Sin participación registrada.
+                    </p>
+                  ) : (
+                    info.filter((x) => x.s.en_cancha || x.jugo).map((x) => renderRosterRow(x))
+                  )}
+                </>
+              ) : (
+                <>
+                  <div
+                    className={mobileGenderTab === "varon" ? "block" : "hidden min-[960px]:block"}
+                  >
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: SEXO.varon.color,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span>VARONES ♂</span>
+                      <span style={{ color: MUTED }}>{varones.length}</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {varones.map(renderRosterRow)}
+                    </div>
+                  </div>
+
+                  <div
+                    className={mobileGenderTab === "mujer" ? "block" : "hidden min-[960px]:block"}
+                  >
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: SEXO.mujer.color,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span>MUJERES ♀</span>
+                      <span style={{ color: MUTED }}>{mujeres.length}</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {mujeres.map(renderRosterRow)}
+                    </div>
+                  </div>
+
+                  {sinGenero.length > 0 && (
+                    <div>
+                      <div
+                        className="font-mono-tech"
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: GOLD,
+                          marginBottom: 6,
+                        }}
+                      >
+                        <span>SIN GÉNERO ASIGNADO</span>
+                        <span style={{ color: MUTED }}>{sinGenero.length}</span>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        {sinGenero.map(renderRosterRow)}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+
+          {/* PANEL CANCHA ISOMÉTRICA 40x20m */}
+          <div
+            className="order-1 min-[960px]:order-2"
+            style={{
+              border: `1px solid ${LINE}`,
+              background: SURFACE,
+              display: "flex",
+              flexDirection: "column",
+              minWidth: 0,
+            }}
+          >
+            {/* Contadores Ataque / Cambios / Defensa */}
+            <div
+              className="font-mono-tech tabular-nums"
+              style={{
+                padding: "8px 12px",
+                borderBottom: `1px solid ${LINE_SOFT}`,
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                fontSize: 11,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span style={{ fontWeight: 800, color: TEXT }}>
+                  ATAQUE{" "}
+                  <span style={{ color: MUTED }}>
+                    ({ataque.length}/{POR_ZONA})
+                  </span>
+                </span>
+                <span style={{ color: SEXO.varon.color, fontWeight: 700 }}>
+                  ♂ {atqV}/{POR_SEXO}
+                </span>
+                <span style={{ color: FAINT }}>·</span>
+                <span style={{ color: SEXO.mujer.color, fontWeight: 700 }}>
+                  ♀ {atqM}/{POR_SEXO}
+                </span>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 5,
+                    border: `1px solid ${LINE}`,
+                    background: INK,
+                    padding: "2px 8px",
+                  }}
+                >
+                  <span style={{ color: MUTED }}>CAMBIOS</span>
+                  <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
+                    {cambios}/{MAX_CAMBIOS}
+                  </strong>
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Restar un cambio"
+                        disabled={cambios === 0}
+                        onClick={() => ajustarCambios(equipoKey, -1)}
+                        style={{
+                          ...chico,
+                          height: 22,
+                          width: 22,
+                          opacity: cambios === 0 ? 0.35 : 1,
+                        }}
+                      >
+                        <Minus size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Sumar un cambio"
+                        onClick={() => ajustarCambios(equipoKey, 1)}
+                        style={{ ...chico, height: 22, width: 22 }}
+                      >
+                        <Plus size={11} />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {!readOnly && db.stats.some((st) => st.partido_id === match.id && st.en_cancha) && (
+                  <button
+                    type="button"
+                    onClick={() => rotarZonas()}
+                    title="Rotar ambos equipos (Ataque ⇄ Defensa)"
+                    className="font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "3px 8px",
+                      border: `1px solid ${color.ring}`,
+                      background: color.bg,
+                      color: color.text,
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Repeat size={11} /> ROTAR AMBOS
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowCotas((v) => !v)}
+                  className="font-mono-tech"
+                  style={{
+                    padding: "3px 8px",
+                    border: `1px solid ${showCotas ? ACCENT_LINE : LINE}`,
+                    background: showCotas ? ACCENT_SOFT : ELEVATED,
+                    color: showCotas ? ACCENT_TEXT : MUTED,
+                    fontSize: 10,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  COTAS (40×20m)
+                </button>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span style={{ fontWeight: 800, color: TEXT }}>
+                  DEFENSA{" "}
+                  <span style={{ color: MUTED }}>
+                    ({defensa.length}/{POR_ZONA})
+                  </span>
+                </span>
+                <span style={{ color: SEXO.varon.color, fontWeight: 700 }}>
+                  ♂ {defV}/{POR_SEXO}
+                </span>
+                <span style={{ color: FAINT }}>·</span>
+                <span style={{ color: SEXO.mujer.color, fontWeight: 700 }}>
+                  ♀ {defM}/{POR_SEXO}
+                </span>
+                <span style={{ color: color.text, fontWeight: 800 }}>
+                  CANCHA {enCancha.length}/{EN_CANCHA}
+                </span>
+              </div>
+            </div>
+
+            {/* Sub-barra de faltas y tarjetas */}
+            <div
+              className="font-mono-tech tabular-nums"
+              style={{
+                padding: "5px 12px",
+                background: ELEVATED,
+                borderBottom: `1px solid ${LINE_SOFT}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                fontSize: 11,
+                color: MUTED,
+              }}
+            >
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {readOnly
+                  ? "Vista de formación en cancha."
+                  : "Tocá un slot (+ ♂ / + ♀) o usá ATQ / DEF en el plantel."}
+              </span>
+              <span style={{ whiteSpace: "nowrap", flexShrink: 0, color: TEXT }}>
+                FP <strong>{tot.fp}</strong> · PEN <strong>{tot.pen}</strong> · 🟨{" "}
+                <strong>{tot.am}</strong> · 🟥 <strong>{tot.ro}</strong>
+              </span>
+            </div>
+
+            <CourtBoard
+              ataque={ataque}
+              defensa={defensa}
+              sinZona={sinZona}
+              resto={resto.filter((x) => !estaExpulsado(x.s))}
+              color={color}
+              selectedId={selId}
+              onSelect={(pid) => setSelId(selId === pid ? null : pid)}
+              onEnterZone={(x, zona) => entrarAZona(x, zona)}
+              readOnly={readOnly}
+              showCotas={showCotas}
+            />
+          </div>
         </div>
       )}
 
@@ -2463,7 +3117,7 @@ function LiveTeamPanel({
             position: "sticky",
             bottom: 0,
             zIndex: 20,
-            borderTop: `1px solid ${LINE}`,
+            border: `1px solid ${LINE}`,
             background: SURFACE,
             padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
           }}
@@ -2527,10 +3181,7 @@ function LiveTeamPanel({
               </button>
             </div>
           </div>
-          <div
-            className="live-action-grid"
-            style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}
-          >
+          <div className="court-stats-grid">
             {ACCIONES.map((a) => {
               const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
               const disabledBtn = !sel || bloqueadoAsist;

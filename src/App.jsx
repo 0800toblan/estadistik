@@ -271,6 +271,78 @@ export default function App({
     if (canEdit && pendingRef.current !== null && !savingRef.current) flush();
   }, [canEdit, flush]);
 
+  const syncMatchRow = useCallback((row) => {
+    if (!row?.id) return;
+    const patchList = (list) => {
+      const idx = list.findIndex((m) => m.id === row.id);
+      if (idx === -1) return list;
+      const next = [...list];
+      next[idx] = { ...next[idx], ...row };
+      return next;
+    };
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, matches: patchList(syncedRef.current.matches) };
+    }
+    if (pendingRef.current) {
+      pendingRef.current = {
+        ...pendingRef.current,
+        matches: patchList(pendingRef.current.matches),
+      };
+    }
+    setDb((prev) => ({ ...prev, matches: patchList(prev.matches) }));
+  }, []);
+
+  const syncStatRow = useCallback((row) => {
+    if (!row?.id) return;
+    const upsertList = (list) => {
+      const idx = list.findIndex((s) => s.id === row.id);
+      if (idx === -1) return [...list, row];
+      const next = [...list];
+      next[idx] = { ...next[idx], ...row };
+      return next;
+    };
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, stats: upsertList(syncedRef.current.stats) };
+    }
+    if (pendingRef.current) {
+      pendingRef.current = {
+        ...pendingRef.current,
+        stats: upsertList(pendingRef.current.stats),
+      };
+    }
+    setDb((prev) => ({ ...prev, stats: upsertList(prev.stats) }));
+  }, []);
+
+  const removeStatRow = useCallback((statId) => {
+    if (!statId) return;
+    const filterList = (list) => list.filter((s) => s.id !== statId);
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, stats: filterList(syncedRef.current.stats) };
+    }
+    if (pendingRef.current) {
+      pendingRef.current = {
+        ...pendingRef.current,
+        stats: filterList(pendingRef.current.stats),
+      };
+    }
+    setDb((prev) => ({ ...prev, stats: filterList(prev.stats) }));
+  }, []);
+
+  const clearMatchStats = useCallback((matchId) => {
+    if (!matchId) return;
+    const filterList = (list) => list.filter((s) => s.partido_id !== matchId);
+    if (syncedRef.current) {
+      syncedRef.current = { ...syncedRef.current, stats: filterList(syncedRef.current.stats) };
+    }
+    if (pendingRef.current) {
+      pendingRef.current = {
+        ...pendingRef.current,
+        stats: filterList(pendingRef.current.stats),
+      };
+    }
+    setDb((prev) => ({ ...prev, stats: filterList(prev.stats) }));
+  }, []);
+
   const commit = useCallback(
     (updater) => {
       if (!canEdit) {
@@ -422,6 +494,10 @@ export default function App({
   const ctx = {
     db,
     commit,
+    syncMatchRow,
+    syncStatRow,
+    removeStatRow,
+    clearMatchStats,
     setView,
     setToast,
     liga,
