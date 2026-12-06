@@ -6,6 +6,7 @@ import {
   fmtFecha,
   fmtRelojNeto,
   porApellido,
+  porGenero,
   sumarDiasISO,
   sumarMinutosHora,
   verNombre,
@@ -43,6 +44,25 @@ describe("porApellido", () => {
       "Bea Alvarez",
       "Zoe Álvarez",
       "Ana zapata",
+    ]);
+  });
+});
+
+describe("porGenero", () => {
+  it("ordena primero varones, luego mujeres y al final sin género, manteniendo el orden por apellido", () => {
+    const lista = [
+      { nombre: "Ana Álvarez", sexo: "mujer" },
+      { nombre: "Luis Zapata", sexo: "varon" },
+      { nombre: "Cris Gómez", sexo: "" },
+      { nombre: "Beto Acuña", sexo: "varon" },
+      { nombre: "Zoe Báez", sexo: "mujer" },
+    ];
+    expect(lista.sort(porGenero).map((p) => p.nombre)).toEqual([
+      "Beto Acuña",
+      "Luis Zapata",
+      "Ana Álvarez",
+      "Zoe Báez",
+      "Cris Gómez",
     ]);
   });
 });
