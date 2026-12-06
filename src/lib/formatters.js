@@ -13,6 +13,11 @@ export const porApellido = (a, b) =>
   collator.compare(apellidoDe(a.nombre), apellidoDe(b.nombre)) ||
   collator.compare(a.nombre, b.nombre);
 
+const ORDEN_SEXO = { varon: 0, mujer: 1 };
+
+export const porGenero = (a, b) =>
+  (ORDEN_SEXO[a?.sexo] ?? 2) - (ORDEN_SEXO[b?.sexo] ?? 2) || porApellido(a, b);
+
 export const porNombre = (a, b) => collator.compare(a.nombre, b.nombre);
 
 export const verNombre = (nombre = "") => {

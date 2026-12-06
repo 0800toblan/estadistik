@@ -3,7 +3,7 @@ import { Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState, Modal } from "../components/CommonModals";
 import { SEXO, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
-import { porApellido, verNombre } from "../lib/formatters";
+import { porGenero, verNombre } from "../lib/formatters";
 
 export default function TeamsView({
   db,
@@ -90,7 +90,7 @@ export default function TeamsView({
   };
 
   const players = selected
-    ? db.players.filter((p) => p.equipo_id === selected.id).sort(porApellido)
+    ? db.players.filter((p) => p.equipo_id === selected.id).sort(porGenero)
     : [];
   const resetForm = () => {
     setForm({ nombre: "", numero: "", sexo: "" });

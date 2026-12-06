@@ -54,7 +54,7 @@ import {
 } from "../lib/constants";
 import {
   verNombre,
-  porApellido,
+  porGenero,
   fmtFecha,
   fmtRelojNeto,
   calcularSegundosActuales,
@@ -1935,7 +1935,7 @@ function LiveTeamPanel({
   const [cambioPendiente, setCambioPendiente] = useState(null);
   const [verTodos, setVerTodos] = useState(false);
 
-  const players = db.players.filter((p) => p.equipo_id === teamId).sort(porApellido);
+  const players = db.players.filter((p) => p.equipo_id === teamId).sort(porGenero);
   const info = players.map((p) => ({
     p,
     s: getStat(p.id),
