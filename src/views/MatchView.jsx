@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Play,
   Pause,
@@ -18,9 +18,13 @@ import {
   UserPlus,
   Maximize2,
   X,
+  Radio,
+  Link2,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
+import { TIMER_STAGES, calcularEstadoTimer, esEtapaDeJuego, restanteDeEtapa } from "../lib/timer";
+import { mapearComandoATimerLocal } from "../lib/localTimerBridge";
 import BackBar from "../components/BackBar";
 import CourtBoard from "../components/CourtBoard";
 import { EmptyState, Modal } from "../components/CommonModals";
@@ -95,6 +99,7 @@ import {
 export default function MatchView({
   db,
   commit,
+  syncMatchRow,
   matchId,
   setView,
   canEdit,
@@ -111,7 +116,18 @@ export default function MatchView({
   const [vistaLog, setVistaLog] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
 
-  const [segundosNetos, setSegundosNetos] = useState(() => calcularSegundosActuales(match));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [timerBusy, setTimerBusy] = useState(false);
+  const [realtimeOk, setRealtimeOk] = useState(false);
+  const [localTimerEnabled, setLocalTimerEnabled] = useState(
+    () => window.localStorage?.getItem("estadistik_local_timer_enabled") === "1",
+  );
+  const [localTimerToken, setLocalTimerToken] = useState(
+    () => window.localStorage?.getItem("estadistik_local_timer_token") || "",
+  );
+  const [localTimerOk, setLocalTimerOk] = useState(false);
+  const localWsRef = useRef(null);
   const [eventos, setEventos] = useState([]);
   const [cargandoEventos, setCargandoEventos] = useState(false);
 
@@ -120,10 +136,14 @@ export default function MatchView({
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
 
+  const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
   const periodo = Number(match?.periodo) || 1;
   const periodoEstado = estadoPeriodo(match);
   const basePeriodo = Number(match?.periodo_base_segundos) || 0;
-  const segundosPeriodo = Math.max(0, segundosNetos - basePeriodo);
+  const segundosPeriodo = esEtapaDeJuego(timerEstado.etapa) ? timerEstado.transcurridoSeg : 0;
+  const segundosNetos = esEtapaDeJuego(timerEstado.etapa)
+    ? basePeriodo + timerEstado.transcurridoSeg
+    : Number(match?.reloj_segundos) || 0;
   const periodoEnCurso = enCurso && periodoEstado === "en_curso";
   const primerTiempoFinalizado = enCurso && periodo === 1 && periodoEstado === "finalizado";
   const segundoTiempoFinalizado = enCurso && periodo === 2 && periodoEstado === "finalizado";
@@ -131,67 +151,215 @@ export default function MatchView({
     canEdit && !finalized && periodo === 1 && periodoEstado === "pendiente";
   const puedeIniciarSegundoTiempo = canEdit && primerTiempoFinalizado;
   const puedeReanudarSegundoTiempo = canEdit && segundoTiempoFinalizado;
-  const tiempoCumplido = segundosPeriodo >= SEGUNDOS_POR_TIEMPO;
+  const tiempoCumplido = esEtapaDeJuego(timerEstado.etapa) && timerEstado.restanteSeg === 0;
   const etiquetaPeriodo = primerTiempoFinalizado
     ? "ENTRETIEMPO"
     : `${periodoCorto(periodo)} · ${periodoLabel(periodo).toUpperCase()}`;
-  const estadoRelojTexto = pendiente
-    ? "SIN INICIAR"
-    : periodoEstado === "pendiente"
-      ? "POR INICIAR"
-      : periodoEnCurso
-        ? tiempoCumplido
-          ? "TIEMPO CUMPLIDO"
-          : match?.reloj_corriendo
-            ? "NETO ●"
-            : "PAUSADO"
-        : primerTiempoFinalizado
-          ? "ENTRETIEMPO"
-          : "FINALIZADO";
+  const estadoRelojTexto = timerEstado.timeoutActivo
+    ? "TIEMPO MUERTO"
+    : !esEtapaDeJuego(timerEstado.etapa)
+      ? timerEstado.corriendo
+        ? `${timerEstado.corto} ●`
+        : timerEstado.etiqueta
+      : pendiente
+        ? "SIN INICIAR"
+        : periodoEstado === "pendiente"
+          ? "POR INICIAR"
+          : periodoEnCurso
+            ? tiempoCumplido
+              ? "TIEMPO CUMPLIDO"
+              : timerEstado.corriendo
+                ? "NETO ●"
+                : "PAUSADO"
+            : primerTiempoFinalizado
+              ? "ENTRETIEMPO"
+              : "FINALIZADO";
 
   useEffect(() => {
-    setSegundosNetos(calcularSegundosActuales(match));
-    if (!match?.reloj_corriendo || match?.estado !== "en_curso") return;
+    setNowMs(Date.now());
+    if (!match?.reloj_corriendo && !match?.timeout_activo) return;
     const id = setInterval(() => {
-      setSegundosNetos(calcularSegundosActuales(match));
-    }, 1000);
+      setNowMs(Date.now());
+    }, 250);
     return () => clearInterval(id);
   }, [
     match?.id,
     match?.reloj_corriendo,
-    match?.reloj_segundos,
     match?.reloj_actualizado_en,
-    match?.estado,
+    match?.timeout_activo,
+    match?.timeout_inicio_en,
   ]);
 
-  // Al llegar a los 25 minutos netos del tiempo, el reloj se detiene solo.
+  // Sincronización en tiempo real entre múltiples planilleros y espectadores.
   useEffect(() => {
-    if (!periodoEnCurso || !match?.reloj_corriendo || !tiempoCumplido) return;
-    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
-    const isoAhora = new Date().toISOString();
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: limite,
-              reloj_corriendo: false,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(limite);
-    setToast(`Se cumplieron los 25 minutos del ${periodoLabel(periodo)}.`);
+    if (!matchId || typeof supabase?.channel !== "function") return;
+    const channel = supabase
+      .channel(`match-live-${matchId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "matches",
+          filter: `id=eq.${matchId}`,
+        },
+        (payload) => {
+          if (payload?.new) {
+            syncMatchRow?.(payload.new);
+            setNowMs(Date.now());
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "match_events",
+          filter: `partido_id=eq.${matchId}`,
+        },
+        (payload) => {
+          const nuevo = payload?.new;
+          if (!nuevo?.id) return;
+          setEventos((prev) => (prev.some((e) => e.id === nuevo.id) ? prev : [nuevo, ...prev]));
+        },
+      )
+      .subscribe((status) => {
+        setRealtimeOk(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      setRealtimeOk(false);
+      supabase.removeChannel(channel);
+    };
+  }, [matchId, syncMatchRow]);
+
+  // Puente opcional hacia KORFBALL TIMER local (ws://localhost:3000/ws)
+  useEffect(() => {
+    const token = localTimerToken.trim().toUpperCase();
+    window.localStorage?.setItem("estadistik_local_timer_enabled", localTimerEnabled ? "1" : "0");
+    window.localStorage?.setItem("estadistik_local_timer_token", token);
+
+    if (!localTimerEnabled || !token || typeof WebSocket === "undefined") {
+      setLocalTimerOk(false);
+      if (localWsRef.current) {
+        localWsRef.current.close();
+        localWsRef.current = null;
+      }
+      return;
+    }
+
+    let disposed = false;
+    const ws = new WebSocket("ws://localhost:3000/ws");
+    localWsRef.current = ws;
+
+    ws.onopen = () => {
+      if (disposed) {
+        ws.close();
+        return;
+      }
+      ws.send(JSON.stringify({ type: "REGISTER", role: "controller", token }));
+      setLocalTimerOk(true);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(String(event.data));
+        if (msg?.type === "ERROR" && msg?.code === "UNAUTHORIZED") {
+          setLocalTimerOk(false);
+          setToast("PIN de Timer Local (:3000) inválido.");
+        }
+      } catch {
+        // Ignorar mensajes malformados
+      }
+    };
+
+    ws.onclose = () => {
+      if (!disposed) setLocalTimerOk(false);
+      if (localWsRef.current === ws) localWsRef.current = null;
+    };
+
+    ws.onerror = () => {
+      ws.close();
+    };
+
+    return () => {
+      disposed = true;
+      setLocalTimerOk(false);
+      ws.close();
+      if (localWsRef.current === ws) localWsRef.current = null;
+    };
+  }, [localTimerEnabled, localTimerToken, setToast]);
+
+  const enviarALocalTimer = useCallback((command, payload = {}) => {
+    const ws = localWsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const localCmd = mapearComandoATimerLocal(command, payload);
+    if (localCmd) {
+      ws.send(JSON.stringify({ type: "COMMAND", command: localCmd }));
+    }
+  }, []);
+
+  const ejecutarComandoTimer = useCallback(
+    async (command, payload = {}, expectedVersionOverride = undefined) => {
+      if (!canEdit || finalized || !matchId) return null;
+      setTimerBusy(true);
+      try {
+        const expectedVersion =
+          expectedVersionOverride === undefined
+            ? Number(match?.timer_version) || 0
+            : expectedVersionOverride;
+        const { data, error } = await supabase.rpc("timer_command", {
+          p_match_id: matchId,
+          p_command: command,
+          p_payload: payload,
+          p_expected_version: expectedVersion,
+        });
+        if (error) {
+          console.error("timer_command:", error);
+          const msg =
+            error.code === "PGRST202" || error.code === "42883"
+              ? "Falta aplicar la migración 0013_timer_en_vivo.sql en Supabase."
+              : error.message || "No se pudo actualizar el timer.";
+          setToast(msg);
+          return null;
+        }
+        if (data?.server_now) {
+          setServerOffsetMs(new Date(data.server_now).getTime() - Date.now());
+        }
+        if (data?.match) {
+          syncMatchRow?.(data.match);
+          setNowMs(Date.now());
+        }
+        if (data?.conflict) {
+          setToast("Otro planillero actualizó el timer recién. Estado sincronizado.");
+          return data;
+        }
+        if (data?.ok === false && data?.reason === "TIMEOUT_ACTIVE") {
+          setToast("Hay un tiempo muerto activo. Cancelalo o esperá a que termine.");
+          return data;
+        }
+        enviarALocalTimer(command, payload);
+        return data;
+      } finally {
+        setTimerBusy(false);
+      }
+    },
+    [canEdit, finalized, matchId, match?.timer_version, syncMatchRow, setToast, enviarALocalTimer],
+  );
+
+  // Al llegar a 00:00 en la etapa actual mientras corre, el timer se pausa solo.
+  useEffect(() => {
+    if (!canEdit || !match?.reloj_corriendo || timerEstado.restanteSeg > 0) return;
+    ejecutarComandoTimer("PAUSE", {}, Number(match?.timer_version) || 0);
+    setToast(`Se cumplió el tiempo de ${timerEstado.etiqueta}.`);
   }, [
-    periodoEnCurso,
+    canEdit,
     match?.reloj_corriendo,
-    tiempoCumplido,
-    basePeriodo,
-    periodo,
-    matchId,
-    commit,
+    match?.timer_version,
+    timerEstado.restanteSeg,
+    timerEstado.etiqueta,
+    ejecutarComandoTimer,
     setToast,
   ]);
 
@@ -241,12 +409,10 @@ export default function MatchView({
     periodoOverride = null,
     segundoPeriodoOverride = null,
   }) => {
-    const seg = segOverride !== null ? segOverride : calcularSegundosActuales(match);
+    const seg = segOverride !== null ? segOverride : segundosNetos;
     const periodoEvento = periodoOverride !== null ? periodoOverride : Number(match.periodo) || 1;
     const segundoPeriodo =
-      segundoPeriodoOverride !== null
-        ? segundoPeriodoOverride
-        : Math.max(0, seg - (Number(match.periodo_base_segundos) || 0));
+      segundoPeriodoOverride !== null ? segundoPeriodoOverride : segundosPeriodo;
     const nuevo = {
       id: uid(),
       partido_id: matchId,
@@ -278,33 +444,18 @@ export default function MatchView({
     );
   }
 
-  const iniciarPrimerTiempo = () => {
+  const iniciarPrimerTiempo = async () => {
     if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
     const ahora = new Date();
-    const hh = String(ahora.getHours()).padStart(2, "0");
-    const mm = String(ahora.getMinutes()).padStart(2, "0");
-    const horaReal = `${hh}:${mm}`;
-    const isoAhora = ahora.toISOString();
+    const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              estado: "en_curso",
-              hora_inicio_real: m.hora_inicio_real || horaReal,
-              periodo: 1,
-              periodo_estado: "en_curso",
-              periodo_base_segundos: 0,
-              reloj_segundos: 0,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(0);
+    const setRes = await ejecutarComandoTimer("SET_STAGE", {
+      stage: "FIRST_HALF",
+      duration_seg: SEGUNDOS_POR_TIEMPO,
+    });
+    if (!setRes?.ok) return;
+    await ejecutarComandoTimer("PLAY", {}, setRes.match?.timer_version);
+
     registrarEvento({
       tipo: "INICIO",
       detalle: `Inicio del 1er tiempo (${horaReal} hs)`,
@@ -315,107 +466,66 @@ export default function MatchView({
     setToast(`1er tiempo iniciado a las ${horaReal} hs.`);
   };
 
-  const toggleReloj = () => {
-    if (!canEdit || !periodoEnCurso) return;
-    const actual = calcularSegundosActuales(match);
-    const segundosActualesPeriodo = Math.max(0, actual - basePeriodo);
-    if (!match.reloj_corriendo && segundosActualesPeriodo >= SEGUNDOS_POR_TIEMPO) {
-      setToast(`El ${periodoLabel(periodo)} ya está completo. Finalizalo para continuar.`);
+  const toggleReloj = async () => {
+    if (!canEdit || finalized) return;
+    if (timerEstado.timeoutActivo) {
+      setToast("Hay un tiempo muerto activo. Cancelalo o esperá a que termine.");
       return;
     }
-    const proximoEstado = !match.reloj_corriendo;
-    const isoAhora = new Date().toISOString();
-
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: actual,
-              reloj_corriendo: proximoEstado,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
+    if (!timerEstado.corriendo && timerEstado.restanteSeg <= 0) {
+      setToast(`${timerEstado.etiqueta} en 00:00. Cambiá de etapa o reiniciá el timer.`);
+      return;
+    }
+    await ejecutarComandoTimer(timerEstado.corriendo ? "PAUSE" : "PLAY");
   };
 
-  const sumarTiempoReloj = (deltaSegundos) => {
-    if (!canEdit || !periodoEnCurso) return;
-    const actual = calcularSegundosActuales(match);
-    const limite = basePeriodo + SEGUNDOS_POR_TIEMPO;
-    const nuevoTotal = Math.max(basePeriodo, Math.min(limite, actual + deltaSegundos));
-    const isoAhora = new Date().toISOString();
-
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: nuevoTotal,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(nuevoTotal);
+  const sumarTiempoReloj = async (deltaRestanteSeg) => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("ADD_SECONDS", { delta: deltaRestanteSeg });
   };
 
-  const finalizarPrimerTiempo = () => {
+  const cambiarEtapaTimer = async (stage, durationSeg) => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("SET_STAGE", { stage, duration_seg: durationSeg });
+  };
+
+  const reiniciarEtapaTimer = async () => {
+    if (!canEdit || finalized) return;
+    await ejecutarComandoTimer("RESET_STAGE");
+  };
+
+  const cancelarTiempoMuerto = async () => {
+    if (!canEdit || finalized || !timerEstado.timeoutActivo) return;
+    await ejecutarComandoTimer("CANCEL_TIMEOUT");
+  };
+
+  const finalizarPrimerTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "en_curso") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const segPer = segundosPeriodo;
+    const res = await ejecutarComandoTimer("SET_STAGE", { stage: "HALFTIME", duration_seg: 300 });
+    if (!res?.ok) return;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              reloj_segundos: actual,
-              reloj_corriendo: false,
-              reloj_actualizado_en: isoAhora,
-              periodo_estado: "finalizado",
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "FIN_1T",
       detalle: "Fin del 1er tiempo",
       segOverride: actual,
       periodoOverride: 1,
-      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+      segundoPeriodoOverride: segPer,
     });
-    setToast("1er tiempo finalizado. Cuando corresponda, iniciá el 2do tiempo.");
+    setToast("1er tiempo finalizado. Entretiempo (05:00) listo.");
   };
 
-  const iniciarSegundoTiempo = () => {
+  const iniciarSegundoTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "finalizado") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const setRes = await ejecutarComandoTimer("SET_STAGE", {
+      stage: "SECOND_HALF",
+      duration_seg: SEGUNDOS_POR_TIEMPO,
+    });
+    if (!setRes?.ok) return;
+    await ejecutarComandoTimer("PLAY", {}, setRes.match?.timer_version);
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              periodo: 2,
-              periodo_estado: "en_curso",
-              periodo_base_segundos: actual,
-              reloj_segundos: actual,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "INICIO_2T",
       detalle: "Inicio del 2do tiempo",
@@ -426,32 +536,19 @@ export default function MatchView({
     setToast("2do tiempo iniciado.");
   };
 
-  const reanudarSegundoTiempo = () => {
+  const reanudarSegundoTiempo = async () => {
     if (!canEdit || !enCurso || periodo !== 2 || periodoEstado !== "finalizado") return;
-    const actual = calcularSegundosActuales(match);
-    const isoAhora = new Date().toISOString();
+    const actual = segundosNetos;
+    const segPer = segundosPeriodo;
+    const res = await ejecutarComandoTimer("PLAY");
+    if (!res?.ok) return;
 
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              periodo_estado: "en_curso",
-              reloj_segundos: actual,
-              reloj_corriendo: true,
-              reloj_actualizado_en: isoAhora,
-            }
-          : m,
-      ),
-    }));
-    setSegundosNetos(actual);
     registrarEvento({
       tipo: "REANUDACION_2T",
       detalle: "Reanudación del 2do tiempo",
       segOverride: actual,
       periodoOverride: 2,
-      segundoPeriodoOverride: Math.max(0, actual - basePeriodo),
+      segundoPeriodoOverride: segPer,
     });
     setToast("2do tiempo reanudado.");
   };
@@ -466,8 +563,8 @@ export default function MatchView({
       return;
     }
 
-    const seg = calcularSegundosActuales(match);
-    const segundoPeriodo = Math.max(0, seg - basePeriodo);
+    const seg = segundosNetos;
+    const segundoPeriodo = segundosPeriodo;
     const ok = await registrarEvento({
       equipoId: teamId,
       tipo: "MINUTO",
@@ -478,25 +575,9 @@ export default function MatchView({
     });
     if (!ok) return;
 
-    if (match.reloj_corriendo) {
-      const isoAhora = new Date().toISOString();
-      commit((prev) => ({
-        ...prev,
-        matches: prev.matches.map((m) =>
-          m.id === matchId
-            ? {
-                ...m,
-                reloj_segundos: seg,
-                reloj_corriendo: false,
-                reloj_actualizado_en: isoAhora,
-              }
-            : m,
-        ),
-      }));
-      setSegundosNetos(seg);
-    }
+    await ejecutarComandoTimer("START_TIMEOUT", { equipo_id: teamId, duration_seg: 60 });
     setToast(
-      `Minuto solicitado por ${teamName(db, teamId)} (${usados + 1}/${MINUTOS_POR_EQUIPO}) en el ${periodoLabel(periodo)}. Reloj en pausa.`,
+      `Minuto solicitado por ${teamName(db, teamId)} (${usados + 1}/${MINUTOS_POR_EQUIPO}). Timer de 60s en marcha.`,
     );
   };
 
@@ -824,7 +905,7 @@ export default function MatchView({
           : m,
       ),
     }));
-    setSegundosNetos(segFinal);
+    enviarALocalTimer("PAUSE");
     setConfirmOpen(false);
     setFullscreen(false);
   };
@@ -1117,12 +1198,12 @@ export default function MatchView({
         </div>
       </div>
 
-      {/* PANEL DE RELOJ POR TIEMPOS, MINUTOS Y CONTROLES */}
+      {/* PANEL DE TIMER EN VIVO, ETAPAS, MINUTOS Y CONTROLES */}
       <div
         className="live-clock-panel"
         style={{
           marginBottom: 16,
-          border: `1px solid ${periodoEnCurso ? ACCENT_LINE : LINE}`,
+          border: `1px solid ${timerEstado.timeoutActivo ? GOLD : periodoEnCurso || timerEstado.corriendo ? ACCENT_LINE : LINE}`,
           background: SURFACE,
           padding: "12px 16px",
         }}
@@ -1136,10 +1217,10 @@ export default function MatchView({
             gap: 12,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <div
               style={{
-                border: `1px solid ${LINE}`,
+                border: `1px solid ${timerEstado.timeoutActivo ? GOLD : LINE}`,
                 background: INK,
                 padding: "6px 14px",
                 display: "flex",
@@ -1147,24 +1228,37 @@ export default function MatchView({
                 gap: 8,
               }}
             >
-              <Clock size={16} color={match.reloj_corriendo ? ACCENT_TEXT : MUTED} />
+              <Clock
+                size={16}
+                color={
+                  timerEstado.timeoutActivo ? GOLD : timerEstado.corriendo ? ACCENT_TEXT : MUTED
+                }
+              />
               <span
                 className="font-mono-tech tabular-nums"
                 style={{
                   fontSize: 26,
                   fontWeight: 900,
-                  color: match.reloj_corriendo ? ACCENT_TEXT : TEXT,
+                  color: timerEstado.timeoutActivo
+                    ? GOLD
+                    : timerEstado.corriendo
+                      ? ACCENT_TEXT
+                      : TEXT,
                   lineHeight: 1,
                 }}
               >
-                {fmtRelojNeto(segundosPeriodo)}
+                {fmtRelojNeto(
+                  timerEstado.timeoutActivo
+                    ? timerEstado.timeoutRestanteSeg
+                    : timerEstado.restanteSeg,
+                )}
               </span>
               <span
                 className="font-mono-tech"
                 style={{
                   fontSize: 10,
                   fontWeight: 700,
-                  color: match.reloj_corriendo ? ACCENT_TEXT : GOLD,
+                  color: timerEstado.corriendo ? ACCENT_TEXT : GOLD,
                 }}
               >
                 {estadoRelojTexto}
@@ -1181,14 +1275,36 @@ export default function MatchView({
                 border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
               }}
             >
-              {etiquetaPeriodo}
+              {timerEstado.etiqueta}
             </span>
 
+            {esEtapaDeJuego(timerEstado.etapa) && (
+              <span
+                className="clock-meta font-mono-tech tabular-nums"
+                style={{ fontSize: 10, color: MUTED }}
+              >
+                NETO {fmtRelojNeto(segundosPeriodo)} · ACUM. {fmtRelojNeto(segundosNetos)}
+              </span>
+            )}
+
             <span
-              className="clock-meta font-mono-tech tabular-nums"
-              style={{ fontSize: 10, color: MUTED }}
+              className="clock-meta font-mono-tech"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                fontSize: 10,
+                fontWeight: 700,
+                color: realtimeOk ? ACCENT_TEXT : MUTED,
+              }}
+              title={
+                timerEstado.actualizadoPor
+                  ? `Último cambio: ${timerEstado.actualizadoPor}`
+                  : "Sincronización en tiempo real"
+              }
             >
-              ACUM. {fmtRelojNeto(segundosNetos)}
+              <Radio size={11} />
+              {realtimeOk ? "SYNC VIVO" : "CONECTANDO"}
             </span>
 
             {match.hora_inicio_real && (
@@ -1203,127 +1319,177 @@ export default function MatchView({
               className="live-clock-controls"
               style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
             >
+              {timerEstado.timeoutActivo ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={cancelarTiempoMuerto}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: WARNING_BG,
+                    color: GOLD,
+                    border: `1px solid ${GOLD}`,
+                  }}
+                >
+                  CANCELAR TIEMPO MUERTO
+                  {timerEstado.timeoutEquipoId
+                    ? ` (${teamName(db, timerEstado.timeoutEquipoId)})`
+                    : ""}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={toggleReloj}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: timerEstado.corriendo ? WARNING_BG : FLUOR,
+                    color: timerEstado.corriendo ? GOLD : ON_FLUOR,
+                    border: `1px solid ${timerEstado.corriendo ? GOLD : LINE}`,
+                  }}
+                >
+                  {timerEstado.corriendo ? (
+                    <>
+                      <Pause size={14} /> PAUSAR
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} />{" "}
+                      {timerEstado.etapa === "WARMUP" ? "PLAY TIMER" : "REANUDAR"}
+                    </>
+                  )}
+                </button>
+              )}
+
+              {[
+                { label: "+1m", seg: 60 },
+                { label: "+10s", seg: 10 },
+                { label: "-10s", seg: -10 },
+              ].map((adj) => (
+                <button
+                  key={adj.label}
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={() => sumarTiempoReloj(adj.seg)}
+                  className="font-mono-tech tabular-nums"
+                  style={{
+                    padding: "8px 9px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background: INK,
+                    color: TEXT,
+                    border: `1px solid ${LINE}`,
+                    cursor: timerBusy ? "wait" : "pointer",
+                  }}
+                >
+                  {adj.label}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={timerBusy}
+                onClick={reiniciarEtapaTimer}
+                title="Reiniciar etapa actual del timer"
+                className="font-mono-tech"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "8px 9px",
+                  fontSize: 11,
+                  fontWeight: 800,
+                  background: INK,
+                  color: MUTED,
+                  border: `1px solid ${LINE}`,
+                  cursor: timerBusy ? "wait" : "pointer",
+                }}
+              >
+                <RotateCcw size={13} />
+              </button>
+
               {puedeIniciarPrimerTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={iniciarPrimerTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> INICIAR 1ER TIEMPO
                 </button>
-              ) : periodoEnCurso ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={toggleReloj}
-                    className="font-mono-tech"
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 6,
-                      padding: "8px 12px",
-                      fontSize: 11,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      background: match.reloj_corriendo ? WARNING_BG : FLUOR,
-                      color: match.reloj_corriendo ? GOLD : ON_FLUOR,
-                      border: `1px solid ${match.reloj_corriendo ? GOLD : LINE}`,
-                    }}
-                  >
-                    {match.reloj_corriendo ? (
-                      <>
-                        <Pause size={14} /> PARAR RELOJ
-                      </>
-                    ) : (
-                      <>
-                        <Play size={14} /> REANUDAR
-                      </>
-                    )}
-                  </button>
-
-                  {[
-                    { label: "+1m", seg: 60 },
-                    { label: "+1s", seg: 1 },
-                    { label: "+5s", seg: 5 },
-                    { label: "+10s", seg: 10 },
-                  ].map((adj) => (
-                    <button
-                      key={adj.label}
-                      type="button"
-                      onClick={() => sumarTiempoReloj(adj.seg)}
-                      className="font-mono-tech tabular-nums"
-                      style={{
-                        padding: "8px 9px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        background: INK,
-                        color: TEXT,
-                        border: `1px solid ${LINE}`,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {adj.label}
-                    </button>
-                  ))}
-
-                  {periodo === 1 ? (
-                    <button
-                      type="button"
-                      onClick={finalizarPrimerTiempo}
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "8px 12px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                        background: GOLD_SOFT,
-                        color: GOLD,
-                        border: `1px solid ${GOLD}`,
-                      }}
-                    >
-                      FINALIZAR 1ER TIEMPO
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmOpen(true)}
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "8px 12px",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                        background: DANGER_BG,
-                        color: RED,
-                        border: `1px solid ${RED}`,
-                      }}
-                    >
-                      FINALIZAR 2DO TIEMPO
-                    </button>
-                  )}
-                </>
+              ) : periodoEnCurso && periodo === 1 ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={finalizarPrimerTiempo}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: GOLD_SOFT,
+                    color: GOLD,
+                    border: `1px solid ${GOLD}`,
+                  }}
+                >
+                  FINALIZAR 1ER TIEMPO
+                </button>
+              ) : periodoEnCurso && periodo === 2 ? (
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={() => setConfirmOpen(true)}
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: timerBusy ? "wait" : "pointer",
+                    background: DANGER_BG,
+                    color: RED,
+                    border: `1px solid ${RED}`,
+                  }}
+                >
+                  FINALIZAR 2DO TIEMPO
+                </button>
               ) : puedeIniciarSegundoTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={iniciarSegundoTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> INICIAR 2DO TIEMPO
@@ -1331,13 +1497,14 @@ export default function MatchView({
               ) : puedeReanudarSegundoTiempo ? (
                 <button
                   type="button"
+                  disabled={timerBusy}
                   onClick={reanudarSegundoTiempo}
                   style={{
                     ...btnPrimary,
                     display: "flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "10px 16px",
+                    padding: "10px 14px",
                   }}
                 >
                   <Play size={15} /> REANUDAR 2DO TIEMPO
@@ -1346,6 +1513,102 @@ export default function MatchView({
             </div>
           )}
         </div>
+
+        {canEdit && !finalized && (
+          <div
+            style={{
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: `1px solid ${LINE}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span
+                className="font-mono-tech"
+                style={{ fontSize: 10, fontWeight: 800, color: MUTED, letterSpacing: "0.06em" }}
+              >
+                ETAPA TIMER:
+              </span>
+              {TIMER_STAGES.map((st) => {
+                const active = timerEstado.etapa === st.id;
+                const remStage = active ? timerEstado.restanteSeg : restanteDeEtapa(match, st.id);
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
+                    className="font-mono-tech tabular-nums"
+                    style={{
+                      padding: "5px 9px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: active ? FLUOR : INK,
+                      color: active ? ON_FLUOR : MUTED,
+                      border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                    }}
+                  >
+                    {st.short} · {fmtRelojNeto(remStage)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <Link2 size={12} color={localTimerOk ? ACCENT_TEXT : MUTED} />
+              <span
+                className="font-mono-tech"
+                style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
+              >
+                TIMER LOCAL :3000
+              </span>
+              <input
+                type="text"
+                value={localTimerToken}
+                onChange={(e) => setLocalTimerToken(e.target.value)}
+                placeholder="PIN (ej: 5E12BF)"
+                aria-label="PIN de Korfball Timer local"
+                className="font-mono-tech"
+                style={{
+                  width: 112,
+                  padding: "4px 8px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  background: INK,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setLocalTimerEnabled((v) => !v)}
+                className="font-mono-tech"
+                style={{
+                  padding: "5px 9px",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  background: localTimerOk ? FLUOR : localTimerEnabled ? WARNING_BG : INK,
+                  color: localTimerOk ? ON_FLUOR : localTimerEnabled ? GOLD : MUTED,
+                  border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
+                }}
+              >
+                {localTimerOk
+                  ? "ESPEJO ACTIVO"
+                  : localTimerEnabled
+                    ? "SIN CONEXIÓN :3000"
+                    : "CONECTAR"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {canEdit && !finalized && periodoEnCurso && (
           <div
@@ -2578,10 +2841,6 @@ function LiveTeamPanel({
               color={color}
               selectedId={selId}
               onSelect={(pid) => setSelId(selId === pid ? null : pid)}
-              onRemove={(x) => {
-                mandarABanca(x.p.id);
-                if (selId === x.p.id) setSelId(null);
-              }}
               onEnterZone={(x, zona) => entrarAZona(x, zona)}
               readOnly={readOnly}
               showCotas={showCotas}

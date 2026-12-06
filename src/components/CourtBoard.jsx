@@ -60,14 +60,14 @@ function pillPoints(xLeftCenter, xRightCenter, cy, r, halfSteps = 24) {
 }
 
 const SLOT_LAYOUT = [
-  { key: "atq_m1", zone: "ataque", sexo: "varon", left: "21%", top: "28%" },
-  { key: "atq_m2", zone: "ataque", sexo: "varon", left: "40%", top: "28%" },
-  { key: "atq_f1", zone: "ataque", sexo: "mujer", left: "17%", top: "73%" },
-  { key: "atq_f2", zone: "ataque", sexo: "mujer", left: "40%", top: "73%" },
-  { key: "def_m1", zone: "defensa", sexo: "varon", left: "60%", top: "28%" },
-  { key: "def_m2", zone: "defensa", sexo: "varon", left: "79%", top: "28%" },
-  { key: "def_f1", zone: "defensa", sexo: "mujer", left: "60%", top: "73%" },
-  { key: "def_f2", zone: "defensa", sexo: "mujer", left: "83%", top: "73%" },
+  { key: "atq_m1", zone: "ataque", sexo: "varon", left: "21%", top: "25%" },
+  { key: "atq_m2", zone: "ataque", sexo: "varon", left: "40%", top: "25%" },
+  { key: "atq_f1", zone: "ataque", sexo: "mujer", left: "17%", top: "74%" },
+  { key: "atq_f2", zone: "ataque", sexo: "mujer", left: "40%", top: "74%" },
+  { key: "def_m1", zone: "defensa", sexo: "varon", left: "60%", top: "25%" },
+  { key: "def_m2", zone: "defensa", sexo: "varon", left: "79%", top: "25%" },
+  { key: "def_f1", zone: "defensa", sexo: "mujer", left: "60%", top: "74%" },
+  { key: "def_f2", zone: "defensa", sexo: "mujer", left: "83%", top: "74%" },
 ];
 
 function nombreCorto(nombre = "") {
@@ -86,7 +86,6 @@ export default function CourtBoard({
   color,
   selectedId,
   onSelect,
-  onRemove,
   onEnterZone,
   readOnly,
   showCotas,
@@ -539,6 +538,8 @@ export default function CourtBoard({
                   <div
                     role={readOnly ? undefined : "button"}
                     tabIndex={readOnly ? undefined : 0}
+                    title={`#${dorsal} ${verNombre(x.p.nombre)}`}
+                    aria-label={`#${dorsal} ${verNombre(x.p.nombre)}`}
                     onClick={readOnly ? undefined : () => onSelect(x.p.id)}
                     onKeyDown={
                       readOnly
@@ -555,60 +556,19 @@ export default function CourtBoard({
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: 4,
-                      minWidth: 32,
-                      padding: "4px 7px",
+                      minWidth: 36,
+                      height: 30,
+                      padding: "0 8px",
                       cursor: readOnly ? "default" : "pointer",
                       userSelect: "none",
                     }}
                   >
-                    <span className="font-mono-tech" style={{ fontSize: 12, fontWeight: 900 }}>
+                    <span
+                      className="font-mono-tech tabular-nums"
+                      style={{ fontSize: 13, fontWeight: 900 }}
+                    >
                       {dorsal}
                     </span>
-                    <span
-                      className="hidden md:inline font-mono-tech"
-                      style={{ fontSize: 11, fontWeight: 800 }}
-                    >
-                      {SEXO[x.p.sexo]?.sim || sim}
-                    </span>
-                    <span
-                      className="hidden md:inline font-mono-tech"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        maxWidth: 58,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                        color: isSelected ? ON_FLUOR : TEXT,
-                      }}
-                    >
-                      {nombreCorto(x.p.nombre)}
-                    </span>
-                    {!readOnly && (
-                      <button
-                        type="button"
-                        title="Sacar al banco"
-                        aria-label={`Sacar a ${verNombre(x.p.nombre)}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemove(x);
-                        }}
-                        className="hidden md:inline"
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          padding: "0 2px",
-                          fontSize: 13,
-                          fontWeight: 800,
-                          lineHeight: 1,
-                          color: isSelected ? ON_FLUOR : MUTED,
-                          cursor: "pointer",
-                        }}
-                      >
-                        ×
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -634,8 +594,11 @@ export default function CourtBoard({
                   style={{
                     display: "flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: 3,
-                    padding: "4px 7px",
+                    minWidth: 36,
+                    height: 30,
+                    padding: "0 8px",
                     fontSize: 11,
                     fontWeight: 800,
                     cursor: "pointer",
