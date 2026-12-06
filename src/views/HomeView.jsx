@@ -179,11 +179,13 @@ export default function HomeView({
           event: "*",
           schema: "public",
           table: "stats",
+          ...(partidoEnVivo?.id ? { filter: `partido_id=eq.${partidoEnVivo.id}` } : {}),
         },
         (payload) => {
+          if (!partidoEnVivo?.id) return;
           if (payload?.eventType === "DELETE" && payload?.old?.id) {
             removeStatRow?.(payload.old.id);
-          } else if (payload?.new) {
+          } else if (payload?.new?.partido_id === partidoEnVivo.id) {
             syncStatRow?.(payload.new);
           }
         },
