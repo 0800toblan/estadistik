@@ -60,14 +60,14 @@ function pillPoints(xLeftCenter, xRightCenter, cy, r, halfSteps = 24) {
 }
 
 const SLOT_LAYOUT = [
-  { key: "atq_m1", zone: "ataque", sexo: "varon", left: "24%", top: "26%" },
-  { key: "atq_m2", zone: "ataque", sexo: "varon", left: "38%", top: "26%" },
-  { key: "atq_f1", zone: "ataque", sexo: "mujer", left: "22%", top: "73%" },
-  { key: "atq_f2", zone: "ataque", sexo: "mujer", left: "38%", top: "73%" },
-  { key: "def_m1", zone: "defensa", sexo: "varon", left: "62%", top: "26%" },
-  { key: "def_m2", zone: "defensa", sexo: "varon", left: "76%", top: "26%" },
-  { key: "def_f1", zone: "defensa", sexo: "mujer", left: "62%", top: "73%" },
-  { key: "def_f2", zone: "defensa", sexo: "mujer", left: "78%", top: "73%" },
+  { key: "atq_m1", zone: "ataque", sexo: "varon", left: "21%", top: "28%" },
+  { key: "atq_m2", zone: "ataque", sexo: "varon", left: "40%", top: "28%" },
+  { key: "atq_f1", zone: "ataque", sexo: "mujer", left: "17%", top: "73%" },
+  { key: "atq_f2", zone: "ataque", sexo: "mujer", left: "40%", top: "73%" },
+  { key: "def_m1", zone: "defensa", sexo: "varon", left: "60%", top: "28%" },
+  { key: "def_m2", zone: "defensa", sexo: "varon", left: "79%", top: "28%" },
+  { key: "def_f1", zone: "defensa", sexo: "mujer", left: "60%", top: "73%" },
+  { key: "def_f2", zone: "defensa", sexo: "mujer", left: "83%", top: "73%" },
 ];
 
 function nombreCorto(nombre = "") {
@@ -554,8 +554,10 @@ export default function CourtBoard({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 5,
-                      padding: "4px 8px",
+                      justifyContent: "center",
+                      gap: 4,
+                      minWidth: 32,
+                      padding: "4px 7px",
                       cursor: readOnly ? "default" : "pointer",
                       userSelect: "none",
                     }}
@@ -563,7 +565,10 @@ export default function CourtBoard({
                     <span className="font-mono-tech" style={{ fontSize: 12, fontWeight: 900 }}>
                       {dorsal}
                     </span>
-                    <span className="font-mono-tech" style={{ fontSize: 11, fontWeight: 800 }}>
+                    <span
+                      className="hidden md:inline font-mono-tech"
+                      style={{ fontSize: 11, fontWeight: 800 }}
+                    >
                       {SEXO[x.p.sexo]?.sim || sim}
                     </span>
                     <span
@@ -571,7 +576,7 @@ export default function CourtBoard({
                       style={{
                         fontSize: 10,
                         fontWeight: 700,
-                        maxWidth: 74,
+                        maxWidth: 58,
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -589,6 +594,7 @@ export default function CourtBoard({
                           e.stopPropagation();
                           onRemove(x);
                         }}
+                        className="hidden md:inline"
                         style={{
                           background: "transparent",
                           border: "none",
@@ -628,8 +634,8 @@ export default function CourtBoard({
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 4,
-                    padding: "5px 10px",
+                    gap: 3,
+                    padding: "4px 7px",
                     fontSize: 11,
                     fontWeight: 800,
                     cursor: "pointer",
