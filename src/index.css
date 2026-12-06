@@ -125,7 +125,22 @@
   --team-b-text: #fdba74;
   --team-b-bar: #ea580c;
   --sexo-varon: #38bdf8;
+  --sexo-varon-bg: rgba(12, 41, 61, 0.88);
+  --sexo-varon-border: rgba(56, 189, 248, 0.85);
+  --sexo-varon-empty: rgba(56, 189, 248, 0.45);
   --sexo-mujer: #f472b6;
+  --sexo-mujer-bg: rgba(59, 17, 42, 0.88);
+  --sexo-mujer-border: rgba(244, 114, 182, 0.85);
+  --sexo-mujer-empty: rgba(244, 114, 182, 0.45);
+  --court-wrap-bg: #0b0d10;
+  --court-grid-line: rgba(204, 255, 0, 0.045);
+  --court-fill: #0f1216;
+  --court-area-stroke: rgba(244, 244, 246, 0.82);
+  --court-post-stroke: #ccff00;
+  --court-basket-fill: rgba(204, 255, 0, 0.25);
+  --slot-shadow-m: 0 0 12px rgba(56, 189, 248, 0.22);
+  --slot-shadow-f: 0 0 12px rgba(244, 114, 182, 0.22);
+  --slot-shadow-sel: 0 0 16px rgba(204, 255, 0, 0.42);
   --marquee-bg: #0b0c0e;
   --marquee-text: #f4f4f6;
   --modal-backdrop: rgba(0, 0, 0, 0.8);
@@ -174,7 +189,22 @@
   --team-b-text: #c2410c;
   --team-b-bar: #ea580c;
   --sexo-varon: #0284c7;
+  --sexo-varon-bg: #e0f2fe;
+  --sexo-varon-border: #0284c7;
+  --sexo-varon-empty: #0284c7;
   --sexo-mujer: #db2777;
+  --sexo-mujer-bg: #fce7f3;
+  --sexo-mujer-border: #db2777;
+  --sexo-mujer-empty: #db2777;
+  --court-wrap-bg: #eaede0;
+  --court-grid-line: rgba(17, 19, 23, 0.06);
+  --court-fill: #ffffff;
+  --court-area-stroke: #111317;
+  --court-post-stroke: #111317;
+  --court-basket-fill: rgba(204, 255, 0, 0.65);
+  --slot-shadow-m: 0 2px 0 rgba(17, 19, 23, 0.18);
+  --slot-shadow-f: 0 2px 0 rgba(17, 19, 23, 0.18);
+  --slot-shadow-sel: 0 0 0 2px #111317;
   --marquee-bg: #111317;
   --marquee-text: #f6f7f2;
   --modal-backdrop: rgba(11, 12, 14, 0.65);
@@ -468,5 +498,72 @@ body {
   }
   .live-planilla-fullscreen .live-minute-row > span {
     grid-column: 1 / -1;
+  }
+}
+
+/* ---- Cancha isométrica 40x20m en Planilla en vivo ---- */
+.tech-grid-bg {
+  background-color: var(--court-wrap-bg);
+  background-image:
+    linear-gradient(var(--court-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--court-grid-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.slot-male {
+  border: 1.5px solid var(--sexo-varon-border);
+  background: var(--sexo-varon-bg);
+  color: var(--sexo-varon);
+  box-shadow: var(--slot-shadow-m);
+}
+
+.slot-female {
+  border: 1.5px solid var(--sexo-mujer-border);
+  background: var(--sexo-mujer-bg);
+  color: var(--sexo-mujer);
+  box-shadow: var(--slot-shadow-f);
+}
+
+.slot-selected {
+  border: 1.5px solid var(--border-grid) !important;
+  background: var(--accent-primary) !important;
+  color: var(--accent-on) !important;
+  box-shadow: var(--slot-shadow-sel) !important;
+}
+
+.slot-empty-m {
+  border: 1px dashed var(--sexo-varon-empty);
+  background: var(--bg-surface);
+  color: var(--sexo-varon);
+}
+
+.slot-empty-f {
+  border: 1px dashed var(--sexo-mujer-empty);
+  background: var(--bg-surface);
+  color: var(--sexo-mujer);
+}
+
+.court-workspace-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 960px) {
+  .court-workspace-grid {
+    grid-template-columns: 290px 1fr;
+    align-items: stretch;
+  }
+}
+
+.court-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+@media (min-width: 960px) {
+  .court-stats-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 }
