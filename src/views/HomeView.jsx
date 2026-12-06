@@ -18,11 +18,11 @@ import {
   MARQUEE_BG,
   MARQUEE_TEXT,
   ORANGE,
-  SEGUNDOS_POR_TIEMPO,
 } from "../lib/constants";
-import { fmtFecha, fmtRelojNeto, calcularSegundosActuales } from "../lib/formatters";
+import { fmtFecha, fmtRelojNeto } from "../lib/formatters";
 import { matchesOf, teamsOf, teamName, matchScore } from "../lib/helpers";
-import { estadoPeriodo, periodoCorto, segundosDeEvento, segundosDelPeriodo } from "../lib/clock";
+import { periodoCorto, segundosDeEvento } from "../lib/clock";
+import { calcularEstadoTimer } from "../lib/timer";
 
 export function FlipLink({ num, label, count, onClick }) {
   return (
@@ -86,6 +86,9 @@ export function FlipLink({ num, label, count, onClick }) {
 
 export default function HomeView({
   db,
+  syncMatchRow,
+  syncStatRow,
+  removeStatRow,
   setView,
   ligaId,
   liga,
@@ -113,34 +116,120 @@ export default function HomeView({
     return pendientes[0] || null;
   }, [partidosLiga, partidoEnVivo]);
 
-  const [relojVivo, setRelojVivo] = useState(() => calcularSegundosActuales(partidoEnVivo));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [realtimeOk, setRealtimeOk] = useState(false);
   const [ultimaAccionTexto, setUltimaAccionTexto] = useState("");
 
-  // Tick local del cronómetro neto del partido en curso
+  // Tick local del timer del partido en curso
   useEffect(() => {
-    setRelojVivo(calcularSegundosActuales(partidoEnVivo));
-    if (!partidoEnVivo?.reloj_corriendo) return;
+    setNowMs(Date.now());
+    if (!partidoEnVivo?.reloj_corriendo && !partidoEnVivo?.timeout_activo) return;
     const id = setInterval(() => {
-      setRelojVivo(calcularSegundosActuales(partidoEnVivo));
-    }, 1000);
+      setNowMs(Date.now());
+    }, 250);
     return () => clearInterval(id);
   }, [
     partidoEnVivo?.id,
     partidoEnVivo?.reloj_corriendo,
-    partidoEnVivo?.reloj_segundos,
     partidoEnVivo?.reloj_actualizado_en,
-    partidoEnVivo?.periodo,
-    partidoEnVivo?.periodo_base_segundos,
-    partidoEnVivo?.periodo_estado,
+    partidoEnVivo?.timeout_activo,
+    partidoEnVivo?.timeout_inicio_en,
   ]);
 
-  // Traer la última incidencia de Supabase para la marquesina en vivo (auto-refresh cada 30s)
+  // Sincronización en tiempo real de partidos de la liga en el inicio (PC + celular)
+  useEffect(() => {
+    if (!ligaId || typeof supabase?.channel !== "function") return;
+    const refrescarLiga = async () => {
+      const { data: matchRows } = await supabase.from("matches").select("*").eq("liga_id", ligaId);
+      if (Array.isArray(matchRows)) {
+        matchRows.forEach((row) => syncMatchRow?.(row));
+        setNowMs(Date.now());
+      }
+      if (partidoEnVivo?.id) {
+        const { data: statsRows } = await supabase
+          .from("stats")
+          .select("*")
+          .eq("partido_id", partidoEnVivo.id);
+        if (Array.isArray(statsRows)) {
+          statsRows.forEach((row) => syncStatRow?.(row));
+        }
+      }
+    };
+
+    const channel = supabase
+      .channel(`home-live-${ligaId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "matches",
+          filter: `liga_id=eq.${ligaId}`,
+        },
+        (payload) => {
+          if (payload?.new) {
+            syncMatchRow?.(payload.new);
+            setNowMs(Date.now());
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "stats",
+        },
+        (payload) => {
+          if (payload?.eventType === "DELETE" && payload?.old?.id) {
+            removeStatRow?.(payload.old.id);
+          } else if (payload?.new) {
+            syncStatRow?.(payload.new);
+          }
+        },
+      )
+      .subscribe((status) => {
+        setRealtimeOk(status === "SUBSCRIBED");
+      });
+
+    const alVolver = () => {
+      if (document.visibilityState === "visible") refrescarLiga();
+    };
+    window.addEventListener("focus", refrescarLiga);
+    window.addEventListener("online", refrescarLiga);
+    document.addEventListener("visibilitychange", alVolver);
+
+    return () => {
+      setRealtimeOk(false);
+      window.removeEventListener("focus", refrescarLiga);
+      window.removeEventListener("online", refrescarLiga);
+      document.removeEventListener("visibilitychange", alVolver);
+      supabase.removeChannel(channel);
+    };
+  }, [ligaId, partidoEnVivo?.id, syncMatchRow, syncStatRow, removeStatRow]);
+
+  useEffect(() => {
+    if (!ligaId || realtimeOk) return;
+    const id = setInterval(async () => {
+      const { data: matchRows } = await supabase.from("matches").select("*").eq("liga_id", ligaId);
+      if (Array.isArray(matchRows)) {
+        matchRows.forEach((row) => syncMatchRow?.(row));
+        setNowMs(Date.now());
+      }
+    }, 5000);
+    return () => clearInterval(id);
+  }, [ligaId, realtimeOk, syncMatchRow]);
+
+  // Traer la última incidencia de Supabase para la marquesina en vivo + Realtime
   useEffect(() => {
     if (!partidoEnVivo?.id) {
       setUltimaAccionTexto("");
       return;
     }
     let cancelado = false;
+    const formatearEvento = (ev) =>
+      `[${periodoCorto(ev.periodo)} ${fmtRelojNeto(segundosDeEvento(ev))}] ${ev.detalle.toUpperCase()}`;
+
     const fetchUltima = async () => {
       const { data } = await supabase
         .from("match_events")
@@ -150,10 +239,7 @@ export default function HomeView({
         .order("creado_en", { ascending: false })
         .limit(1);
       if (!cancelado && data && data.length > 0) {
-        const ev = data[0];
-        setUltimaAccionTexto(
-          `[${periodoCorto(ev.periodo)} ${fmtRelojNeto(segundosDeEvento(ev))}] ${ev.detalle.toUpperCase()}`,
-        );
+        setUltimaAccionTexto(formatearEvento(data[0]));
       } else if (!cancelado) {
         setUltimaAccionTexto(
           `PARTIDO EN CURSO · INICIO REAL ${partidoEnVivo.hora_inicio_real || "--:--"} HS · SEGUÍ EL MINUTO A MINUTO`,
@@ -162,9 +248,32 @@ export default function HomeView({
     };
     fetchUltima();
     const poll = setInterval(fetchUltima, 30000);
+
+    const evChannel =
+      typeof supabase?.channel === "function"
+        ? supabase
+            .channel(`home-events-${partidoEnVivo.id}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "INSERT",
+                schema: "public",
+                table: "match_events",
+                filter: `partido_id=eq.${partidoEnVivo.id}`,
+              },
+              (payload) => {
+                if (!cancelado && payload?.new?.detalle) {
+                  setUltimaAccionTexto(formatearEvento(payload.new));
+                }
+              },
+            )
+            .subscribe()
+        : null;
+
     return () => {
       cancelado = true;
       clearInterval(poll);
+      if (evChannel) supabase.removeChannel(evChannel);
     };
   }, [partidoEnVivo?.id, partidoEnVivo?.hora_inicio_real]);
 
@@ -175,19 +284,16 @@ export default function HomeView({
     ? matchScore(db, partidoEnVivo.id, partidoEnVivo.equipo_b_id)
     : 0;
 
-  const periodoVivo = Number(partidoEnVivo?.periodo) || 1;
-  const estadoVivo = estadoPeriodo(partidoEnVivo);
-  const relojPeriodoVivo = Math.min(
-    SEGUNDOS_POR_TIEMPO,
-    segundosDelPeriodo(partidoEnVivo, relojVivo),
-  );
+  const timerVivo = calcularEstadoTimer(partidoEnVivo, nowMs);
   const textoRelojVivo = !partidoEnVivo
     ? ""
-    : estadoVivo === "pendiente"
-      ? `${periodoCorto(periodoVivo)} · POR INICIAR`
-      : estadoVivo === "finalizado" && periodoVivo === 1
-        ? `ENTRETIEMPO · ${fmtRelojNeto(relojPeriodoVivo)}`
-        : `EN VIVO · ${periodoCorto(periodoVivo)} ${fmtRelojNeto(relojPeriodoVivo)}`;
+    : timerVivo.timeoutActivo
+      ? `TIEMPO MUERTO · ${fmtRelojNeto(timerVivo.timeoutRestanteSeg)}`
+      : timerVivo.etapa === "HALFTIME"
+        ? `ENTRETIEMPO · ${fmtRelojNeto(timerVivo.restanteSeg)}`
+        : timerVivo.etapa === "WARMUP"
+          ? `CALOR · ${fmtRelojNeto(timerVivo.restanteSeg)}`
+          : `EN VIVO · ${timerVivo.corto} ${fmtRelojNeto(timerVivo.restanteSeg)}`;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 36 }}>
