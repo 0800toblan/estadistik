@@ -54,8 +54,10 @@
 .flip-link-stack {
   position: relative;
   display: inline-block;
+  max-width: 100%;
   overflow: hidden;
-  line-height: 0.92;
+  padding-right: 0.08em;
+  line-height: 1.05;
 }
 
 .flip-link-front,
@@ -68,6 +70,7 @@
   position: absolute;
   left: 0;
   top: 0;
+  padding-right: 0.08em;
   color: var(--accent-text);
   transform: translateY(108%);
 }

@@ -38,7 +38,7 @@ export function FlipLink({ num, label, count, onClick }) {
       }}
       className="flip-link-row"
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, minWidth: 0, flex: 1 }}>
         <span
           className="font-mono-tech tabular-nums"
           style={{ fontSize: 11, fontWeight: 700, color: ACCENT_TEXT, flexShrink: 0 }}
@@ -48,9 +48,9 @@ export function FlipLink({ num, label, count, onClick }) {
         <span
           className="flip-link-stack font-display"
           style={{
-            fontSize: "clamp(2rem, 6vw, 4.2rem)",
+            fontSize: "clamp(1.45rem, 6vw, 4.2rem)",
             fontWeight: 900,
-            letterSpacing: "-0.03em",
+            letterSpacing: "-0.02em",
             textTransform: "uppercase",
             color: TEXT,
           }}
@@ -314,7 +314,7 @@ export default function HomeView({
               <p
                 className="font-display"
                 style={{
-                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontSize: "clamp(1.05rem, 3vw, 2.2rem)",
                   fontWeight: 900,
                   textTransform: "uppercase",
                   overflow: "hidden",
@@ -369,7 +369,7 @@ export default function HomeView({
               <p
                 className="font-display"
                 style={{
-                  fontSize: "clamp(1.3rem, 3.2vw, 2.2rem)",
+                  fontSize: "clamp(1.05rem, 3vw, 2.2rem)",
                   fontWeight: 900,
                   textTransform: "uppercase",
                   overflow: "hidden",
@@ -466,10 +466,11 @@ export default function HomeView({
             <span
               className="font-display"
               style={{
-                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontSize: "clamp(1.05rem, 2.6vw, 1.9rem)",
                 fontWeight: 900,
                 textTransform: "uppercase",
                 color: COLOR_A.text,
+                minWidth: 0,
               }}
             >
               {teamName(db, proximoPartido.equipo_a_id)}
@@ -483,6 +484,7 @@ export default function HomeView({
                 padding: "4px 12px",
                 border: `1px solid ${LINE}`,
                 background: INK,
+                flexShrink: 0,
               }}
             >
               VS
@@ -490,10 +492,12 @@ export default function HomeView({
             <span
               className="font-display"
               style={{
-                fontSize: "clamp(1.25rem, 2.6vw, 1.9rem)",
+                fontSize: "clamp(1.05rem, 2.6vw, 1.9rem)",
                 fontWeight: 900,
                 textTransform: "uppercase",
                 color: COLOR_B.text,
+                minWidth: 0,
+                textAlign: "right",
               }}
             >
               {teamName(db, proximoPartido.equipo_b_id)}
