@@ -17,6 +17,8 @@ import {
   Trophy,
   ArrowUpDown,
   UserPlus,
+  Maximize2,
+  X,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
@@ -94,6 +96,7 @@ export default function MatchView({
   const [dorsalTarget, setDorsalTarget] = useState(null);
   const [tab, setTab] = useState("a");
   const [vistaLog, setVistaLog] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
 
   const [segundosNetos, setSegundosNetos] = useState(() => calcularSegundosActuales(match));
   const [eventos, setEventos] = useState([]);
@@ -200,6 +203,21 @@ export default function MatchView({
     }, 60000);
     return () => clearInterval(poll);
   }, [cargarLogEventos, finalized]);
+
+  // La planilla a pantalla completa bloquea el scroll del fondo y se cierra con Esc.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const overflowPrevio = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = overflowPrevio;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fullscreen]);
 
   const registrarEvento = async ({
     jugadorId = null,
@@ -795,6 +813,7 @@ export default function MatchView({
     }));
     setSegundosNetos(segFinal);
     setConfirmOpen(false);
+    setFullscreen(false);
   };
 
   const reabrir = () => {
@@ -808,87 +827,187 @@ export default function MatchView({
     }));
   };
 
+  const abrirPlanillaCompleta = () => {
+    if (!canEdit || finalized) return;
+    setVistaLog(false);
+    setFullscreen(true);
+  };
+
+  const cerrarPlanillaCompleta = () => setFullscreen(false);
+
   return (
-    <div>
-      <BackBar
-        onBack={() => setView({ name: "matches" })}
-        right={
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span
-              className="font-mono-tech"
-              style={{
-                padding: "4px 10px",
-                fontSize: 11,
-                fontWeight: 700,
-                background: finalized ? SURFACE : `${FLUOR}1A`,
-                color: finalized ? MUTED : FLUOR,
-                border: `1px solid ${finalized ? LINE : FLUOR}`,
-              }}
-            >
-              {finalized
-                ? "FINALIZADO"
-                : pendiente
-                  ? "POR INICIAR"
-                  : primerTiempoFinalizado
-                    ? "ENTRETIEMPO"
-                    : "EN CURSO"}
-            </span>
-            {gestionaLiga && finalized && (
+    <div className={fullscreen ? "live-planilla-fullscreen" : undefined}>
+      {fullscreen && (
+        <header className="live-planilla-fullscreen-topbar">
+          <div className="mx-auto flex w-full max-w-[1500px] items-center justify-between gap-2 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-block h-2 w-2 shrink-0 bg-[var(--accent-fluor)]" />
+              <span className="font-mono-tech truncate text-[11px] font-bold tracking-[0.12em] text-[var(--accent-fluor)] uppercase">
+                Planilla<span className="hidden sm:inline"> en vivo</span>
+              </span>
+              <span
+                className="font-mono-tech shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase"
+                style={{
+                  color: primerTiempoFinalizado ? GOLD : FLUOR,
+                  border: `1px solid ${primerTiempoFinalizado ? GOLD : `${FLUOR}55`}`,
+                }}
+              >
+                {etiquetaPeriodo}
+              </span>
+              <span className="font-mono-tech hidden truncate text-[10px] font-bold text-[var(--text-muted)] uppercase sm:inline">
+                {finalized
+                  ? "FINALIZADO"
+                  : pendiente
+                    ? "POR INICIAR"
+                    : primerTiempoFinalizado
+                      ? "ENTRETIEMPO"
+                      : "EN CURSO"}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {enCurso && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmOpen(true)}
+                  title="Finalizar partido"
+                  className="font-mono-tech flex min-h-11 items-center gap-1.5 px-2 text-[11px] font-extrabold uppercase sm:px-3"
+                  style={{
+                    color: RED,
+                    background: "#2E1111",
+                    border: `1px solid ${RED}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Trophy size={14} />
+                  <span className="hidden sm:inline">Finalizar</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={reabrir}
-                title="Reabrir para editar estadísticas"
+                onClick={cerrarPlanillaCompleta}
+                title="Salir de pantalla completa"
+                className="font-mono-tech flex min-h-11 items-center gap-1.5 px-3 text-[11px] font-extrabold uppercase"
+                style={{
+                  color: FLUOR,
+                  background: INK,
+                  border: `1px solid ${FLUOR}`,
+                  cursor: "pointer",
+                }}
+              >
+                <X size={15} /> Salir
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {!fullscreen && (
+        <BackBar
+          onBack={() => setView({ name: "matches" })}
+          right={
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span
                 className="font-mono-tech"
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "7px 10px",
+                  padding: "4px 10px",
                   fontSize: 11,
                   fontWeight: 700,
-                  color: INK,
-                  background: FLUOR,
-                  border: "none",
-                  cursor: "pointer",
+                  background: finalized ? SURFACE : `${FLUOR}1A`,
+                  color: finalized ? MUTED : FLUOR,
+                  border: `1px solid ${finalized ? LINE : FLUOR}`,
                 }}
               >
-                <Unlock size={13} /> REABRIR
-              </button>
-            )}
-            {canEditMatchMeta && (
-              <button
-                type="button"
-                onClick={() => setEditOpen(true)}
-                title="Editar datos del partido"
-                style={{
-                  padding: 8,
-                  background: SURFACE,
-                  color: TEXT,
-                  border: `1px solid ${LINE}`,
-                  cursor: "pointer",
-                }}
-              >
-                <Pencil size={15} />
-              </button>
-            )}
-            {gestionaLiga && (
-              <button
-                type="button"
-                onClick={() => setDeleteOpen(true)}
-                title="Borrar partido"
-                style={{
-                  padding: 8,
-                  background: "transparent",
-                  border: `1px solid ${LINE}`,
-                  cursor: "pointer",
-                }}
-              >
-                <Trash2 size={15} color={RED} />
-              </button>
-            )}
-          </div>
-        }
-      />
+                {finalized
+                  ? "FINALIZADO"
+                  : pendiente
+                    ? "POR INICIAR"
+                    : primerTiempoFinalizado
+                      ? "ENTRETIEMPO"
+                      : "EN CURSO"}
+              </span>
+              {gestionaLiga && finalized && (
+                <button
+                  type="button"
+                  onClick={reabrir}
+                  title="Reabrir para editar estadísticas"
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "7px 10px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: INK,
+                    background: FLUOR,
+                    border: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  <Unlock size={13} /> REABRIR
+                </button>
+              )}
+              {canEdit && !finalized && (
+                <button
+                  type="button"
+                  onClick={abrirPlanillaCompleta}
+                  title="Ver la planilla en pantalla completa"
+                  aria-label="Ver la planilla en pantalla completa"
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 33,
+                    padding: "4px 8px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    color: FLUOR,
+                    background: INK,
+                    border: `1px solid ${FLUOR}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Maximize2 size={14} />
+                  <span className="hide-mobile">Pantalla completa</span>
+                </button>
+              )}
+              {canEditMatchMeta && (
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  title="Editar datos del partido"
+                  style={{
+                    padding: 8,
+                    background: SURFACE,
+                    color: TEXT,
+                    border: `1px solid ${LINE}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Pencil size={15} />
+                </button>
+              )}
+              {gestionaLiga && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(true)}
+                  title="Borrar partido"
+                  style={{
+                    padding: 8,
+                    background: "transparent",
+                    border: `1px solid ${LINE}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Trash2 size={15} color={RED} />
+                </button>
+              )}
+            </div>
+          }
+        />
+      )}
 
       <div
         className="live-scoreboard"
@@ -926,7 +1045,7 @@ export default function MatchView({
         >
           <div style={{ textAlign: "left", minWidth: 0 }}>
             <p
-              className="font-display"
+              className="live-score-team font-display"
               style={{
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -941,7 +1060,7 @@ export default function MatchView({
             </p>
           </div>
           <div
-            className="font-mono-tech tabular-nums"
+            className="live-score font-mono-tech tabular-nums"
             style={{
               display: "flex",
               alignItems: "center",
@@ -952,17 +1071,23 @@ export default function MatchView({
               padding: "6px 16px",
             }}
           >
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+            <span
+              className="live-score-num"
+              style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}
+            >
               {scoreA}
             </span>
             <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
-            <span style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}>
+            <span
+              className="live-score-num"
+              style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}
+            >
               {scoreB}
             </span>
           </div>
           <div style={{ textAlign: "right", minWidth: 0 }}>
             <p
-              className="font-display"
+              className="live-score-team font-display"
               style={{
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -981,6 +1106,7 @@ export default function MatchView({
 
       {/* PANEL DE RELOJ POR TIEMPOS, MINUTOS Y CONTROLES */}
       <div
+        className="live-clock-panel"
         style={{
           marginBottom: 16,
           border: `1px solid ${periodoEnCurso ? FLUOR : LINE}`,
@@ -1045,19 +1171,25 @@ export default function MatchView({
               {etiquetaPeriodo}
             </span>
 
-            <span className="font-mono-tech tabular-nums" style={{ fontSize: 10, color: MUTED }}>
+            <span
+              className="clock-meta font-mono-tech tabular-nums"
+              style={{ fontSize: 10, color: MUTED }}
+            >
               ACUM. {fmtRelojNeto(segundosNetos)}
             </span>
 
             {match.hora_inicio_real && (
-              <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+              <span className="clock-meta font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
                 INICIO REAL: <strong style={{ color: TEXT }}>{match.hora_inicio_real} HS</strong>
               </span>
             )}
           </div>
 
           {canEdit && !finalized && (
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <div
+              className="live-clock-controls"
+              style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+            >
               {puedeIniciarPrimerTiempo ? (
                 <button
                   type="button"
@@ -1204,6 +1336,7 @@ export default function MatchView({
 
         {canEdit && !finalized && periodoEnCurso && (
           <div
+            className="live-minute-row"
             style={{
               marginTop: 12,
               paddingTop: 12,
@@ -1266,6 +1399,7 @@ export default function MatchView({
                     {usados}/{MINUTOS_POR_EQUIPO}
                   </span>
                   <span
+                    className="minute-team-name"
                     style={{
                       minWidth: 0,
                       overflow: "hidden",
@@ -1436,7 +1570,10 @@ export default function MatchView({
       ) : (
         <>
           {canEdit && enCurso && (
-            <p className="font-mono-tech" style={{ marginBottom: 12, fontSize: 11, color: MUTED }}>
+            <p
+              className="live-tip font-mono-tech"
+              style={{ marginBottom: 12, fontSize: 11, color: MUTED }}
+            >
               [TIP] TOCÁ UN JUGADOR EN CANCHA Y LUEGO LA ACCIÓN EN EL PAD INFERIOR. TOCÁ
               &quot;CAMBIO&quot; EN CANCHA PARA ENVIARLO AL BANCO Y ELEGIR SU REEMPLAZO.
             </p>
@@ -1492,7 +1629,7 @@ export default function MatchView({
             ))}
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2" style={{ alignItems: "start" }}>
+          <div className="live-team-grid grid gap-6 lg:grid-cols-2" style={{ alignItems: "start" }}>
             <div className="team-panel" data-active={tab === "a"}>
               <LiveTeamPanel
                 db={db}
@@ -2373,7 +2510,10 @@ function LiveTeamPanel({
               </button>
             </div>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}>
+          <div
+            className="live-action-grid"
+            style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 4 }}
+          >
             {ACCIONES.map((a) => {
               const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
               const disabledBtn = !sel || bloqueadoAsist;

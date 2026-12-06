@@ -6,9 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-05
-**Tarea activa:** ninguna; la próxima sesión arranca definiendo la funcionalidad nueva que pida el usuario
-**Rama:** `main` (feat-030, feat-014, feat-020 y feat-011 cerradas; la configuración de Auth y los secrets de
-Dependabot quedaron diferidos como feat-032 y feat-033)
+**Tarea activa:** feat-034 terminada en su rama, sin PR (el usuario pidió no abrirla todavía)
+**Rama:** `feature/planilla-pantalla-completa`
 
 ### Hecho (What's Done)
 
@@ -85,13 +84,20 @@ Dependabot quedaron diferidos como feat-032 y feat-033)
 - Minuto a minuto confiable (feat-011, hecho): `eventoStat()` en `src/lib/eventos.js` y `bump()` ahora registran
   un evento `<CAMPO>_ANULADO` al corregir una stat, así el gol descontado queda reflejado sin borrar filas. El aviso
   por insert fallido ya existía. PR #51 mergeado.
+- Planilla en vivo a pantalla completa (feat-034, hecha, sin PR): `MatchView` gana un modo inmersivo con
+  `position: fixed` (z-index 45) que reutiliza `LiveTeamPanel` y conserva todo el estado local. Se entra desde los
+  botones de la barra (solo `canEdit` y partido no finalizado), se muestra un equipo a la vez con las pestañas, el
+  header propio trae estado/período, FINALIZAR y SALIR, se cierra con Esc y bloquea el scroll del fondo. El marcador
+  deja de ser sticky y el pad de acciones sigue pegado abajo. Verificado con datos mock en Chrome headless a
+  390x844 y 1440x900.
 
 ### Próximo (What's Next)
 
-1. La próxima sesión arranca definiendo la funcionalidad nueva que pida el usuario.
-2. Configuración diferida, cuando el usuario la retome: **feat-032** (Auth de Supabase: MFA y contraseñas) y
+1. Cuando el usuario lo pida: abrir la PR de feat-034 (`feature/planilla-pantalla-completa` hacia `main`).
+2. Etapa siguiente de la planilla: cancha horizontal con defensa/ataque mostrando solo el equipo seleccionado.
+3. Configuración diferida, cuando el usuario la retome: **feat-032** (Auth de Supabase: MFA y contraseñas) y
    **feat-033** (secrets de Dependabot para el preview de Vercel).
-3. Backlog retomable: feat-008 (partido en vivo público), feat-010 (Copa), feat-023 (react-hooks 7), feat-018
+4. Backlog retomable: feat-008 (partido en vivo público), feat-010 (Copa), feat-023 (react-hooks 7), feat-018
    (estilos inline a Tailwind) y feat-015 (admin por rol, a definir por el requisito de admin por email).
 
 ## Bloqueos / riesgos (Blockers / Risks)
@@ -137,10 +143,14 @@ Dependabot quedaron diferidos como feat-032 y feat-033)
   `./init.sh` con 50 tests).
 - feat-026: ver `evidence` en `feature_list.json` (calendario agrupado en 10 jornadas, Jornada 02 ACTUAL y empate
   forzado con badge, probado en 1440x900 y 390x844; aprobado por el usuario).
+- feat-034: ver `evidence` en `feature_list.json` (prueba con datos mock en Chrome headless a 390x844 y 1440x900 y
+  `./init.sh` con 91 tests).
 
 ## Notas para la próxima sesión (Notes for Next Session)
 
-- La nueva funcionalidad la define el usuario al arrancar: no hay tarea `in-progress`.
+- feat-034 queda implementada y verificada en `feature/planilla-pantalla-completa`; no se abrió PR porque el usuario
+  lo pidió así. Antes de mergear, falta la pasada visual en celu real si se quiere (ya se probó a 390x844).
+- La cancha horizontal (defensa/ataque, solo equipo seleccionado) es la etapa siguiente, fuera de feat-034.
 - Configuración diferida: feat-032 (Auth de Supabase) y feat-033 (secrets de Dependabot). No hay cambios de código
   pendientes por ese lado; se hacen desde el panel y desde GitHub.
 - En Windows, después de que entró Prettier: `git add --renormalize .` si `format:check` marca archivos que no tocaste.
