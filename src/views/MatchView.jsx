@@ -22,6 +22,7 @@ import {
   Link2,
   User,
   ExternalLink,
+  Download,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
@@ -77,6 +78,7 @@ import {
   btnPrimary,
   btnGhost,
   btnDanger,
+  TIMER_PORTABLE_URL,
 } from "../lib/constants";
 import {
   verNombre,
@@ -1880,17 +1882,17 @@ export default function MatchView({
                 className="font-mono-tech"
                 style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
               >
-                TIMER LOCAL :3000
+                Timer:
               </span>
               <input
                 type="text"
                 value={localTimerToken}
                 onChange={(e) => setLocalTimerToken(e.target.value)}
-                placeholder="PIN (ej: KBLL27)"
-                aria-label="PIN de Korfball Timer local"
+                placeholder="KBLL27"
+                aria-label="PIN del Timer"
                 className="font-mono-tech"
                 style={{
-                  width: 112,
+                  width: 82,
                   padding: "4px 8px",
                   fontSize: 11,
                   fontWeight: 700,
@@ -1903,34 +1905,34 @@ export default function MatchView({
               <button
                 type="button"
                 onClick={() => setLocalTimerEnabled((v) => !v)}
+                title={
+                  localTimerOk
+                    ? "Espejando comandos hacia KORFBALL TIMER local (:3000)"
+                    : localTimerEnabled
+                      ? "KORFBALL TIMER no está abierto en esta PC (:3000). Podés usar TIMER TV igual o tocar para desconectar."
+                      : "Opcional: conectar con KORFBALL TIMER descargado en esta PC (:3000)"
+                }
                 className="font-mono-tech"
                 style={{
                   padding: "5px 9px",
                   fontSize: 10,
                   fontWeight: 800,
                   cursor: "pointer",
-                  background: localTimerOk ? FLUOR : localTimerEnabled ? WARNING_BG : INK,
-                  color: localTimerOk ? ON_FLUOR : localTimerEnabled ? GOLD : MUTED,
+                  background: localTimerOk ? FLUOR : INK,
+                  color: localTimerOk ? ON_FLUOR : MUTED,
                   border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
                 }}
               >
-                {localTimerOk
-                  ? "ESPEJO ACTIVO"
-                  : localTimerEnabled
-                    ? "SIN CONEXIÓN :3000"
-                    : "CONECTAR"}
+                {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  window.open(
-                    "http://localhost:3000/display",
-                    "korfball-timer-display",
-                    "noopener,noreferrer,width=1280,height=720",
-                  )
-                }
-                title="Abrir marcador del Timer en ventana emergente (ideal para HDMI)"
-                aria-label="Abrir Timer en ventana emergente"
+                onClick={() => {
+                  const url = `${window.location.origin}${window.location.pathname}?tv=${matchId}`;
+                  window.open(url, "estadistik-tv", "noopener,noreferrer,width=1280,height=720");
+                }}
+                title="Abrir Modo TV en ventana emergente (sincronizado por Internet, ideal para HDMI)"
+                aria-label="Abrir Timer TV en ventana emergente"
                 className="font-mono-tech"
                 style={{
                   display: "inline-flex",
@@ -1947,6 +1949,27 @@ export default function MatchView({
               >
                 <ExternalLink size={12} /> TIMER TV
               </button>
+              <a
+                href={TIMER_PORTABLE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                download="korfball-timer-portable.zip"
+                title="Descargar Korfball Timer portable (Windows, token KBLL27)"
+                aria-label="Descargar Korfball Timer"
+                className="font-mono-tech"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "6px 8px",
+                  textDecoration: "none",
+                  background: INK,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                }}
+              >
+                <Download size={13} />
+              </a>
             </div>
           </div>
         )}
