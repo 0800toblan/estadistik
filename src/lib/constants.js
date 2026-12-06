@@ -13,8 +13,8 @@ export const STAT_FIELDS = [
 ];
 
 export const SEXO = {
-  varon: { sim: "♂", nombre: "Varón", color: "#38BDF8" },
-  mujer: { sim: "♀", nombre: "Mujer", color: "#F472B6" },
+  varon: { sim: "♂", nombre: "Varón", color: "var(--sexo-varon)" },
+  mujer: { sim: "♀", nombre: "Mujer", color: "var(--sexo-mujer)" },
 };
 
 export const EN_CANCHA = 8;
@@ -37,22 +37,53 @@ export const TEAM_SEED = [
 
 export const SAVE_DELAY = 900;
 
-// Paleta 60-30-10 (Estilo Suizo Oscuro + Flúor)
-export const INK = "#0B0C0E";
-export const SURFACE = "#111317";
-export const ELEVATED = "#16191F";
-export const LINE = "#24272E";
-export const CLUB = "#1E40AF";
-export const FLUOR = "#CCFF00";
-export const GOLD = "#E3A63E";
-export const TEXT = "#F4F4F6";
-export const MUTED = "#8E939E";
-export const FAINT = "#5C6270";
-export const RED = "#FF4D4D";
-export const ORANGE = "#FF7A00";
+// Paleta 60-30-10 adaptativa (Oscuro Asfalto + Flúor / Claro Suizo Flúor)
+export const INK = "var(--bg-asphalt)";
+export const SURFACE = "var(--bg-surface)";
+export const ELEVATED = "var(--bg-elevated)";
+export const LINE = "var(--border-grid)";
+export const LINE_SOFT = "var(--border-soft)";
+export const CLUB = "var(--club-primary)";
+export const FLUOR = "var(--accent-primary)";
+export const ON_FLUOR = "var(--accent-on)";
+export const ACCENT_TEXT = "var(--accent-text)";
+export const ACCENT_SOFT = "var(--accent-soft)";
+export const ACCENT_LINE = "var(--accent-line)";
+export const ACCENT_TINT = "var(--accent-tint)";
+export const GOLD = "var(--gold)";
+export const ON_GOLD = "var(--gold-on)";
+export const GOLD_SOFT = "var(--gold-soft)";
+export const GOLD_LINE = "var(--gold-line)";
+export const TEXT = "var(--text-main)";
+export const MUTED = "var(--text-muted)";
+export const FAINT = "var(--text-faint)";
+export const RED = "var(--danger)";
+export const RED_SOFT = "var(--danger-soft)";
+export const DANGER_BG = "var(--danger-bg)";
+export const DANGER_STRONG_BG = "var(--danger-strong-bg)";
+export const ORANGE = "var(--warning)";
+export const ORANGE_SOFT = "var(--warning-soft)";
+export const WARNING_BG = "var(--warning-bg)";
+export const AMBER_BG = "var(--amber-bg)";
+export const YELLOW_TEXT = "var(--yellow-text)";
+export const YELLOW_BORDER = "var(--yellow-border)";
+export const MARQUEE_BG = "var(--marquee-bg)";
+export const MARQUEE_TEXT = "var(--marquee-text)";
+export const MODAL_BACKDROP = "var(--modal-backdrop)";
+export const CARD_BORDER_SUBTLE = "var(--card-border-subtle)";
 
-export const COLOR_A = { ring: "#2DD4BF", bg: "#0D2927", text: "#5EEAD4", bar: "#14B8A6" };
-export const COLOR_B = { ring: "#F97316", bg: "#2E170B", text: "#FDBA74", bar: "#EA580C" };
+export const COLOR_A = {
+  ring: "var(--team-a-ring)",
+  bg: "var(--team-a-bg)",
+  text: "var(--team-a-text)",
+  bar: "var(--team-a-bar)",
+};
+export const COLOR_B = {
+  ring: "var(--team-b-ring)",
+  bg: "var(--team-b-bg)",
+  text: "var(--team-b-text)",
+  bar: "var(--team-b-bar)",
+};
 
 export const ACCIONES = [
   { id: "gol", label: "Gol", field: "puntos", val: (x) => x.puntos, tono: "gol" },
@@ -98,7 +129,7 @@ export const btnPrimary = {
   fontSize: 12,
   textTransform: "uppercase",
   letterSpacing: "0.06em",
-  color: INK,
+  color: ON_FLUOR,
   background: FLUOR,
   border: "none",
   cursor: "pointer",

@@ -9,6 +9,9 @@ import {
   SURFACE,
   INK,
   FLUOR,
+  ON_FLUOR,
+  ACCENT_TEXT,
+  ACCENT_TINT,
   MUTED,
   FAINT,
   CLUB,
@@ -228,7 +231,13 @@ export default function StatsView({
             </span>
             <p
               className="font-display tabular-nums"
-              style={{ fontSize: 34, fontWeight: 900, color: FLUOR, lineHeight: 1.1, marginTop: 4 }}
+              style={{
+                fontSize: 34,
+                fontWeight: 900,
+                color: ACCENT_TEXT,
+                lineHeight: 1.1,
+                marginTop: 4,
+              }}
             >
               {totals.tiros > 0 ? `${efectividad(totals.puntos, totals.tiros).toFixed(1)}%` : "—"}
             </p>
@@ -400,7 +409,7 @@ export default function StatsView({
                         alignItems: "center",
                         justifyContent: "center",
                         background: i === 0 ? FLUOR : INK,
-                        color: i === 0 ? INK : MUTED,
+                        color: i === 0 ? ON_FLUOR : MUTED,
                         border: `1px solid ${LINE}`,
                         fontSize: 13,
                         fontWeight: 800,
@@ -441,7 +450,7 @@ export default function StatsView({
                           fontSize: 24,
                           fontWeight: 900,
                           lineHeight: 1,
-                          color: i === 0 ? FLUOR : TEXT,
+                          color: i === 0 ? ACCENT_TEXT : TEXT,
                         }}
                       >
                         {r.puntos}
@@ -459,7 +468,12 @@ export default function StatsView({
                       cell(f.short, r[f.key], `${(r[f.key] / r.partidos).toFixed(1)}/P`),
                     )}
                     {cell("Tiros", r.tiros, `${(r.tiros / r.partidos).toFixed(1)}/P`)}
-                    {cell("Efect.", efect, `${r.puntos}/${r.tiros}`, r.tiros > 0 ? FLUOR : FAINT)}
+                    {cell(
+                      "Efect.",
+                      efect,
+                      `${r.puntos}/${r.tiros}`,
+                      r.tiros > 0 ? ACCENT_TEXT : FAINT,
+                    )}
                   </div>
                 </div>
               );
@@ -505,7 +519,7 @@ export default function StatsView({
                     key={r.player.id}
                     style={{
                       borderBottom: i === rows.length - 1 ? "none" : `1px solid ${LINE}`,
-                      background: i === 0 ? `${FLUOR}0A` : "transparent",
+                      background: i === 0 ? ACCENT_TINT : "transparent",
                     }}
                   >
                     <td
@@ -523,7 +537,7 @@ export default function StatsView({
                           fontSize: 11,
                           padding: "1px 5px",
                           background: i === 0 ? FLUOR : INK,
-                          color: i === 0 ? INK : MUTED,
+                          color: i === 0 ? ON_FLUOR : MUTED,
                           border: `1px solid ${LINE}`,
                         }}
                       >
@@ -548,7 +562,7 @@ export default function StatsView({
                           padding: 10,
                           textAlign: "center",
                           fontWeight: f.key === "puntos" ? 800 : 400,
-                          color: f.key === "puntos" && i === 0 ? FLUOR : TEXT,
+                          color: f.key === "puntos" && i === 0 ? ACCENT_TEXT : TEXT,
                         }}
                       >
                         {r[f.key]}
@@ -560,7 +574,7 @@ export default function StatsView({
                         padding: 10,
                         textAlign: "center",
                         fontWeight: 800,
-                        color: r.tiros > 0 ? FLUOR : FAINT,
+                        color: r.tiros > 0 ? ACCENT_TEXT : FAINT,
                       }}
                     >
                       {r.tiros > 0 ? `${efectividad(r.puntos, r.tiros).toFixed(0)}%` : "—"}

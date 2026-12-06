@@ -3,16 +3,24 @@ import { Sparkles, Shuffle } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import {
-  LINE,
-  SURFACE,
+  ACCENT_LINE,
+  ACCENT_SOFT,
+  ACCENT_TEXT,
   ELEVATED,
+  LINE,
   INK,
-  FLUOR,
   GOLD,
+  GOLD_LINE,
+  GOLD_SOFT,
   MUTED,
   FAINT,
   COLOR_A,
   COLOR_B,
+  btnGhost,
+  btnPrimary,
+  cardStyle,
+  inputStyle,
+  labelStyle,
 } from "../lib/constants";
 import { sumarDiasISO, sumarMinutosHora, fechaISOLocal } from "../lib/formatters";
 
@@ -80,54 +88,6 @@ export default function FixtureGeneratorView({
   const [ediciones, setEdiciones] = useState({});
 
   const [jornadasAbiertas, setJornadasAbiertas] = useState({ 1: true });
-
-  const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
-  const inputStyle = {
-    width: "100%",
-    borderRadius: 0,
-    border: `1px solid ${LINE}`,
-    background: INK,
-    color: "#F4F4F6",
-    padding: "10px 12px",
-    fontSize: 14,
-    outline: "none",
-    boxSizing: "border-box",
-  };
-  const labelStyle = {
-    display: "block",
-    marginBottom: 6,
-    fontSize: 11,
-    fontWeight: 700,
-    fontFamily: "'JetBrains Mono', monospace",
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-    color: MUTED,
-  };
-  const btnPrimary = {
-    borderRadius: 0,
-    padding: "10px 16px",
-    fontWeight: 800,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: INK,
-    background: FLUOR,
-    border: "none",
-    cursor: "pointer",
-  };
-  const btnGhost = {
-    borderRadius: 0,
-    padding: "8px 16px",
-    fontWeight: 600,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    color: "#F4F4F6",
-    background: ELEVATED,
-    border: `1px solid ${LINE}`,
-    cursor: "pointer",
-  };
 
   useEffect(() => {
     setSelectedIds(equiposLiga.map((t) => t.id));
@@ -295,9 +255,9 @@ export default function FixtureGeneratorView({
               padding: "4px 10px",
               fontSize: 11,
               fontWeight: 800,
-              background: `${FLUOR}1A`,
-              color: FLUOR,
-              border: `1px solid ${FLUOR}`,
+              background: ACCENT_SOFT,
+              color: ACCENT_TEXT,
+              border: `1px solid ${ACCENT_LINE}`,
             }}
           >
             {selectedIds.length} EQUIPOS · {totalPartidos} PARTIDOS
@@ -335,7 +295,7 @@ export default function FixtureGeneratorView({
             <div style={{ borderBottom: `1px solid ${LINE}`, paddingBottom: 10 }}>
               <p
                 className="font-mono-tech"
-                style={{ fontSize: 10, color: FLUOR, letterSpacing: "0.1em" }}
+                style={{ fontSize: 10, color: ACCENT_TEXT, letterSpacing: "0.1em" }}
               >
                 [01] PARÁMETROS DEL TORNEO
               </p>
@@ -372,7 +332,7 @@ export default function FixtureGeneratorView({
                     padding: 0,
                     fontSize: 10,
                     fontWeight: 800,
-                    color: FLUOR,
+                    color: ACCENT_TEXT,
                     cursor: "pointer",
                   }}
                 >
@@ -393,9 +353,9 @@ export default function FixtureGeneratorView({
                         fontSize: 11,
                         fontWeight: 700,
                         cursor: "pointer",
-                        border: `1px solid ${activo ? FLUOR : LINE}`,
-                        background: activo ? `${FLUOR}1A` : INK,
-                        color: activo ? FLUOR : MUTED,
+                        border: `1px solid ${activo ? ACCENT_LINE : LINE}`,
+                        background: activo ? ACCENT_SOFT : INK,
+                        color: activo ? ACCENT_TEXT : MUTED,
                       }}
                     >
                       {activo ? "✓ " : "+ "}
@@ -614,7 +574,7 @@ export default function FixtureGeneratorView({
                       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                         <span
                           className="font-mono-tech"
-                          style={{ fontSize: 13, fontWeight: 900, color: FLUOR }}
+                          style={{ fontSize: 13, fontWeight: 900, color: ACCENT_TEXT }}
                         >
                           FECHA {String(r.numero).padStart(2, "0")}
                         </span>
@@ -630,9 +590,9 @@ export default function FixtureGeneratorView({
                             style={{
                               fontSize: 10,
                               color: GOLD,
-                              background: `${GOLD}1A`,
+                              background: GOLD_SOFT,
                               padding: "2px 6px",
-                              border: `1px solid ${GOLD}40`,
+                              border: `1px solid ${GOLD_LINE}`,
                             }}
                           >
                             LIBRE: {r.libres.map((id) => teamName(db, id)).join(", ")}

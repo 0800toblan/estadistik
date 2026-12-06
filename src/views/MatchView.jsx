@@ -33,6 +33,11 @@ import {
   MAX_CAMBIOS,
   SEGUNDOS_POR_TIEMPO,
   MINUTOS_POR_EQUIPO,
+  ACCENT_LINE,
+  ACCENT_SOFT,
+  ACCENT_TEXT,
+  AMBER_BG,
+  CARD_BORDER_SUBTLE,
   COLOR_A,
   COLOR_B,
   ACCIONES,
@@ -41,11 +46,18 @@ import {
   ELEVATED,
   LINE,
   FLUOR,
+  ON_FLUOR,
   MUTED,
   FAINT,
   RED,
   TEXT,
   GOLD,
+  GOLD_SOFT,
+  DANGER_BG,
+  DANGER_STRONG_BG,
+  WARNING_BG,
+  YELLOW_BORDER,
+  YELLOW_TEXT,
   cardStyle,
   inputStyle,
   btnPrimary,
@@ -841,15 +853,15 @@ export default function MatchView({
         <header className="live-planilla-fullscreen-topbar">
           <div className="mx-auto flex w-full max-w-[1500px] items-center justify-between gap-2 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-block h-2 w-2 shrink-0 bg-[var(--accent-fluor)]" />
-              <span className="font-mono-tech truncate text-[11px] font-bold tracking-[0.12em] text-[var(--accent-fluor)] uppercase">
+              <span className="inline-block h-2 w-2 shrink-0 bg-[var(--accent-text)]" />
+              <span className="font-mono-tech truncate text-[11px] font-bold tracking-[0.12em] text-[var(--accent-text)] uppercase">
                 Planilla<span className="hidden sm:inline"> en vivo</span>
               </span>
               <span
                 className="font-mono-tech shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase"
                 style={{
-                  color: primerTiempoFinalizado ? GOLD : FLUOR,
-                  border: `1px solid ${primerTiempoFinalizado ? GOLD : `${FLUOR}55`}`,
+                  color: primerTiempoFinalizado ? GOLD : ACCENT_TEXT,
+                  border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
                 }}
               >
                 {etiquetaPeriodo}
@@ -873,7 +885,7 @@ export default function MatchView({
                   className="font-mono-tech flex min-h-11 items-center gap-1.5 px-2 text-[11px] font-extrabold uppercase sm:px-3"
                   style={{
                     color: RED,
-                    background: "#2E1111",
+                    background: DANGER_BG,
                     border: `1px solid ${RED}`,
                     cursor: "pointer",
                   }}
@@ -888,9 +900,9 @@ export default function MatchView({
                 title="Salir de pantalla completa"
                 className="font-mono-tech flex min-h-11 items-center gap-1.5 px-3 text-[11px] font-extrabold uppercase"
                 style={{
-                  color: FLUOR,
+                  color: ACCENT_TEXT,
                   background: INK,
-                  border: `1px solid ${FLUOR}`,
+                  border: `1px solid ${ACCENT_LINE}`,
                   cursor: "pointer",
                 }}
               >
@@ -912,9 +924,9 @@ export default function MatchView({
                   padding: "4px 10px",
                   fontSize: 11,
                   fontWeight: 700,
-                  background: finalized ? SURFACE : `${FLUOR}1A`,
-                  color: finalized ? MUTED : FLUOR,
-                  border: `1px solid ${finalized ? LINE : FLUOR}`,
+                  background: finalized ? SURFACE : ACCENT_SOFT,
+                  color: finalized ? MUTED : ACCENT_TEXT,
+                  border: `1px solid ${finalized ? LINE : ACCENT_LINE}`,
                 }}
               >
                 {finalized
@@ -938,7 +950,7 @@ export default function MatchView({
                     padding: "7px 10px",
                     fontSize: 11,
                     fontWeight: 700,
-                    color: INK,
+                    color: ON_FLUOR,
                     background: FLUOR,
                     border: "none",
                     cursor: "pointer",
@@ -963,9 +975,9 @@ export default function MatchView({
                     fontSize: 11,
                     fontWeight: 800,
                     textTransform: "uppercase",
-                    color: FLUOR,
+                    color: ACCENT_TEXT,
                     background: INK,
-                    border: `1px solid ${FLUOR}`,
+                    border: `1px solid ${ACCENT_LINE}`,
                     cursor: "pointer",
                   }}
                 >
@@ -1073,14 +1085,14 @@ export default function MatchView({
           >
             <span
               className="live-score-num"
-              style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}
+              style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
             >
               {scoreA}
             </span>
             <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
             <span
               className="live-score-num"
-              style={{ fontSize: 36, fontWeight: 900, color: "white", lineHeight: 1 }}
+              style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
             >
               {scoreB}
             </span>
@@ -1109,7 +1121,7 @@ export default function MatchView({
         className="live-clock-panel"
         style={{
           marginBottom: 16,
-          border: `1px solid ${periodoEnCurso ? FLUOR : LINE}`,
+          border: `1px solid ${periodoEnCurso ? ACCENT_LINE : LINE}`,
           background: SURFACE,
           padding: "12px 16px",
         }}
@@ -1134,13 +1146,13 @@ export default function MatchView({
                 gap: 8,
               }}
             >
-              <Clock size={16} color={match.reloj_corriendo ? FLUOR : MUTED} />
+              <Clock size={16} color={match.reloj_corriendo ? ACCENT_TEXT : MUTED} />
               <span
                 className="font-mono-tech tabular-nums"
                 style={{
                   fontSize: 26,
                   fontWeight: 900,
-                  color: match.reloj_corriendo ? FLUOR : TEXT,
+                  color: match.reloj_corriendo ? ACCENT_TEXT : TEXT,
                   lineHeight: 1,
                 }}
               >
@@ -1151,7 +1163,7 @@ export default function MatchView({
                 style={{
                   fontSize: 10,
                   fontWeight: 700,
-                  color: match.reloj_corriendo ? FLUOR : GOLD,
+                  color: match.reloj_corriendo ? ACCENT_TEXT : GOLD,
                 }}
               >
                 {estadoRelojTexto}
@@ -1164,8 +1176,8 @@ export default function MatchView({
                 padding: "4px 8px",
                 fontSize: 10,
                 fontWeight: 800,
-                color: primerTiempoFinalizado ? GOLD : FLUOR,
-                border: `1px solid ${primerTiempoFinalizado ? GOLD : `${FLUOR}55`}`,
+                color: primerTiempoFinalizado ? GOLD : ACCENT_TEXT,
+                border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
               }}
             >
               {etiquetaPeriodo}
@@ -1218,9 +1230,9 @@ export default function MatchView({
                       fontSize: 11,
                       fontWeight: 800,
                       cursor: "pointer",
-                      background: match.reloj_corriendo ? "#2E200B" : FLUOR,
-                      color: match.reloj_corriendo ? GOLD : INK,
-                      border: `1px solid ${match.reloj_corriendo ? GOLD : FLUOR}`,
+                      background: match.reloj_corriendo ? WARNING_BG : FLUOR,
+                      color: match.reloj_corriendo ? GOLD : ON_FLUOR,
+                      border: `1px solid ${match.reloj_corriendo ? GOLD : LINE}`,
                     }}
                   >
                     {match.reloj_corriendo ? (
@@ -1272,7 +1284,7 @@ export default function MatchView({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: "pointer",
-                        background: `${GOLD}18`,
+                        background: GOLD_SOFT,
                         color: GOLD,
                         border: `1px solid ${GOLD}`,
                       }}
@@ -1292,7 +1304,7 @@ export default function MatchView({
                         fontSize: 11,
                         fontWeight: 800,
                         cursor: "pointer",
-                        background: "#2E1111",
+                        background: DANGER_BG,
                         color: RED,
                         border: `1px solid ${RED}`,
                       }}
@@ -1395,7 +1407,7 @@ export default function MatchView({
                 >
                   <Clock size={14} />
                   <span>MINUTO {key.toUpperCase()}</span>
-                  <span className="tabular-nums" style={{ color: agotado ? MUTED : FLUOR }}>
+                  <span className="tabular-nums" style={{ color: agotado ? MUTED : ACCENT_TEXT }}>
                     {usados}/{MINUTOS_POR_EQUIPO}
                   </span>
                   <span
@@ -1433,8 +1445,8 @@ export default function MatchView({
             textTransform: "uppercase",
             cursor: "pointer",
             background: !vistaLog ? FLUOR : SURFACE,
-            color: !vistaLog ? INK : MUTED,
-            border: `1px solid ${!vistaLog ? FLUOR : LINE}`,
+            color: !vistaLog ? ON_FLUOR : MUTED,
+            border: `1px solid ${LINE}`,
           }}
         >
           PLANILLA Y JUGADORES
@@ -1458,8 +1470,8 @@ export default function MatchView({
             textTransform: "uppercase",
             cursor: "pointer",
             background: vistaLog ? FLUOR : SURFACE,
-            color: vistaLog ? INK : MUTED,
-            border: `1px solid ${vistaLog ? FLUOR : LINE}`,
+            color: vistaLog ? ON_FLUOR : MUTED,
+            border: `1px solid ${LINE}`,
           }}
         >
           <Activity size={14} /> MINUTO A MINUTO ({eventos.length})
@@ -1479,7 +1491,7 @@ export default function MatchView({
           >
             <span
               className="font-mono-tech"
-              style={{ fontSize: 11, fontWeight: 800, color: FLUOR }}
+              style={{ fontSize: 11, fontWeight: 800, color: ACCENT_TEXT }}
             >
               CRÓNICA DEL PARTIDO · AUTO-REFRESH 60S
             </span>
@@ -1507,7 +1519,7 @@ export default function MatchView({
               {eventos.map((ev, i) => {
                 const esA = ev.equipo_id === match.equipo_a_id;
                 const esB = ev.equipo_id === match.equipo_b_id;
-                const colEquipo = esA ? COLOR_A.text : esB ? COLOR_B.text : FLUOR;
+                const colEquipo = esA ? COLOR_A.text : esB ? COLOR_B.text : ACCENT_TEXT;
                 const evPeriodo = Number(ev.periodo) || 1;
                 const segPeriodo = segundosDeEvento(ev);
                 const minDisplay = minutoDe(segPeriodo);
@@ -1522,7 +1534,7 @@ export default function MatchView({
                       padding: "11px 16px",
                       borderBottom: i === eventos.length - 1 ? "none" : `1px solid ${LINE}`,
                       borderLeft: esMinuto ? `3px solid ${GOLD}` : "3px solid transparent",
-                      background: esMinuto ? `${GOLD}0D` : "transparent",
+                      background: esMinuto ? GOLD_SOFT : "transparent",
                     }}
                   >
                     <div
@@ -1539,7 +1551,11 @@ export default function MatchView({
                         {periodoCorto(evPeriodo)}
                       </div>
                       <div
-                        style={{ fontSize: 13, fontWeight: 900, color: esMinuto ? GOLD : FLUOR }}
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 900,
+                          color: esMinuto ? GOLD : ACCENT_TEXT,
+                        }}
                       >
                         {minDisplay}
                       </div>
@@ -1585,7 +1601,7 @@ export default function MatchView({
               style={{
                 marginBottom: 14,
                 border: `1px solid ${GOLD}`,
-                background: `${GOLD}14`,
+                background: GOLD_SOFT,
                 padding: "10px 14px",
                 fontSize: 11,
                 color: GOLD,
@@ -1790,7 +1806,7 @@ function Tarjetas({ s }) {
         width: 8,
         height: 12,
         background: bg,
-        border: "1px solid rgba(255,255,255,0.3)",
+        border: `1px solid ${CARD_BORDER_SUBTLE}`,
       }}
     />
   );
@@ -1818,7 +1834,7 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
     justifyContent: "center",
     boxSizing: "border-box",
     background: selected ? FLUOR : INK,
-    color: selected ? INK : color.text,
+    color: selected ? ON_FLUOR : color.text,
     fontFamily: "'JetBrains Mono', monospace",
     fontSize: 14,
     fontWeight: 800,
@@ -1847,7 +1863,7 @@ function FilaJugador({ p, s, color, selected, onSelect, onEditDorsal, right, ate
         boxSizing: "border-box",
         cursor: onSelect ? "pointer" : "default",
         opacity: atenuado ? 0.65 : 1,
-        border: selected ? `1px solid ${FLUOR}` : `1px solid ${LINE}`,
+        border: selected ? `1px solid ${ACCENT_LINE}` : `1px solid ${LINE}`,
         background: selected ? ELEVATED : INK,
       }}
     >
@@ -2060,7 +2076,7 @@ function LiveTeamPanel({
                 padding: "0 8px",
                 border: `1px solid ${LINE}`,
                 background: ELEVATED,
-                color: FLUOR,
+                color: ACCENT_TEXT,
                 fontSize: 10,
                 fontWeight: 800,
                 textTransform: "uppercase",
@@ -2101,7 +2117,7 @@ function LiveTeamPanel({
             {conTope ? ` (${lista.length}/${POR_ZONA})` : ""}
           </span>
           {conTope && (
-            <span style={{ color: excedido ? RED : completo ? FLUOR : MUTED }}>
+            <span style={{ color: excedido ? RED : completo ? ACCENT_TEXT : MUTED }}>
               {SEXO.varon.sim} {v}/{POR_SEXO} · {SEXO.mujer.sim} {m}/{POR_SEXO}
             </span>
           )}
@@ -2175,7 +2191,7 @@ function LiveTeamPanel({
         >
           <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
             CAMBIOS{" "}
-            <strong style={{ color: cambios > MAX_CAMBIOS ? RED : FLUOR }}>
+            <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
               {cambios}/{MAX_CAMBIOS}
             </strong>
             {!readOnly && (
@@ -2377,7 +2393,7 @@ function LiveTeamPanel({
                                 minHeight: 32,
                                 padding: "0 8px",
                                 border: `1px solid ${GOLD}`,
-                                background: `${GOLD}18`,
+                                background: GOLD_SOFT,
                                 color: GOLD,
                                 fontSize: 10,
                                 fontWeight: 800,
@@ -2469,7 +2485,7 @@ function LiveTeamPanel({
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
                 fontSize: 12,
-                color: sel ? FLUOR : MUTED,
+                color: sel ? ACCENT_TEXT : MUTED,
               }}
             >
               {sel ? (
@@ -2484,7 +2500,7 @@ function LiveTeamPanel({
               <span
                 className="font-mono-tech tabular-nums"
                 title="Asistencias registradas / Goles del equipo"
-                style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : FLUOR }}
+                style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : ACCENT_TEXT }}
               >
                 ASIST {teamAsistencias}/{teamPuntos}
               </span>
@@ -2503,7 +2519,7 @@ function LiveTeamPanel({
                   cursor: sel ? "pointer" : "default",
                   opacity: sel ? 1 : 0.35,
                   border: corregir ? `1px solid ${RED}` : `1px solid ${LINE}`,
-                  background: corregir ? "#3A1212" : INK,
+                  background: corregir ? DANGER_STRONG_BG : INK,
                   color: corregir ? RED : TEXT,
                 }}
               >
@@ -2520,29 +2536,29 @@ function LiveTeamPanel({
               const disabledBtn = !sel || bloqueadoAsist;
               const isGol = !corregir && a.tono === "gol";
               const bg = corregir
-                ? "#2E1111"
+                ? DANGER_BG
                 : isGol
                   ? FLUOR
                   : a.tono === "amarilla"
-                    ? "#332B00"
+                    ? AMBER_BG
                     : a.tono === "roja"
-                      ? "#331111"
+                      ? DANGER_BG
                       : a.tono === "falta"
-                        ? "#2E200B"
+                        ? WARNING_BG
                         : INK;
               const borde = corregir
                 ? RED
                 : isGol
-                  ? FLUOR
+                  ? LINE
                   : a.tono === "amarilla"
-                    ? "#EAB308"
+                    ? YELLOW_BORDER
                     : a.tono === "roja"
                       ? RED
                       : LINE;
               const fg = isGol
-                ? INK
+                ? ON_FLUOR
                 : a.tono === "amarilla"
-                  ? "#FACC15"
+                  ? YELLOW_TEXT
                   : a.tono === "roja"
                     ? RED
                     : TEXT;
@@ -2609,7 +2625,7 @@ function LiveTeamPanel({
               gap: 6,
               fontSize: 11,
               fontWeight: 800,
-              color: FLUOR,
+              color: ACCENT_TEXT,
               marginBottom: 4,
             }}
           >
@@ -2642,7 +2658,7 @@ function LiveTeamPanel({
             <div
               style={{
                 border: `1px solid ${GOLD}`,
-                background: `${GOLD}18`,
+                background: GOLD_SOFT,
                 padding: 12,
                 marginBottom: 14,
               }}
@@ -2669,7 +2685,7 @@ function LiveTeamPanel({
                       background: "transparent",
                       padding: 0,
                       fontWeight: 700,
-                      color: FLUOR,
+                      color: ACCENT_TEXT,
                       textDecoration: "underline",
                       cursor: "pointer",
                     }}
@@ -2715,7 +2731,10 @@ function LiveTeamPanel({
                         cursor: "pointer",
                       }}
                     >
-                      <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>
+                      <span
+                        className="font-mono-tech"
+                        style={{ fontWeight: 800, color: ACCENT_TEXT }}
+                      >
                         #{dorsalDe(x)}
                       </span>
                       <span
@@ -2734,7 +2753,7 @@ function LiveTeamPanel({
                         )}
                         Entra {verNombre(x.p.nombre)}
                       </span>
-                      <span className="font-mono-tech" style={{ fontSize: 10, color: FLUOR }}>
+                      <span className="font-mono-tech" style={{ fontSize: 10, color: ACCENT_TEXT }}>
                         INGRESAR →
                       </span>
                     </button>
@@ -2808,7 +2827,7 @@ function LiveTeamPanel({
                   background: "transparent",
                   padding: 0,
                   fontWeight: 700,
-                  color: FLUOR,
+                  color: ACCENT_TEXT,
                   textDecoration: "underline",
                   cursor: "pointer",
                 }}
@@ -2842,7 +2861,7 @@ function LiveTeamPanel({
                   cursor: "pointer",
                 }}
               >
-                <span className="font-mono-tech" style={{ fontWeight: 800, color: FLUOR }}>
+                <span className="font-mono-tech" style={{ fontWeight: 800, color: ACCENT_TEXT }}>
                   #{dorsalDe(x)}
                 </span>
                 <span

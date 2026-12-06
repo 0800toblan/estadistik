@@ -3,7 +3,22 @@ import { Plus, Check, X, Pencil, Trash2 } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { Modal } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
-import { isSuperAdmin, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
+import {
+  isSuperAdmin,
+  ACCENT_TEXT,
+  ELEVATED,
+  LINE,
+  TEXT,
+  FLUOR,
+  ON_FLUOR,
+  MUTED,
+  RED,
+  btnDanger,
+  btnGhost,
+  btnPrimary,
+  cardStyle,
+  inputStyle,
+} from "../lib/constants";
 
 export default function LeaguesView({
   db,
@@ -24,56 +39,6 @@ export default function LeaguesView({
   const [nombreEdit, setNombreEdit] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [cuentas, setCuentas] = useState([]);
-
-  const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
-  const inputStyle = {
-    width: "100%",
-    borderRadius: 0,
-    border: `1px solid ${LINE}`,
-    background: INK,
-    color: "#F4F4F6",
-    padding: "10px 12px",
-    fontSize: 14,
-    outline: "none",
-    boxSizing: "border-box",
-  };
-  const btnPrimary = {
-    borderRadius: 0,
-    padding: "10px 16px",
-    fontWeight: 800,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: INK,
-    background: FLUOR,
-    border: "none",
-    cursor: "pointer",
-  };
-  const btnGhost = {
-    borderRadius: 0,
-    padding: "8px 16px",
-    fontWeight: 600,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    color: "#F4F4F6",
-    background: ELEVATED,
-    border: `1px solid ${LINE}`,
-    cursor: "pointer",
-  };
-  const btnDanger = {
-    borderRadius: 0,
-    padding: "8px 16px",
-    fontWeight: 800,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    color: "white",
-    background: "#B91C1C",
-    border: "none",
-    cursor: "pointer",
-  };
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -255,7 +220,7 @@ export default function LeaguesView({
                               fontWeight: 800,
                               textTransform: "uppercase",
                               background: FLUOR,
-                              color: INK,
+                              color: ON_FLUOR,
                               padding: "2px 6px",
                             }}
                           >
@@ -295,7 +260,7 @@ export default function LeaguesView({
                           style={{
                             padding: 8,
                             background: "transparent",
-                            color: "#F4F4F6",
+                            color: TEXT,
                             border: "none",
                             cursor: "pointer",
                           }}
@@ -344,7 +309,7 @@ export default function LeaguesView({
                           ...inputStyle,
                           padding: "5px 8px",
                           fontSize: 11,
-                          color: l.organizador_id ? FLUOR : MUTED,
+                          color: l.organizador_id ? ACCENT_TEXT : MUTED,
                         }}
                       >
                         <option value="">Sin organizador específico</option>
@@ -372,8 +337,8 @@ export default function LeaguesView({
             ¿Borrar liga?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTarget.nombre}</strong> con
-            todos sus equipos, jugadores, partidos y estadísticas.
+            Se eliminará <strong style={{ color: TEXT }}>{deleteTarget.nombre}</strong> con todos
+            sus equipos, jugadores, partidos y estadísticas.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>

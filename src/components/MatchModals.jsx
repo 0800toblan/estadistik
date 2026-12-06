@@ -1,20 +1,23 @@
 import { useState, useMemo } from "react";
 import { Modal } from "./CommonModals";
 import {
+  ACCENT_SOFT,
+  ACCENT_TEXT,
+  ELEVATED,
+  GOLD,
+  GOLD_SOFT,
   INK,
   LINE,
-  SURFACE,
-  TEXT,
   MUTED,
-  FLUOR,
-  GOLD,
-  RED,
   ORANGE,
-  labelStyle,
-  inputStyle,
+  ORANGE_SOFT,
+  RED,
+  TEXT,
+  btnDanger,
   btnGhost,
   btnPrimary,
-  btnDanger,
+  inputStyle,
+  labelStyle,
 } from "../lib/constants";
 import { fmtFecha, calcularSegundosActuales } from "../lib/formatters";
 import { teamsOf, matchesOf, matchScore, teamName } from "../lib/helpers";
@@ -163,7 +166,7 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
           style={{
             marginBottom: 16,
             border: `1px solid ${GOLD}`,
-            background: `${GOLD}18`,
+            background: GOLD_SOFT,
             padding: "10px 12px",
           }}
         >
@@ -180,10 +183,10 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
             <label style={labelStyle}>Estado del partido</label>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
               {[
-                ["pendiente", "POR INICIAR", ORANGE],
-                ["en_curso", "EN CURSO", FLUOR],
-                ["finalizado", "FINALIZADO", MUTED],
-              ].map(([k, label, col]) => {
+                ["pendiente", "POR INICIAR", ORANGE, ORANGE_SOFT],
+                ["en_curso", "EN CURSO", ACCENT_TEXT, ACCENT_SOFT],
+                ["finalizado", "FINALIZADO", TEXT, ELEVATED],
+              ].map(([k, label, col, softBg]) => {
                 const activo = estado === k;
                 return (
                   <button
@@ -197,7 +200,7 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
                       fontWeight: 800,
                       cursor: "pointer",
                       border: `1px solid ${activo ? col : LINE}`,
-                      background: activo ? `${col}22` : INK,
+                      background: activo ? softBg : INK,
                       color: activo ? col : MUTED,
                     }}
                   >
@@ -275,7 +278,7 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
 
         {isAdmin && candidatosSwap.length > 0 && (
           <div style={{ border: `1px solid ${LINE}`, background: INK, padding: "10px 12px" }}>
-            <label style={{ ...labelStyle, color: FLUOR }}>
+            <label style={{ ...labelStyle, color: ACCENT_TEXT }}>
               Intercambiar turno / horario con otro partido (opcional)
             </label>
             <select
@@ -292,7 +295,10 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
               ))}
             </select>
             {swapMatchId && (
-              <p className="font-mono-tech" style={{ marginTop: 6, fontSize: 10, color: FLUOR }}>
+              <p
+                className="font-mono-tech"
+                style={{ marginTop: 6, fontSize: 10, color: ACCENT_TEXT }}
+              >
                 Al guardar, ambos partidos intercambiarán automáticamente su fecha, hora y cancha.
               </p>
             )}

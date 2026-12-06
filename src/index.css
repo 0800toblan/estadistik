@@ -38,7 +38,7 @@
   justify-content: space-between;
   overflow: hidden;
   padding: 18px 0;
-  border-bottom: 1px solid var(--line, #262626);
+  border-bottom: 1px solid var(--border-soft);
   cursor: pointer;
   user-select: none;
   transition:
@@ -47,7 +47,7 @@
 }
 
 .flip-link-row:hover {
-  background-color: rgba(204, 255, 0, 0.06);
+  background-color: var(--accent-hover-bg);
   padding-left: 12px;
 }
 
@@ -68,7 +68,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  color: #ccff00;
+  color: var(--accent-text);
   transform: translateY(108%);
 }
 
@@ -81,15 +81,101 @@
 }
 
 :root {
+  color-scheme: dark;
   --bg-asphalt: #0b0c0e;
   --bg-surface: #111317;
   --bg-elevated: #16191f;
   --border-grid: #24272e;
+  --border-soft: #24272e;
   --club-primary: #1e40af;
+  --accent-primary: #ccff00;
   --accent-fluor: #ccff00;
+  --accent-on: #0b0c0e;
+  --accent-text: #ccff00;
+  --accent-soft: rgba(204, 255, 0, 0.1);
+  --accent-line: rgba(204, 255, 0, 0.35);
+  --accent-tint: rgba(204, 255, 0, 0.05);
+  --accent-hover-bg: rgba(204, 255, 0, 0.06);
+  --gold: #e3a63e;
+  --gold-on: #0b0c0e;
+  --gold-soft: rgba(227, 166, 62, 0.1);
+  --gold-line: rgba(227, 166, 62, 0.4);
   --text-main: #f4f4f6;
   --text-muted: #8e939e;
+  --text-faint: #5c6270;
   --danger: #ff4d4d;
+  --danger-bg: #2e1111;
+  --danger-strong-bg: #3a1212;
+  --danger-soft: rgba(255, 77, 77, 0.12);
+  --warning: #ff7a00;
+  --warning-bg: #2e200b;
+  --warning-soft: rgba(255, 122, 0, 0.12);
+  --amber-bg: #332b00;
+  --yellow-text: #facc15;
+  --yellow-border: #eab308;
+  --team-a-ring: #2dd4bf;
+  --team-a-bg: #0d2927;
+  --team-a-text: #5eead4;
+  --team-a-bar: #14b8a6;
+  --team-b-ring: #f97316;
+  --team-b-bg: #2e170b;
+  --team-b-text: #fdba74;
+  --team-b-bar: #ea580c;
+  --sexo-varon: #38bdf8;
+  --sexo-mujer: #f472b6;
+  --marquee-bg: #0b0c0e;
+  --marquee-text: #f4f4f6;
+  --modal-backdrop: rgba(0, 0, 0, 0.8);
+  --card-border-subtle: rgba(255, 255, 255, 0.3);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-asphalt: #f6f7f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eaede0;
+  --border-grid: #111317;
+  --border-soft: #d5d9c8;
+  --club-primary: #1e40af;
+  --accent-primary: #ccff00;
+  --accent-fluor: #ccff00;
+  --accent-on: #0b0c0e;
+  --accent-text: #4b6300;
+  --accent-soft: rgba(204, 255, 0, 0.28);
+  --accent-line: #4b6300;
+  --accent-tint: rgba(204, 255, 0, 0.14);
+  --accent-hover-bg: rgba(204, 255, 0, 0.24);
+  --gold: #b45309;
+  --gold-on: #ffffff;
+  --gold-soft: #fef3c7;
+  --gold-line: #d97706;
+  --text-main: #0b0c0e;
+  --text-muted: #4b505c;
+  --text-faint: #6a707c;
+  --danger: #dc2626;
+  --danger-bg: #fee2e2;
+  --danger-strong-bg: #fecaca;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --warning: #c2410c;
+  --warning-bg: #ffedd5;
+  --warning-soft: rgba(194, 65, 12, 0.12);
+  --amber-bg: #fef9c3;
+  --yellow-text: #92400e;
+  --yellow-border: #d97706;
+  --team-a-ring: #0f766e;
+  --team-a-bg: #ccfbf1;
+  --team-a-text: #0f766e;
+  --team-a-bar: #0d9488;
+  --team-b-ring: #c2410c;
+  --team-b-bg: #ffedd5;
+  --team-b-text: #c2410c;
+  --team-b-bar: #ea580c;
+  --sexo-varon: #0284c7;
+  --sexo-mujer: #db2777;
+  --marquee-bg: #111317;
+  --marquee-text: #f6f7f2;
+  --modal-backdrop: rgba(11, 12, 14, 0.65);
+  --card-border-subtle: rgba(11, 12, 14, 0.35);
 }
 
 html,

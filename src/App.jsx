@@ -25,10 +25,14 @@ import {
   SURFACE,
   LINE,
   FLUOR,
+  ACCENT_TEXT,
   GOLD,
+  GOLD_SOFT,
   TEXT,
   MUTED,
   RED,
+  DANGER_BG,
+  MARQUEE_BG,
   btnPrimary,
   btnGhost,
 } from "./lib/constants";
@@ -53,6 +57,8 @@ export default function App({
   userRol = "planillero",
   onLogin,
   onLogout,
+  theme = "dark",
+  onToggleTheme,
 }) {
   const [db, setDb] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -352,7 +358,7 @@ export default function App({
               height: 36,
               width: 36,
               borderRadius: 9999,
-              border: `2px solid ${FLUOR}`,
+              border: `2px solid ${ACCENT_TEXT}`,
               borderTopColor: "transparent",
             }}
           />
@@ -444,6 +450,8 @@ export default function App({
         onLogin={onLogin}
         onLogout={onLogout}
         onOpenPrivacy={openPrivacy}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
       />
       <main
         style={{
@@ -522,15 +530,15 @@ export default function App({
             maxWidth: 560,
             margin: "0 auto",
             border: `1px solid ${GOLD}`,
-            background: "#1C1708",
-            color: "white",
+            background: GOLD_SOFT,
+            color: TEXT,
             padding: "14px 16px",
           }}
         >
           <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: GOLD }}>
             SYNC_DESCARTADO // SIN PERMISO
           </p>
-          <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveNotice}</p>
+          <p style={{ marginTop: 4, fontSize: 13, color: TEXT }}>{saveNotice}</p>
           <button
             type="button"
             onClick={() => setSaveNotice("")}
@@ -553,15 +561,15 @@ export default function App({
             maxWidth: 560,
             margin: "0 auto",
             border: `1px solid ${RED}`,
-            background: "#1F0D0D",
-            color: "white",
+            background: DANGER_BG,
+            color: TEXT,
             padding: "14px 16px",
           }}
         >
           <p className="font-mono-tech" style={{ fontSize: 12, fontWeight: 800, color: RED }}>
             SYNC_ERROR // CAMBIOS PENDIENTES
           </p>
-          <p style={{ marginTop: 4, fontSize: 13, color: "#E5E7EB" }}>{saveError}</p>
+          <p style={{ marginTop: 4, fontSize: 13, color: TEXT }}>{saveError}</p>
           <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
             <button
               type="button"
@@ -609,8 +617,8 @@ export default function App({
           <div
             className="font-mono-tech"
             style={{
-              border: `1px solid ${FLUOR}`,
-              background: INK,
+              border: `1px solid ${LINE}`,
+              background: MARQUEE_BG,
               padding: "10px 16px",
               fontSize: 12,
               color: FLUOR,

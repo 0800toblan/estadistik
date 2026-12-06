@@ -2,7 +2,25 @@ import React, { useState } from "react";
 import { Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState, Modal } from "../components/CommonModals";
-import { SEXO, LINE, SURFACE, ELEVATED, INK, FLUOR, MUTED, RED } from "../lib/constants";
+import {
+  ACCENT_LINE,
+  ACCENT_TEXT,
+  ELEVATED,
+  FLUOR,
+  INK,
+  LINE,
+  MUTED,
+  ON_FLUOR,
+  RED,
+  SEXO,
+  TEXT,
+  btnDanger,
+  btnGhost,
+  btnPrimary,
+  cardStyle,
+  inputStyle,
+  labelStyle,
+} from "../lib/constants";
 import { porGenero, verNombre } from "../lib/formatters";
 
 export default function TeamsView({
@@ -28,66 +46,6 @@ export default function TeamsView({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [nuevoEquipo, setNuevoEquipo] = useState("");
   const [deleteTeam, setDeleteTeam] = useState(null);
-
-  const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
-  const inputStyle = {
-    width: "100%",
-    borderRadius: 0,
-    border: `1px solid ${LINE}`,
-    background: INK,
-    color: "#F4F4F6",
-    padding: "10px 12px",
-    fontSize: 14,
-    outline: "none",
-    boxSizing: "border-box",
-  };
-  const labelStyle = {
-    display: "block",
-    marginBottom: 6,
-    fontSize: 11,
-    fontWeight: 700,
-    fontFamily: "'JetBrains Mono', monospace",
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-    color: MUTED,
-  };
-  const btnPrimary = {
-    borderRadius: 0,
-    padding: "10px 16px",
-    fontWeight: 800,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    letterSpacing: "0.06em",
-    color: INK,
-    background: FLUOR,
-    border: "none",
-    cursor: "pointer",
-  };
-  const btnGhost = {
-    borderRadius: 0,
-    padding: "8px 16px",
-    fontWeight: 600,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    color: "#F4F4F6",
-    background: ELEVATED,
-    border: `1px solid ${LINE}`,
-    cursor: "pointer",
-  };
-  const btnDanger = {
-    borderRadius: 0,
-    padding: "8px 16px",
-    fontWeight: 800,
-    fontFamily: "'JetBrains Mono', monospace",
-    fontSize: 12,
-    textTransform: "uppercase",
-    color: "white",
-    background: "#B91C1C",
-    border: "none",
-    cursor: "pointer",
-  };
 
   const players = selected
     ? db.players.filter((p) => p.equipo_id === selected.id).sort(porGenero)
@@ -198,9 +156,9 @@ export default function TeamsView({
               fontWeight: 700,
               textTransform: "uppercase",
               cursor: "pointer",
-              background: selected?.id === t.id ? FLUOR : SURFACE,
-              color: selected?.id === t.id ? INK : MUTED,
-              border: `1px solid ${selected?.id === t.id ? FLUOR : LINE}`,
+              background: selected?.id === t.id ? FLUOR : ELEVATED,
+              color: selected?.id === t.id ? ON_FLUOR : MUTED,
+              border: `1px solid ${LINE}`,
             }}
           >
             {t.nombre}
@@ -313,7 +271,7 @@ export default function TeamsView({
                           justifyContent: "center",
                           border: `1px solid ${LINE}`,
                           background: INK,
-                          color: FLUOR,
+                          color: ACCENT_TEXT,
                           fontSize: 12,
                           fontWeight: 800,
                         }}
@@ -354,7 +312,7 @@ export default function TeamsView({
                           style={{
                             padding: 8,
                             background: "transparent",
-                            color: "#F4F4F6",
+                            color: TEXT,
                             border: "none",
                             cursor: "pointer",
                           }}
@@ -450,9 +408,9 @@ export default function TeamsView({
                         fontSize: 12,
                         fontWeight: 700,
                         cursor: "pointer",
-                        border: form.sexo === k ? `1px solid ${FLUOR}` : `1px solid ${LINE}`,
+                        border: form.sexo === k ? `1px solid ${ACCENT_LINE}` : `1px solid ${LINE}`,
                         background: form.sexo === k ? ELEVATED : INK,
-                        color: form.sexo === k ? FLUOR : MUTED,
+                        color: form.sexo === k ? ACCENT_TEXT : MUTED,
                       }}
                     >
                       {t}
@@ -507,9 +465,8 @@ export default function TeamsView({
             ¿Eliminar jugador?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará a{" "}
-            <strong style={{ color: "#F4F4F6" }}>{verNombre(deleteTarget.nombre)}</strong> y sus
-            estadísticas en todos los partidos.
+            Se eliminará a <strong style={{ color: TEXT }}>{verNombre(deleteTarget.nombre)}</strong>{" "}
+            y sus estadísticas en todos los partidos.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTarget(null)} style={btnGhost}>
@@ -531,8 +488,8 @@ export default function TeamsView({
             ¿Borrar equipo?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se eliminará <strong style={{ color: "#F4F4F6" }}>{deleteTeam.nombre}</strong>, todos
-            sus jugadores y los partidos donde participó.
+            Se eliminará <strong style={{ color: TEXT }}>{deleteTeam.nombre}</strong>, todos sus
+            jugadores y los partidos donde participó.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button type="button" onClick={() => setDeleteTeam(null)} style={btnGhost}>
