@@ -21,11 +21,19 @@ import {
   Radio,
   Link2,
   User,
+  ExternalLink,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { eventoStat } from "../lib/eventos";
 import { TIMER_STAGES, calcularEstadoTimer, esEtapaDeJuego, restanteDeEtapa } from "../lib/timer";
 import { mapearComandoATimerLocal } from "../lib/localTimerBridge";
+import {
+  MAX_PLANILLEROS,
+  esNombrePlanilleroValido,
+  formatPlanilleros,
+  limpiarNombrePlanillero,
+  parsePlanilleros,
+} from "../lib/planilleros";
 import BackBar from "../components/BackBar";
 import CourtBoard from "../components/CourtBoard";
 import { EmptyState, Modal } from "../components/CommonModals";
@@ -130,7 +138,7 @@ export default function MatchView({
     () => window.localStorage?.getItem("estadistik_local_timer_enabled") === "1",
   );
   const [localTimerToken, setLocalTimerToken] = useState(
-    () => window.localStorage?.getItem("estadistik_local_timer_token") || "",
+    () => window.localStorage?.getItem("estadistik_local_timer_token") || "KBLL27",
   );
   const [localTimerOk, setLocalTimerOk] = useState(false);
   const localWsRef = useRef(null);
@@ -144,23 +152,45 @@ export default function MatchView({
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
 
-  useEffect(() => {
-    setPlanilleroInput(match?.planillero_nombre || "");
-  }, [match?.id, match?.planillero_nombre]);
+  const planillerosLista = parsePlanilleros(match?.planillero_nombre || "");
+  const planilleroPendiente = limpiarNombrePlanillero(planilleroInput);
+  const planilleroPendienteValido = esNombrePlanilleroValido(planilleroPendiente);
+  const planilleroValido = planillerosLista.length > 0 || planilleroPendienteValido;
 
-  const planilleroTrim = planilleroInput.replace(/\s+/g, " ").trim();
-  const planilleroValido = planilleroTrim.split(" ").filter(Boolean).length >= 2;
-
-  const guardarPlanillero = (valor = planilleroInput) => {
+  const guardarListaPlanilleros = (lista) => {
     if (!canEdit || finalized || !match) return;
-    const limpio = valor.replace(/\s+/g, " ").trim();
-    if (limpio === (match.planillero_nombre || "")) return;
+    const formateado = formatPlanilleros(lista);
+    if (formateado === (match.planillero_nombre || "")) return;
     commit((prev) => ({
       ...prev,
       matches: prev.matches.map((m) =>
-        m.id === matchId ? { ...m, planillero_nombre: limpio || null } : m,
+        m.id === matchId ? { ...m, planillero_nombre: formateado || null } : m,
       ),
     }));
+  };
+
+  const agregarPlanillero = () => {
+    if (!canEdit || finalized || !match) return;
+    if (planillerosLista.length >= MAX_PLANILLEROS) {
+      setToast(`Máximo ${MAX_PLANILLEROS} planilleros por partido.`);
+      return;
+    }
+    if (!planilleroPendienteValido) {
+      setToast("Ingresá nombre y apellido del planillero.");
+      planilleroRef.current?.focus();
+      return;
+    }
+    if (planillerosLista.some((n) => n.toLowerCase() === planilleroPendiente.toLowerCase())) {
+      setToast("Ese planillero ya está agregado.");
+      return;
+    }
+    guardarListaPlanilleros([...planillerosLista, planilleroPendiente]);
+    setPlanilleroInput("");
+  };
+
+  const quitarPlanillero = (idx) => {
+    if (!canEdit || finalized || !match) return;
+    guardarListaPlanilleros(planillerosLista.filter((_, i) => i !== idx));
   };
 
   const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
@@ -530,13 +560,13 @@ export default function MatchView({
       planilleroRef.current?.focus();
       return;
     }
-    if (planilleroTrim !== (match?.planillero_nombre || "")) {
-      commit((prev) => ({
-        ...prev,
-        matches: prev.matches.map((m) =>
-          m.id === matchId ? { ...m, planillero_nombre: planilleroTrim } : m,
-        ),
-      }));
+    if (
+      planilleroPendienteValido &&
+      planillerosLista.length < MAX_PLANILLEROS &&
+      !planillerosLista.some((n) => n.toLowerCase() === planilleroPendiente.toLowerCase())
+    ) {
+      guardarListaPlanilleros([...planillerosLista, planilleroPendiente]);
+      setPlanilleroInput("");
     }
     const ahora = new Date();
     const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
@@ -1332,69 +1362,151 @@ export default function MatchView({
             background: !planilleroValido && puedeIniciarPrimerTiempo ? AMBER_BG : SURFACE,
             padding: "10px 14px",
             display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
+            flexDirection: "column",
             gap: 10,
-            flexWrap: "wrap",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <User
-              size={14}
-              color={!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : ACCENT_TEXT}
-            />
-            <span
-              className="font-mono-tech"
-              style={{
-                fontSize: 11,
-                fontWeight: 800,
-                letterSpacing: "0.06em",
-                color: TEXT,
-              }}
-            >
-              PLANILLERO (NOMBRE Y APELLIDO)
-            </span>
-            <span
-              className="font-mono-tech"
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                padding: "2px 6px",
-                border: `1px solid ${planilleroValido ? ACCENT_LINE : GOLD}`,
-                color: planilleroValido ? ACCENT_TEXT : GOLD,
-                background: planilleroValido ? ACCENT_SOFT : GOLD_SOFT,
-              }}
-            >
-              {planilleroValido ? "LISTO" : "OBLIGATORIO PARA INICIAR"}
-            </span>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <User
+                size={14}
+                color={!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : ACCENT_TEXT}
+              />
+              <span
+                className="font-mono-tech"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                  color: TEXT,
+                }}
+              >
+                PLANILLEROS ({planillerosLista.length}/{MAX_PLANILLEROS})
+              </span>
+              <span
+                className="font-mono-tech"
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: "2px 6px",
+                  border: `1px solid ${planilleroValido ? ACCENT_LINE : GOLD}`,
+                  color: planilleroValido ? ACCENT_TEXT : GOLD,
+                  background: planilleroValido ? ACCENT_SOFT : GOLD_SOFT,
+                }}
+              >
+                {planilleroValido ? "LISTO" : "OBLIGATORIO PARA INICIAR"}
+              </span>
+            </div>
+
+            {planillerosLista.length < MAX_PLANILLEROS && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  flex: "1 1 260px",
+                  maxWidth: 420,
+                }}
+              >
+                <input
+                  ref={planilleroRef}
+                  type="text"
+                  value={planilleroInput}
+                  onChange={(e) => setPlanilleroInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      agregarPlanillero();
+                    }
+                  }}
+                  placeholder="Ej: Juan Pérez (nombre y apellido)"
+                  aria-label="Nombre y apellido del planillero"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 40,
+                    padding: "8px 12px",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    background: INK,
+                    color: TEXT,
+                    border: `1px solid ${planilleroPendienteValido ? ACCENT_LINE : LINE}`,
+                    outline: "none",
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={agregarPlanillero}
+                  className="font-mono-tech"
+                  style={{
+                    minHeight: 40,
+                    padding: "0 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                    background: planilleroPendienteValido ? FLUOR : INK,
+                    color: planilleroPendienteValido ? ON_FLUOR : TEXT,
+                    border: `1px solid ${planilleroPendienteValido ? ACCENT_LINE : LINE}`,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Plus size={14} /> Agregar
+                </button>
+              </div>
+            )}
           </div>
 
-          <input
-            ref={planilleroRef}
-            type="text"
-            value={planilleroInput}
-            onChange={(e) => setPlanilleroInput(e.target.value)}
-            onBlur={() => guardarPlanillero()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder="Ej: Juan Pérez"
-            aria-label="Nombre y apellido del planillero"
-            style={{
-              flex: "1 1 240px",
-              maxWidth: 360,
-              minHeight: 40,
-              padding: "8px 12px",
-              fontSize: 14,
-              fontWeight: 600,
-              background: INK,
-              color: TEXT,
-              border: `1px solid ${planilleroValido ? ACCENT_LINE : LINE}`,
-              outline: "none",
-            }}
-          />
+          {planillerosLista.length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              {planillerosLista.map((nombre, idx) => (
+                <span
+                  key={`${nombre}-${idx}`}
+                  className="font-mono-tech"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 8px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: INK,
+                    color: TEXT,
+                    border: `1px solid ${ACCENT_LINE}`,
+                  }}
+                >
+                  <User size={11} color={ACCENT_TEXT} />
+                  {nombre}
+                  <button
+                    type="button"
+                    onClick={() => quitarPlanillero(idx)}
+                    title={`Quitar a ${nombre}`}
+                    aria-label={`Quitar a ${nombre}`}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: MUTED,
+                      cursor: "pointer",
+                      padding: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1774,7 +1886,7 @@ export default function MatchView({
                 type="text"
                 value={localTimerToken}
                 onChange={(e) => setLocalTimerToken(e.target.value)}
-                placeholder="PIN (ej: 5E12BF)"
+                placeholder="PIN (ej: KBLL27)"
                 aria-label="PIN de Korfball Timer local"
                 className="font-mono-tech"
                 style={{
@@ -1807,6 +1919,33 @@ export default function MatchView({
                   : localTimerEnabled
                     ? "SIN CONEXIÓN :3000"
                     : "CONECTAR"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  window.open(
+                    "http://localhost:3000/display",
+                    "korfball-timer-display",
+                    "noopener,noreferrer,width=1280,height=720",
+                  )
+                }
+                title="Abrir marcador del Timer en ventana emergente (ideal para HDMI)"
+                aria-label="Abrir Timer en ventana emergente"
+                className="font-mono-tech"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "5px 9px",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  background: INK,
+                  color: ACCENT_TEXT,
+                  border: `1px solid ${ACCENT_LINE}`,
+                }}
+              >
+                <ExternalLink size={12} /> TIMER TV
               </button>
             </div>
           </div>
