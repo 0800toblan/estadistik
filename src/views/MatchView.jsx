@@ -567,7 +567,16 @@ export default function MatchView({
       planillerosLista.length < MAX_PLANILLEROS &&
       !planillerosLista.some((n) => n.toLowerCase() === planilleroPendiente.toLowerCase())
     ) {
-      guardarListaPlanilleros([...planillerosLista, planilleroPendiente]);
+      const nuevaLista = formatPlanilleros([...planillerosLista, planilleroPendiente]);
+      const { error: planErr } = await supabase
+        .from("matches")
+        .update({ planillero_nombre: nuevaLista })
+        .eq("id", matchId);
+      if (planErr) {
+        setToast("No se pudo guardar el planillero. Revisá la conexión.");
+        return;
+      }
+      syncMatchRow?.({ id: matchId, planillero_nombre: nuevaLista });
       setPlanilleroInput("");
     }
     const ahora = new Date();
@@ -610,7 +619,24 @@ export default function MatchView({
 
   const cambiarEtapaTimer = async (stage, durationSeg) => {
     if (!canEdit || finalized) return;
-    await ejecutarComandoTimer("SET_STAGE", { stage, duration_seg: durationSeg });
+    if (pendiente && stage !== "WARMUP" && !planilleroValido) {
+      setToast("Ingresá nombre y apellido del planillero antes de iniciar el partido.");
+      planilleroRef.current?.focus();
+      return;
+    }
+    const eraPendiente = pendiente;
+    const res = await ejecutarComandoTimer("SET_STAGE", { stage, duration_seg: durationSeg });
+    if (res?.ok && eraPendiente && stage === "FIRST_HALF") {
+      const ahora = new Date();
+      const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
+      registrarEvento({
+        tipo: "INICIO",
+        detalle: `Inicio del 1er tiempo (${horaReal} hs)`,
+        segOverride: 0,
+        periodoOverride: 1,
+        segundoPeriodoOverride: 0,
+      });
+    }
   };
 
   const reiniciarEtapaTimer = async () => {
