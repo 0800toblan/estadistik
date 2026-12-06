@@ -1032,10 +1032,11 @@ export default function MatchView({
       if (data?.match) syncMatchRow?.(data.match);
       clearMatchStats?.(matchId);
       setEventos([]);
+      enviarALocalTimer("SET_STAGE", { stage: "WARMUP" });
       enviarALocalTimer("RESET_STAGE");
       setResetStatsOpen(false);
       setFullscreen(false);
-      setToast("Estadísticas, eventos y reloj del partido reestablecidos.");
+      setToast("Partido reestablecido a cero.");
     } finally {
       setResettingStats(false);
     }
@@ -2192,7 +2193,7 @@ export default function MatchView({
               borderColor: RED,
             }}
           >
-            <RotateCcw size={16} /> Reestablecer estadísticas
+            <RotateCcw size={16} /> Reestablecer partido
           </button>
         )}
       </div>
@@ -2203,12 +2204,12 @@ export default function MatchView({
             className="font-display"
             style={{ marginBottom: 8, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
           >
-            ¿Reestablecer estadísticas del partido?
+            ¿Reestablecer partido?
           </h3>
           <p style={{ marginBottom: 20, fontSize: 14, color: MUTED }}>
-            Se borrarán todas las estadísticas de jugadores, el minuto a minuto, los cambios y el
-            marcador (0 - 0), y el partido volverá a estado pendiente con el reloj en cero. Esta
-            acción no se puede deshacer.
+            Todo el partido volverá a cero: se borrarán las estadísticas de jugadores, el minuto a
+            minuto, los cambios, el marcador (0 - 0) y el reloj, quedando nuevamente en estado
+            pendiente. Esta acción no se puede deshacer.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button
