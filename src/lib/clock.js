@@ -45,3 +45,25 @@ export const minutosUsados = (eventos, equipoId, periodo) =>
 
 export const puedePedirMinuto = (eventos, equipoId, periodo) =>
   minutosUsados(eventos, equipoId, periodo) < MINUTOS_POR_EQUIPO;
+
+/**
+ * Impide pedir un nuevo tiempo muerto mientras hay uno en curso o si el reloj
+ * de juego no se reanudó (no avanzó al menos 1 segundo) desde el último minuto.
+ */
+export const juegoReanudadoParaMinuto = (
+  eventos,
+  periodo,
+  segundosPeriodo,
+  timeoutActivo = false,
+) => {
+  if (timeoutActivo) return false;
+  const per = Number(periodo) || 1;
+  const minutosPeriodo = (eventos || []).filter(
+    (e) => e.tipo === "MINUTO" && (Number(e.periodo) || 1) === per,
+  );
+  if (minutosPeriodo.length === 0) return true;
+  const ultimoSeg = Math.max(
+    ...minutosPeriodo.map((e) => Number(e.segundo_periodo ?? e.segundo) || 0),
+  );
+  return (Number(segundosPeriodo) || 0) > ultimoSeg;
+};

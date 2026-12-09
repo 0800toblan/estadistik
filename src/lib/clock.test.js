@@ -6,6 +6,7 @@ import {
   periodoCorto,
   periodoLabel,
   puedePedirMinuto,
+  juegoReanudadoParaMinuto,
   segundosDeEvento,
   segundosDelPeriodo,
 } from "./clock";
@@ -90,5 +91,15 @@ describe("minutosUsados / puedePedirMinuto", () => {
   it("tolera listas vacías", () => {
     expect(minutosUsados(null, "a", 1)).toBe(0);
     expect(puedePedirMinuto(undefined, "a", 1)).toBe(true);
+  });
+});
+
+describe("juegoReanudadoParaMinuto", () => {
+  it("impide pedir otro minuto si hay uno activo o el reloj no avanzó", () => {
+    const evs = [{ tipo: "MINUTO", periodo: 1, segundo_periodo: 120 }];
+    expect(juegoReanudadoParaMinuto(evs, 1, 120, true)).toBe(false);
+    expect(juegoReanudadoParaMinuto(evs, 1, 120, false)).toBe(false);
+    expect(juegoReanudadoParaMinuto(evs, 1, 121, false)).toBe(true);
+    expect(juegoReanudadoParaMinuto([], 1, 0, false)).toBe(true);
   });
 });

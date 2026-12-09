@@ -9,6 +9,7 @@ import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import { partidosDeCuartos } from "./lib/copa";
 import { resumenCambios } from "./lib/saveRecovery";
 import { fechaISOLocal } from "./lib/formatters";
+import { pushViewHistory, popViewHistory, sameView } from "./lib/viewHistory";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -86,28 +87,38 @@ export default function App({
   const openPrivacy = useCallback(() => setPrivacyReviewOpen(true), []);
   const closePrivacy = useCallback(() => setPrivacyReviewOpen(false), []);
 
+  const viewHistoryRef = useRef([]);
+
+  const buildViewUrl = (target) => {
+    const hash =
+      target?.name === "home"
+        ? ""
+        : `#${target.name}${target.matchId ? `/${target.matchId}` : target.teamId ? `/${target.teamId}` : ""}`;
+    return `${window.location.pathname}${window.location.search}${hash}`;
+  };
+
   // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
   const setView = useCallback((nextViewOrUpdater) => {
     _setView((prev) => {
       const next =
         typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
-      const isSame =
-        prev?.name === next?.name &&
-        prev?.matchId === next?.matchId &&
-        prev?.teamId === next?.teamId;
 
-      if (!isSame) {
-        const hash =
-          next?.name === "home"
-            ? ""
-            : `#${next.name}${next.matchId ? `/${next.matchId}` : next.teamId ? `/${next.teamId}` : ""}`;
-        window.history.pushState(
-          { view: next },
-          "",
-          `${window.location.pathname}${window.location.search}${hash}`,
-        );
+      if (!sameView(prev, next)) {
+        viewHistoryRef.current = pushViewHistory(viewHistoryRef.current, prev, next);
+        window.history.pushState({ view: next }, "", buildViewUrl(next));
       }
       return next;
+    });
+  }, []);
+
+  const goBack = useCallback((fallback = { name: "home" }) => {
+    _setView((prev) => {
+      const { target, nextStack } = popViewHistory(viewHistoryRef.current, fallback);
+      viewHistoryRef.current = nextStack;
+      if (!sameView(prev, target)) {
+        window.history.pushState({ view: target }, "", buildViewUrl(target));
+      }
+      return target;
     });
   }, []);
 
@@ -118,11 +129,14 @@ export default function App({
     }
 
     const onPopState = (event) => {
-      if (event.state?.view) {
-        _setView(event.state.view);
-      } else {
-        _setView({ name: "home" });
+      const target = event.state?.view || { name: "home" };
+      const top = viewHistoryRef.current[viewHistoryRef.current.length - 1];
+      if (sameView(top, target)) {
+        viewHistoryRef.current = viewHistoryRef.current.slice(0, -1);
+      } else if (target.name === "home") {
+        viewHistoryRef.current = [];
       }
+      _setView(target);
     };
 
     window.addEventListener("popstate", onPopState);
@@ -133,6 +147,7 @@ export default function App({
   const isAdmin = canEdit && isSuperAdmin(userEmail);
 
   const pendingRef = useRef(null);
+  const inFlightRef = useRef(null);
   const timerRef = useRef(null);
   const savingRef = useRef(false);
   const syncedRef = useRef(null);
@@ -184,6 +199,7 @@ export default function App({
     const data = pendingRef.current;
     if (data === null) return;
     savingRef.current = true;
+    inFlightRef.current = data;
     pendingRef.current = null;
     let ok = false,
       lastErr = null,
@@ -219,6 +235,7 @@ export default function App({
       }
     } finally {
       savingRef.current = false;
+      inFlightRef.current = null;
     }
     if (recuperado) {
       // Lo que quedara pendiente se armó sobre el estado rechazado: se descarta
@@ -293,7 +310,9 @@ export default function App({
   const syncStatRow = useCallback((row) => {
     if (!row?.id) return;
     const prevSynced = syncedRef.current?.stats || [];
-    const sucia = esFilaSucia(row.id, prevSynced, pendingRef.current?.stats);
+    const sucia =
+      esFilaSucia(row.id, prevSynced, pendingRef.current?.stats) ||
+      esFilaSucia(row.id, prevSynced, inFlightRef.current?.stats);
     if (syncedRef.current) {
       syncedRef.current = { ...syncedRef.current, stats: upsertFila(prevSynced, row) };
     }
@@ -310,7 +329,9 @@ export default function App({
   const removeStatRow = useCallback((statId) => {
     if (!statId) return;
     const prevSynced = syncedRef.current?.stats || [];
-    const sucia = esFilaSucia(statId, prevSynced, pendingRef.current?.stats);
+    const sucia =
+      esFilaSucia(statId, prevSynced, pendingRef.current?.stats) ||
+      esFilaSucia(statId, prevSynced, inFlightRef.current?.stats);
     const filterList = (list) => list.filter((s) => s.id !== statId);
     if (syncedRef.current) {
       syncedRef.current = { ...syncedRef.current, stats: filterList(prevSynced) };
@@ -496,6 +517,7 @@ export default function App({
     removeStatRow,
     clearMatchStats,
     setView,
+    goBack,
     setToast,
     liga,
     ligaId: liga.id,

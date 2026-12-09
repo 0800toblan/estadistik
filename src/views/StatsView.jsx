@@ -26,6 +26,7 @@ import { porApellido, verNombre, fmtFecha, descargarCSV } from "../lib/formatter
 export default function StatsView({
   db,
   setView,
+  goBack,
   setToast,
   ligaId,
   liga,
@@ -215,7 +216,10 @@ export default function StatsView({
 
   return (
     <div>
-      <BackBar onBack={() => setView({ name: "home" })} title={`Estadísticas · ${liga.nombre}`} />
+      <BackBar
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
+        title={`Estadísticas · ${liga.nombre}`}
+      />
 
       {rows.length > 0 && (
         <div

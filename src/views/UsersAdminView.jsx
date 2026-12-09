@@ -29,7 +29,7 @@ import {
 import { fmtFecha, verNombre } from "../lib/formatters";
 import { MIN_PASSWORD_LENGTH, isValidEmail, passwordError } from "../lib/userRules";
 
-export default function UsersAdminView({ db, commit, setView, setToast, userEmail }) {
+export default function UsersAdminView({ db, commit, setView, goBack, setToast, userEmail }) {
   const [organizers, setOrganizers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
@@ -273,7 +273,7 @@ export default function UsersAdminView({ db, commit, setView, setToast, userEmai
   return (
     <div style={{ maxWidth: 960 }}>
       <BackBar
-        onBack={() => setView({ name: "home" })}
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
         title="Organizadores y Planilleros"
         right={
           <span

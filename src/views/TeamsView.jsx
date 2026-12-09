@@ -27,6 +27,7 @@ export default function TeamsView({
   db,
   commit,
   setView,
+  goBack,
   teamId,
   ligaId,
   liga,
@@ -138,7 +139,10 @@ export default function TeamsView({
 
   return (
     <div>
-      <BackBar onBack={() => setView({ name: "home" })} title={`Equipos · ${liga.nombre}`} />
+      <BackBar
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
+        title={`Equipos · ${liga.nombre}`}
+      />
 
       <div style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 6 }}>
         {equipos.map((t) => (

@@ -460,8 +460,10 @@ body {
   display: none;
 }
 
-.live-planilla-fullscreen .live-team-grid {
-  display: block;
+.live-planilla-fullscreen .live-team-grid,
+.live-planilla-fullscreen .court-workspace-grid {
+  display: grid;
+  grid-template-columns: 1fr;
 }
 
 /* En escritorio las 10 acciones entran en una sola fila y dejan más lugar
@@ -569,5 +571,197 @@ body {
 @media (min-width: 960px) {
   .court-stats-grid {
     grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+/* En pantalla completa: 2 columnas × 5 filas compactas para estadísticas */
+.live-planilla-fullscreen .court-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 3px;
+}
+
+.live-planilla-fullscreen .court-actions-dock {
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.live-planilla-fullscreen .court-stats-grid button {
+  min-height: 40px !important;
+  padding: 2px 3px !important;
+}
+
+/* En pantalla completa horizontal o tablet/desktop: cancha 75% y acciones 25% */
+@media (orientation: landscape), (min-width: 768px) {
+  .live-planilla-fullscreen-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .live-planilla-fullscreen-topbar-inner .topbar-score-group {
+    margin-right: auto;
+  }
+  .live-planilla-fullscreen .live-panel-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 75fr) minmax(0, 25fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .live-planilla-fullscreen .court-right-col {
+    position: sticky;
+    top: 60px;
+  }
+  .live-planilla-fullscreen .court-actions-dock {
+    position: static !important;
+  }
+}
+
+/* Modo Mesa Móvil: pantalla completa en horizontal compacto (sin scroll global) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .live-planilla-fullscreen {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 6px;
+  }
+  .live-planilla-fullscreen .live-tip {
+    display: none;
+  }
+  .live-planilla-fullscreen .live-panel-shell {
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .live-planilla-fullscreen .court-workspace-grid {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 6px;
+  }
+  .live-planilla-fullscreen .court-right-col {
+    position: static !important;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .live-planilla-fullscreen .court-actions-dock {
+    position: static !important;
+    padding: 6px !important;
+  }
+  .live-planilla-fullscreen .court-stats-grid button {
+    min-height: 36px !important;
+  }
+}
+
+/* Pantalla completa en móvil vertical: botones horizontales 5×2 fijos abajo y "− CORREGIR" arriba a la derecha */
+@media (max-width: 767px) and (orientation: portrait) {
+  .live-planilla-fullscreen-topbar-inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .live-planilla-fullscreen-topbar-inner .topbar-salir {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .live-planilla-fullscreen-topbar-inner .topbar-score-group {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+  }
+  .live-planilla-fullscreen-topbar-inner .topbar-tools {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .live-planilla-fullscreen-topbar-inner .topbar-controls-row {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+  .live-planilla-fullscreen .live-tip {
+    display: none;
+  }
+  .live-planilla-fullscreen .court-right-col {
+    display: contents !important;
+  }
+  .court-header-bar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px 6px !important;
+    align-items: center !important;
+  }
+  .court-header-ataque {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    justify-self: start;
+  }
+  .court-header-right {
+    display: contents !important;
+  }
+  .court-header-defensa {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+  .court-header-actions {
+    display: contents !important;
+  }
+  .court-header-rotar {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    align-self: center;
+    min-height: 36px;
+    padding: 6px 12px !important;
+    font-size: 11px !important;
+  }
+  .court-header-cancha {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: center;
+    align-self: center;
+  }
+  .court-header-cambios {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+    align-self: center;
+    min-height: 36px;
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+  }
+  .live-planilla-fullscreen .court-actions-dock {
+    position: sticky !important;
+    bottom: 0;
+    z-index: 25;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .live-planilla-fullscreen .court-actions-player {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    min-width: 0;
+    margin-bottom: 0 !important;
+  }
+  .live-planilla-fullscreen .court-actions-meta {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin-top: 0 !important;
+    gap: 6px !important;
+  }
+  .live-planilla-fullscreen .court-stats-grid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 4px;
   }
 }

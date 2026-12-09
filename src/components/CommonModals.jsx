@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { LINE, MODAL_BACKDROP, MUTED, SURFACE, TEXT } from "../lib/constants";
 
 export function EmptyState({ text, action }) {
@@ -20,12 +21,12 @@ export function EmptyState({ text, action }) {
 }
 
 export function Modal({ children, onClose, wide, disableBackdropClose = false }) {
-  return (
+  const content = (
     <div
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 50,
+        zIndex: 100,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -39,6 +40,8 @@ export function Modal({ children, onClose, wide, disableBackdropClose = false })
         style={{
           width: "100%",
           maxWidth: wide ? 480 : 400,
+          maxHeight: "calc(100dvh - 24px)",
+          overflowY: "auto",
           border: `1px solid ${LINE}`,
           background: SURFACE,
           color: TEXT,
@@ -50,4 +53,9 @@ export function Modal({ children, onClose, wide, disableBackdropClose = false })
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(content, document.body);
+  }
+  return content;
 }

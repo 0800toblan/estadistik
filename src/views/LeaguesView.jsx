@@ -24,6 +24,7 @@ export default function LeaguesView({
   db,
   commit,
   setView,
+  goBack,
   setLigaId,
   ligaId,
   setToast,
@@ -119,7 +120,10 @@ export default function LeaguesView({
 
   return (
     <div style={{ maxWidth: 680 }}>
-      <BackBar onBack={() => setView({ name: "home" })} title="Ligas" />
+      <BackBar
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
+        title="Ligas"
+      />
       <p style={{ marginBottom: 16, fontSize: 14, color: MUTED }}>
         Cada liga tiene sus propios equipos, jugadores, partidos y estadísticas. Cambiá de liga
         desde el selector del menú superior.

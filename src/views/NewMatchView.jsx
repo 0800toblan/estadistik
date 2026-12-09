@@ -9,6 +9,7 @@ export default function NewMatchView({
   db,
   commit,
   setView,
+  goBack,
   ligaId,
   isAdmin,
   isLigaOrganizer,
@@ -53,7 +54,10 @@ export default function NewMatchView({
 
   return (
     <div style={{ maxWidth: 540 }}>
-      <BackBar onBack={() => setView({ name: "home" })} title="Nuevo partido" />
+      <BackBar
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
+        title="Nuevo partido"
+      />
       {equipos.length < 2 ? (
         <EmptyState
           text={
