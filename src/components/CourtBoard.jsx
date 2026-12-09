@@ -13,6 +13,7 @@ import {
   TEXT,
 } from "../lib/constants";
 import { verNombre } from "../lib/formatters";
+import { Modal } from "./CommonModals";
 
 // Proyección trapezoidal 2.5D de cancha oficial 40x20m sobre viewBox 1000x440
 function project(x, y, z = 0) {
@@ -649,36 +650,22 @@ const CourtBoard = memo(function CourtBoard({
         </div>
       )}
 
-      {/* Popover rápido al tocar slot vacío */}
+      {/* Ventana emergente al tocar slot vacío, superpuesta a toda la pantalla */}
       {picker && (
-        <div
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "50%",
-            transform: "translate(-50%, -50%)",
-            zIndex: 30,
-            width: 260,
-            maxWidth: "92%",
-            background: SURFACE,
-            border: `1px solid ${LINE}`,
-            padding: 10,
-            boxShadow: "0 12px 30px rgba(0,0,0,0.45)",
-          }}
-        >
+        <Modal onClose={() => setPicker(null)}>
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               borderBottom: `1px solid ${LINE_SOFT}`,
-              paddingBottom: 6,
-              marginBottom: 8,
+              paddingBottom: 8,
+              marginBottom: 10,
             }}
           >
             <span
               className="font-mono-tech"
-              style={{ fontSize: 11, fontWeight: 800, color: ACCENT_TEXT }}
+              style={{ fontSize: 12, fontWeight: 800, color: ACCENT_TEXT }}
             >
               {picker.zone === "ataque" ? "ATAQUE" : "DEFENSA"} ·{" "}
               {picker.sexo === "varon" ? "VARONES ♂" : "MUJERES ♀"}
@@ -686,20 +673,22 @@ const CourtBoard = memo(function CourtBoard({
             <button
               type="button"
               onClick={() => setPicker(null)}
+              aria-label="Cerrar"
               style={{
                 background: "transparent",
                 border: "none",
                 color: MUTED,
-                fontSize: 15,
+                fontSize: 18,
                 fontWeight: 800,
                 cursor: "pointer",
+                padding: "0 4px",
               }}
             >
               ×
             </button>
           </div>
           {disponiblesPicker.length === 0 ? (
-            <p className="font-mono-tech" style={{ fontSize: 11, color: FAINT, padding: "6px 0" }}>
+            <p className="font-mono-tech" style={{ fontSize: 12, color: FAINT, padding: "8px 0" }}>
               No hay jugadores disponibles en el banco.
             </p>
           ) : (
@@ -707,8 +696,8 @@ const CourtBoard = memo(function CourtBoard({
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: 4,
-                maxHeight: 190,
+                gap: 6,
+                maxHeight: 260,
                 overflowY: "auto",
               }}
             >
@@ -726,11 +715,12 @@ const CourtBoard = memo(function CourtBoard({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: 8,
-                    padding: "7px 8px",
+                    minHeight: 44,
+                    padding: "8px 10px",
                     border: `1px solid ${LINE_SOFT}`,
                     background: INK,
                     color: TEXT,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 700,
                     cursor: "pointer",
                     textAlign: "left",
@@ -749,7 +739,7 @@ const CourtBoard = memo(function CourtBoard({
               ))}
             </div>
           )}
-        </div>
+        </Modal>
       )}
     </div>
   );

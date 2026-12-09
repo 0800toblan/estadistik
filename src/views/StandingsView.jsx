@@ -18,6 +18,7 @@ import {
 export default function StandingsView({
   db,
   setView,
+  goBack,
   ligaId,
   liga,
   teamsOf,
@@ -38,7 +39,7 @@ export default function StandingsView({
   return (
     <div>
       <BackBar
-        onBack={() => setView({ name: "home" })}
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
         title={`Posiciones · ${liga.nombre}`}
         right={
           <span

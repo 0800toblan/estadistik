@@ -67,6 +67,7 @@ export default function FixtureGeneratorView({
   db,
   commit,
   setView,
+  goBack,
   setToast,
   liga,
   ligaId,
@@ -246,7 +247,7 @@ export default function FixtureGeneratorView({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <BackBar
-        onBack={() => setView({ name: "matches" })}
+        onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
         title={`Generador de Fixture · ${liga.nombre}`}
         right={
           <span

@@ -23,10 +23,14 @@ import {
   User,
   ExternalLink,
   Download,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { eventoStat } from "../lib/eventos";
+import { agruparAsistenciasConGoles, eventoStat } from "../lib/eventos";
 import { TIMER_STAGES, calcularEstadoTimer, esEtapaDeJuego, restanteDeEtapa } from "../lib/timer";
+import { useWakeLock } from "../lib/useWakeLock";
 import { mapearComandoATimerLocal } from "../lib/localTimerBridge";
 import {
   MAX_PLANILLEROS,
@@ -106,6 +110,7 @@ import {
   periodoCorto,
   periodoLabel,
   puedePedirMinuto,
+  juegoReanudadoParaMinuto,
   segundosDeEvento,
 } from "../lib/clock";
 
@@ -118,6 +123,7 @@ export default function MatchView({
   clearMatchStats,
   matchId,
   setView,
+  goBack,
   canEdit,
   isAdmin,
   isLigaOrganizer,
@@ -133,6 +139,12 @@ export default function MatchView({
   const [tab, setTab] = useState("a");
   const [vistaLog, setVistaLog] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [compactToolsOpen, setCompactToolsOpen] = useState(false);
+  const [timeoutModalOpen, setTimeoutModalOpen] = useState(false);
+  const nativeFullscreenRef = useRef(false);
+
+  // Mantener la pantalla encendida en modo pantalla completa o partido en curso
+  useWakeLock(fullscreen || Boolean(canEdit && match?.estado === "en_curso"));
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -148,6 +160,7 @@ export default function MatchView({
   const localWsRef = useRef(null);
   const planilleroRef = useRef(null);
   const [eventos, setEventos] = useState([]);
+  const eventosAgrupados = agruparAsistenciasConGoles(eventos);
   const [cargandoEventos, setCargandoEventos] = useState(false);
   const [planilleroInput, setPlanilleroInput] = useState("");
 
@@ -498,18 +511,33 @@ export default function MatchView({
     return () => clearInterval(poll);
   }, [cargarLogEventos, finalized]);
 
-  // La planilla a pantalla completa bloquea el scroll del fondo y se cierra con Esc.
+  // La planilla a pantalla completa bloquea el scroll del fondo, sincroniza
+  // la Fullscreen API nativa del navegador y se cierra con Esc.
   useEffect(() => {
     if (!fullscreen) return;
     const overflowPrevio = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e) => {
-      if (e.key === "Escape") setFullscreen(false);
+      if (e.key === "Escape") cerrarPlanillaCompleta();
+    };
+    const onFullscreenChange = () => {
+      const activeEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (activeEl) {
+        nativeFullscreenRef.current = true;
+      } else if (nativeFullscreenRef.current) {
+        nativeFullscreenRef.current = false;
+        setCompactToolsOpen(false);
+        setFullscreen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", onFullscreenChange);
     return () => {
       document.body.style.overflow = overflowPrevio;
       window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
     };
   }, [fullscreen]);
 
@@ -551,7 +579,10 @@ export default function MatchView({
   if (!match) {
     return (
       <div>
-        <BackBar onBack={() => setView({ name: "matches" })} title="Partido" />
+        <BackBar
+          onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
+          title="Partido"
+        />
         <EmptyState text="Este partido ya no existe." />
       </div>
     );
@@ -705,8 +736,23 @@ export default function MatchView({
     setToast("2do tiempo reanudado.");
   };
 
+  const puedeNuevoMinuto = juegoReanudadoParaMinuto(
+    eventos,
+    periodo,
+    segundosPeriodo,
+    timerEstado.timeoutActivo,
+  );
+
   const pedirMinuto = async (teamId) => {
     if (!canEdit || !periodoEnCurso) return;
+    if (!puedeNuevoMinuto) {
+      setToast(
+        timerEstado.timeoutActivo
+          ? "Ya hay un tiempo muerto en curso."
+          : "El juego debe reanudarse antes de pedir un nuevo tiempo muerto.",
+      );
+      return;
+    }
     const usados = minutosUsados(eventos, teamId, periodo);
     if (!puedePedirMinuto(eventos, teamId, periodo)) {
       setToast(
@@ -1077,7 +1123,7 @@ export default function MatchView({
     }));
     enviarALocalTimer("PAUSE");
     setConfirmOpen(false);
-    setFullscreen(false);
+    cerrarPlanillaCompleta();
   };
 
   const reabrir = () => {
@@ -1113,7 +1159,7 @@ export default function MatchView({
       enviarALocalTimer("SET_STAGE", { stage: "WARMUP" });
       enviarALocalTimer("RESET_STAGE");
       setResetStatsOpen(false);
-      setFullscreen(false);
+      cerrarPlanillaCompleta();
       setToast("Partido reestablecido a cero.");
     } finally {
       setResettingStats(false);
@@ -1124,22 +1170,87 @@ export default function MatchView({
     if (!canEdit || finalized) return;
     setVistaLog(false);
     setFullscreen(true);
+    try {
+      const root = document.documentElement;
+      if (root.requestFullscreen) {
+        Promise.resolve(root.requestFullscreen({ navigationUI: "hide" }))
+          .then(() => {
+            nativeFullscreenRef.current = true;
+          })
+          .catch(() => {});
+      } else if (root.webkitRequestFullscreen) {
+        root.webkitRequestFullscreen();
+        nativeFullscreenRef.current = true;
+      }
+    } catch {
+      // Fallback silencioso a pantalla completa CSS (ej. iOS Safari)
+    }
   };
 
-  const cerrarPlanillaCompleta = () => setFullscreen(false);
+  const cerrarPlanillaCompleta = () => {
+    nativeFullscreenRef.current = false;
+    setCompactToolsOpen(false);
+    setFullscreen(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        Promise.resolve(document.exitFullscreen()).catch(() => {});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch {
+      // Ignorar si ya salió de pantalla completa nativa
+    }
+  };
 
   return (
     <div className={fullscreen ? "live-planilla-fullscreen" : undefined}>
       {fullscreen && (
         <header className="live-planilla-fullscreen-topbar">
-          <div className="mx-auto flex w-full max-w-[1500px] items-center justify-between gap-2 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-block h-2 w-2 shrink-0 bg-[var(--accent-text)]" />
-              <span className="font-mono-tech truncate text-[11px] font-bold tracking-[0.12em] text-[var(--accent-text)] uppercase">
-                Planilla<span className="hidden sm:inline"> en vivo</span>
-              </span>
+          <div className="live-planilla-fullscreen-topbar-inner mx-auto w-full max-w-[1500px] py-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCompactToolsOpen(false);
+                cerrarPlanillaCompleta();
+              }}
+              title="Salir de pantalla completa"
+              className="topbar-salir font-mono-tech flex min-h-11 shrink-0 items-center gap-1 px-2.5 text-[11px] font-extrabold uppercase"
+              style={{
+                color: ACCENT_TEXT,
+                background: INK,
+                border: `1px solid ${ACCENT_LINE}`,
+                cursor: "pointer",
+              }}
+            >
+              <X size={15} />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
+
+            {/* Marcador centrado + Periodo */}
+            <div className="topbar-score-group flex min-w-0 items-center justify-center gap-1.5 sm:gap-2">
+              <div
+                className="font-mono-tech tabular-nums flex shrink-0 items-center gap-2 px-3 py-1 text-base font-black sm:text-lg"
+                style={{ border: `1px solid ${LINE}`, background: INK }}
+              >
+                <span
+                  className="hidden max-w-[72px] truncate text-[10px] uppercase sm:inline"
+                  style={{ color: COLOR_A.text }}
+                >
+                  {teamName(db, match.equipo_a_id)}
+                </span>
+                <span style={{ color: COLOR_A.text }}>{scoreA}</span>
+                <span style={{ color: FAINT }}>:</span>
+                <span style={{ color: COLOR_B.text }}>{scoreB}</span>
+                <span
+                  className="hidden max-w-[72px] truncate text-[10px] uppercase sm:inline"
+                  style={{ color: COLOR_B.text }}
+                >
+                  {teamName(db, match.equipo_b_id)}
+                </span>
+              </div>
+
               <span
-                className="font-mono-tech shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase"
+                className="font-mono-tech shrink-0 px-1.5 py-0.5 text-[10px] font-bold uppercase"
                 style={{
                   color: primerTiempoFinalizado ? GOLD : ACCENT_TEXT,
                   border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
@@ -1147,56 +1258,116 @@ export default function MatchView({
               >
                 {etiquetaPeriodo}
               </span>
-              <span className="font-mono-tech hidden truncate text-[10px] font-bold text-[var(--text-muted)] uppercase sm:inline">
-                {finalized
-                  ? "FINALIZADO"
-                  : pendiente
-                    ? "POR INICIAR"
-                    : primerTiempoFinalizado
-                      ? "ENTRETIEMPO"
-                      : "EN CURSO"}
-              </span>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {enCurso && (
+
+            {/* Controles esenciales 1-tap: Reloj/Iniciar + Minuto + Rotar */}
+            <div className="topbar-controls-row flex shrink-0 items-center gap-1.5">
+              {canEdit && !finalized ? (
+                timerEstado.timeoutActivo ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={cancelarTiempoMuerto}
+                    title="Cancelar tiempo muerto"
+                    className="font-mono-tech tabular-nums flex min-h-11 items-center justify-center gap-1.5 px-2.5 text-[11px] font-black uppercase"
+                    style={{
+                      color: GOLD,
+                      background: WARNING_BG,
+                      border: `1px solid ${GOLD}`,
+                      cursor: timerBusy ? "wait" : "pointer",
+                    }}
+                  >
+                    <Clock size={13} />
+                    <span>{fmtRelojNeto(timerEstado.timeoutRestanteSeg)}</span>
+                    <span>TM</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={toggleReloj}
+                    title={timerEstado.corriendo ? "Pausar reloj" : "Iniciar / reanudar reloj"}
+                    className="font-mono-tech tabular-nums flex min-h-11 items-center justify-center gap-1.5 px-2.5 text-xs font-black uppercase"
+                    style={{
+                      color: timerEstado.corriendo ? GOLD : ON_FLUOR,
+                      background: timerEstado.corriendo ? WARNING_BG : FLUOR,
+                      border: `1px solid ${timerEstado.corriendo ? GOLD : ACCENT_LINE}`,
+                      cursor: timerBusy ? "wait" : "pointer",
+                    }}
+                  >
+                    {timerEstado.corriendo ? <Pause size={14} /> : <Play size={14} />}
+                    <span>{fmtRelojNeto(timerEstado.restanteSeg)}</span>
+                  </button>
+                )
+              ) : (
+                <span
+                  className="font-mono-tech tabular-nums flex min-h-11 items-center justify-center px-2 py-1 text-xs font-black"
+                  style={{ color: TEXT, border: `1px solid ${LINE}`, background: INK }}
+                >
+                  {fmtRelojNeto(timerEstado.restanteSeg)}
+                </span>
+              )}
+
+              {canEdit && !finalized && periodoEnCurso && (
                 <button
                   type="button"
-                  onClick={() => setConfirmOpen(true)}
-                  title="Finalizar partido"
-                  className="font-mono-tech flex min-h-11 items-center gap-1.5 px-2 text-[11px] font-extrabold uppercase sm:px-3"
+                  onClick={() => setTimeoutModalOpen(true)}
+                  title="Solicitar tiempo muerto (minuto) para un equipo"
+                  className="font-mono-tech flex min-h-11 shrink-0 items-center justify-center gap-1 px-2 text-[10px] font-extrabold uppercase"
                   style={{
-                    color: RED,
-                    background: DANGER_BG,
-                    border: `1px solid ${RED}`,
+                    color: GOLD,
+                    background: timerEstado.timeoutActivo ? WARNING_BG : INK,
+                    border: `1px solid ${GOLD}`,
                     cursor: "pointer",
                   }}
                 >
-                  <Trophy size={14} />
-                  <span className="hidden sm:inline">Finalizar</span>
+                  <Clock size={13} />
+                  <span>MINUTO</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={cerrarPlanillaCompleta}
-                title="Salir de pantalla completa"
-                className="font-mono-tech flex min-h-11 items-center gap-1.5 px-3 text-[11px] font-extrabold uppercase"
-                style={{
-                  color: ACCENT_TEXT,
-                  background: INK,
-                  border: `1px solid ${ACCENT_LINE}`,
-                  cursor: "pointer",
-                }}
-              >
-                <X size={15} /> Salir
-              </button>
+
+              {canEdit && !finalized && (
+                <button
+                  type="button"
+                  onClick={rotarZonas}
+                  title="Rotar zonas (ataque ↔ defensa)"
+                  className="font-mono-tech flex min-h-11 items-center justify-center gap-1 px-2.5 text-[11px] font-extrabold uppercase"
+                  style={{
+                    color: ACCENT_TEXT,
+                    background: INK,
+                    border: `1px solid ${ACCENT_LINE}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <Repeat size={14} />
+                  <span>Rotar</span>
+                </button>
+              )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setCompactToolsOpen((v) => !v)}
+              aria-expanded={compactToolsOpen}
+              title="Controles de reloj, minutos, TV y planilleros"
+              aria-label="Herramientas del partido"
+              className="topbar-tools font-mono-tech flex min-h-11 shrink-0 items-center justify-center gap-1 px-2.5 text-[11px] font-extrabold uppercase"
+              style={{
+                color: compactToolsOpen ? ON_FLUOR : TEXT,
+                background: compactToolsOpen ? FLUOR : INK,
+                border: `1px solid ${compactToolsOpen ? ACCENT_LINE : LINE}`,
+                cursor: "pointer",
+              }}
+            >
+              <SlidersHorizontal size={14} />
+            </button>
           </div>
         </header>
       )}
 
       {!fullscreen && (
         <BackBar
-          onBack={() => setView({ name: "matches" })}
+          onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
           right={
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span
@@ -1302,107 +1473,109 @@ export default function MatchView({
         />
       )}
 
-      <div
-        className="live-scoreboard"
-        style={{ marginBottom: 16, border: `1px solid ${LINE}`, background: SURFACE }}
-      >
+      {!fullscreen && (
         <div
-          className="font-mono-tech"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            borderBottom: `1px solid ${LINE}`,
-            padding: "6px 16px",
-            fontSize: 11,
-            color: MUTED,
-          }}
+          className="live-scoreboard"
+          style={{ marginBottom: 16, border: `1px solid ${LINE}`, background: SURFACE }}
         >
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}
-          </span>
-          {match.lugar && (
-            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <MapPin size={12} /> {match.lugar}
-            </span>
-          )}
-          {match.planillero_nombre && (
-            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <User size={12} /> PLANILLERO: {match.planillero_nombre}
-            </span>
-          )}
-        </div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr auto 1fr",
-            alignItems: "center",
-            gap: 12,
-            padding: "14px 16px",
-          }}
-        >
-          <div style={{ textAlign: "left", minWidth: 0 }}>
-            <p
-              className="live-score-team font-display"
-              style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: 20,
-                fontWeight: 900,
-                textTransform: "uppercase",
-                color: COLOR_A.text,
-              }}
-            >
-              {teamName(db, match.equipo_a_id)}
-            </p>
-          </div>
           <div
-            className="live-score font-mono-tech tabular-nums"
+            className="font-mono-tech"
             style={{
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              gap: 14,
-              border: `1px solid ${LINE}`,
-              background: INK,
+              justifyContent: "space-between",
+              borderBottom: `1px solid ${LINE}`,
               padding: "6px 16px",
+              fontSize: 11,
+              color: MUTED,
             }}
           >
-            <span
-              className="live-score-num"
-              style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
-            >
-              {scoreA}
+            <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <Calendar size={12} /> {fmtFecha(match.fecha)} {match.hora ? `· ${match.hora}` : ""}
             </span>
-            <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
-            <span
-              className="live-score-num"
-              style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
-            >
-              {scoreB}
-            </span>
+            {match.lugar && (
+              <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <MapPin size={12} /> {match.lugar}
+              </span>
+            )}
+            {match.planillero_nombre && (
+              <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <User size={12} /> PLANILLERO: {match.planillero_nombre}
+              </span>
+            )}
           </div>
-          <div style={{ textAlign: "right", minWidth: 0 }}>
-            <p
-              className="live-score-team font-display"
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
+              gap: 12,
+              padding: "14px 16px",
+            }}
+          >
+            <div style={{ textAlign: "left", minWidth: 0 }}>
+              <p
+                className="live-score-team font-display"
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontSize: 20,
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  color: COLOR_A.text,
+                }}
+              >
+                {teamName(db, match.equipo_a_id)}
+              </p>
+            </div>
+            <div
+              className="live-score font-mono-tech tabular-nums"
               style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: 20,
-                fontWeight: 900,
-                textTransform: "uppercase",
-                color: COLOR_B.text,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 14,
+                border: `1px solid ${LINE}`,
+                background: INK,
+                padding: "6px 16px",
               }}
             >
-              {teamName(db, match.equipo_b_id)}
-            </p>
+              <span
+                className="live-score-num"
+                style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
+              >
+                {scoreA}
+              </span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: FAINT }}>:</span>
+              <span
+                className="live-score-num"
+                style={{ fontSize: 36, fontWeight: 900, color: TEXT, lineHeight: 1 }}
+              >
+                {scoreB}
+              </span>
+            </div>
+            <div style={{ textAlign: "right", minWidth: 0 }}>
+              <p
+                className="live-score-team font-display"
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontSize: 20,
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  color: COLOR_B.text,
+                }}
+              >
+                {teamName(db, match.equipo_b_id)}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {canEdit && !finalized && (
+      {canEdit && !finalized && !fullscreen && (
         <div
           style={{
             marginBottom: 12,
@@ -1559,598 +1732,605 @@ export default function MatchView({
       )}
 
       {/* PANEL DE TIMER EN VIVO, ETAPAS, MINUTOS Y CONTROLES */}
-      <div
-        className="live-clock-panel"
-        style={{
-          marginBottom: 16,
-          border: `1px solid ${timerEstado.timeoutActivo ? GOLD : periodoEnCurso || timerEstado.corriendo ? ACCENT_LINE : LINE}`,
-          background: SURFACE,
-          padding: "12px 16px",
-        }}
-      >
+      {!fullscreen && (
         <div
+          className="live-clock-panel"
           style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 12,
+            marginBottom: 16,
+            border: `1px solid ${timerEstado.timeoutActivo ? GOLD : periodoEnCurso || timerEstado.corriendo ? ACCENT_LINE : LINE}`,
+            background: SURFACE,
+            padding: "12px 16px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <div
-              style={{
-                border: `1px solid ${timerEstado.timeoutActivo ? GOLD : LINE}`,
-                background: INK,
-                padding: "6px 14px",
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <Clock
-                size={16}
-                color={
-                  timerEstado.timeoutActivo ? GOLD : timerEstado.corriendo ? ACCENT_TEXT : MUTED
-                }
-              />
-              <span
-                className="font-mono-tech tabular-nums"
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div
                 style={{
-                  fontSize: 26,
-                  fontWeight: 900,
-                  color: timerEstado.timeoutActivo
-                    ? GOLD
-                    : timerEstado.corriendo
-                      ? ACCENT_TEXT
-                      : TEXT,
-                  lineHeight: 1,
+                  border: `1px solid ${timerEstado.timeoutActivo ? GOLD : LINE}`,
+                  background: INK,
+                  padding: "6px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                {fmtRelojNeto(
-                  timerEstado.timeoutActivo
-                    ? timerEstado.timeoutRestanteSeg
-                    : timerEstado.restanteSeg,
-                )}
-              </span>
+                <Clock
+                  size={16}
+                  color={
+                    timerEstado.timeoutActivo ? GOLD : timerEstado.corriendo ? ACCENT_TEXT : MUTED
+                  }
+                />
+                <span
+                  className="font-mono-tech tabular-nums"
+                  style={{
+                    fontSize: 26,
+                    fontWeight: 900,
+                    color: timerEstado.timeoutActivo
+                      ? GOLD
+                      : timerEstado.corriendo
+                        ? ACCENT_TEXT
+                        : TEXT,
+                    lineHeight: 1,
+                  }}
+                >
+                  {fmtRelojNeto(
+                    timerEstado.timeoutActivo
+                      ? timerEstado.timeoutRestanteSeg
+                      : timerEstado.restanteSeg,
+                  )}
+                </span>
+                <span
+                  className="font-mono-tech"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: timerEstado.corriendo ? ACCENT_TEXT : GOLD,
+                  }}
+                >
+                  {estadoRelojTexto}
+                </span>
+              </div>
+
               <span
                 className="font-mono-tech"
                 style={{
+                  padding: "4px 8px",
                   fontSize: 10,
-                  fontWeight: 700,
-                  color: timerEstado.corriendo ? ACCENT_TEXT : GOLD,
+                  fontWeight: 800,
+                  color: primerTiempoFinalizado ? GOLD : ACCENT_TEXT,
+                  border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
                 }}
               >
-                {estadoRelojTexto}
+                {timerEstado.etiqueta}
               </span>
+
+              {esEtapaDeJuego(timerEstado.etapa) && (
+                <span
+                  className="clock-meta font-mono-tech tabular-nums"
+                  style={{ fontSize: 10, color: MUTED }}
+                >
+                  NETO {fmtRelojNeto(segundosPeriodo)} · ACUM. {fmtRelojNeto(segundosNetos)}
+                </span>
+              )}
+
+              <span
+                className="clock-meta font-mono-tech"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: realtimeOk ? ACCENT_TEXT : MUTED,
+                }}
+                title={
+                  timerEstado.actualizadoPor
+                    ? `Último cambio: ${timerEstado.actualizadoPor}`
+                    : "Sincronización en tiempo real"
+                }
+              >
+                <Radio size={11} />
+                {realtimeOk ? "SYNC VIVO" : "CONECTANDO"}
+              </span>
+
+              {match.hora_inicio_real && (
+                <span className="clock-meta font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                  INICIO REAL: <strong style={{ color: TEXT }}>{match.hora_inicio_real} HS</strong>
+                </span>
+              )}
             </div>
 
-            <span
-              className="font-mono-tech"
-              style={{
-                padding: "4px 8px",
-                fontSize: 10,
-                fontWeight: 800,
-                color: primerTiempoFinalizado ? GOLD : ACCENT_TEXT,
-                border: `1px solid ${primerTiempoFinalizado ? GOLD : ACCENT_LINE}`,
-              }}
-            >
-              {timerEstado.etiqueta}
-            </span>
-
-            {esEtapaDeJuego(timerEstado.etapa) && (
-              <span
-                className="clock-meta font-mono-tech tabular-nums"
-                style={{ fontSize: 10, color: MUTED }}
+            {canEdit && !finalized && (
+              <div
+                className="live-clock-controls"
+                style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
               >
-                NETO {fmtRelojNeto(segundosPeriodo)} · ACUM. {fmtRelojNeto(segundosNetos)}
-              </span>
-            )}
+                {timerEstado.timeoutActivo ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={cancelarTiempoMuerto}
+                    className="font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: WARNING_BG,
+                      color: GOLD,
+                      border: `1px solid ${GOLD}`,
+                    }}
+                  >
+                    CANCELAR TIEMPO MUERTO
+                    {timerEstado.timeoutEquipoId
+                      ? ` (${teamName(db, timerEstado.timeoutEquipoId)})`
+                      : ""}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={toggleReloj}
+                    className="font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: timerEstado.corriendo ? WARNING_BG : FLUOR,
+                      color: timerEstado.corriendo ? GOLD : ON_FLUOR,
+                      border: `1px solid ${timerEstado.corriendo ? GOLD : LINE}`,
+                    }}
+                  >
+                    {timerEstado.corriendo ? (
+                      <>
+                        <Pause size={14} /> PAUSAR
+                      </>
+                    ) : (
+                      <>
+                        <Play size={14} />{" "}
+                        {timerEstado.etapa === "WARMUP" ? "PLAY TIMER" : "REANUDAR"}
+                      </>
+                    )}
+                  </button>
+                )}
 
-            <span
-              className="clock-meta font-mono-tech"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                fontSize: 10,
-                fontWeight: 700,
-                color: realtimeOk ? ACCENT_TEXT : MUTED,
-              }}
-              title={
-                timerEstado.actualizadoPor
-                  ? `Último cambio: ${timerEstado.actualizadoPor}`
-                  : "Sincronización en tiempo real"
-              }
-            >
-              <Radio size={11} />
-              {realtimeOk ? "SYNC VIVO" : "CONECTANDO"}
-            </span>
+                {[
+                  { label: "+1m", seg: 60 },
+                  { label: "+5m", seg: 300 },
+                  { label: "+10m", seg: 600 },
+                  { label: "+10s", seg: 10 },
+                  { label: "-10s", seg: -10 },
+                ].map((adj) => (
+                  <button
+                    key={adj.label}
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={() => sumarTiempoReloj(adj.seg)}
+                    className="font-mono-tech tabular-nums"
+                    style={{
+                      padding: "8px 9px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      background: INK,
+                      color: TEXT,
+                      border: `1px solid ${LINE}`,
+                      cursor: timerBusy ? "wait" : "pointer",
+                    }}
+                  >
+                    {adj.label}
+                  </button>
+                ))}
 
-            {match.hora_inicio_real && (
-              <span className="clock-meta font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
-                INICIO REAL: <strong style={{ color: TEXT }}>{match.hora_inicio_real} HS</strong>
-              </span>
+                <button
+                  type="button"
+                  disabled={timerBusy}
+                  onClick={reiniciarEtapaTimer}
+                  title="Reiniciar etapa actual del timer"
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: "8px 9px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background: INK,
+                    color: MUTED,
+                    border: `1px solid ${LINE}`,
+                    cursor: timerBusy ? "wait" : "pointer",
+                  }}
+                >
+                  <RotateCcw size={13} />
+                </button>
+
+                {puedeIniciarPrimerTiempo ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={iniciarPrimerTiempo}
+                    style={{
+                      ...btnPrimary,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "10px 14px",
+                    }}
+                  >
+                    <Play size={15} /> INICIAR 1ER TIEMPO
+                  </button>
+                ) : periodoEnCurso && periodo === 1 ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={finalizarPrimerTiempo}
+                    className="font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: GOLD_SOFT,
+                      color: GOLD,
+                      border: `1px solid ${GOLD}`,
+                    }}
+                  >
+                    FINALIZAR 1ER TIEMPO
+                  </button>
+                ) : periodoEnCurso && periodo === 2 ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={() => setConfirmOpen(true)}
+                    className="font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: timerBusy ? "wait" : "pointer",
+                      background: DANGER_BG,
+                      color: RED,
+                      border: `1px solid ${RED}`,
+                    }}
+                  >
+                    FINALIZAR 2DO TIEMPO
+                  </button>
+                ) : puedeIniciarSegundoTiempo ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={iniciarSegundoTiempo}
+                    style={{
+                      ...btnPrimary,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "10px 14px",
+                    }}
+                  >
+                    <Play size={15} /> INICIAR 2DO TIEMPO
+                  </button>
+                ) : puedeReanudarSegundoTiempo ? (
+                  <button
+                    type="button"
+                    disabled={timerBusy}
+                    onClick={reanudarSegundoTiempo}
+                    style={{
+                      ...btnPrimary,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "10px 14px",
+                    }}
+                  >
+                    <Play size={15} /> REANUDAR 2DO TIEMPO
+                  </button>
+                ) : null}
+              </div>
             )}
           </div>
 
           {canEdit && !finalized && (
             <div
-              className="live-clock-controls"
-              style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+              style={{
+                marginTop: 10,
+                paddingTop: 10,
+                borderTop: `1px solid ${LINE}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
             >
-              {timerEstado.timeoutActivo ? (
-                <button
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={cancelarTiempoMuerto}
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span
                   className="font-mono-tech"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: timerBusy ? "wait" : "pointer",
-                    background: WARNING_BG,
-                    color: GOLD,
-                    border: `1px solid ${GOLD}`,
-                  }}
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, letterSpacing: "0.06em" }}
                 >
-                  CANCELAR TIEMPO MUERTO
-                  {timerEstado.timeoutEquipoId
-                    ? ` (${teamName(db, timerEstado.timeoutEquipoId)})`
-                    : ""}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={toggleReloj}
-                  className="font-mono-tech"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: timerBusy ? "wait" : "pointer",
-                    background: timerEstado.corriendo ? WARNING_BG : FLUOR,
-                    color: timerEstado.corriendo ? GOLD : ON_FLUOR,
-                    border: `1px solid ${timerEstado.corriendo ? GOLD : LINE}`,
-                  }}
-                >
-                  {timerEstado.corriendo ? (
-                    <>
-                      <Pause size={14} /> PAUSAR
-                    </>
-                  ) : (
-                    <>
-                      <Play size={14} />{" "}
-                      {timerEstado.etapa === "WARMUP" ? "PLAY TIMER" : "REANUDAR"}
-                    </>
-                  )}
-                </button>
-              )}
+                  ETAPA TIMER:
+                </span>
+                {TIMER_STAGES.map((st) => {
+                  const active = timerEstado.etapa === st.id;
+                  const remStage = active ? timerEstado.restanteSeg : restanteDeEtapa(match, st.id);
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      disabled={timerBusy}
+                      onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
+                      className="font-mono-tech tabular-nums"
+                      style={{
+                        padding: "5px 9px",
+                        fontSize: 10,
+                        fontWeight: 800,
+                        cursor: timerBusy ? "wait" : "pointer",
+                        background: active ? FLUOR : INK,
+                        color: active ? ON_FLUOR : MUTED,
+                        border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                      }}
+                    >
+                      {st.short} · {fmtRelojNeto(remStage)}
+                    </button>
+                  );
+                })}
+              </div>
 
-              {[
-                { label: "+1m", seg: 60 },
-                { label: "+5m", seg: 300 },
-                { label: "+10m", seg: 600 },
-                { label: "+10s", seg: 10 },
-                { label: "-10s", seg: -10 },
-              ].map((adj) => (
-                <button
-                  key={adj.label}
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={() => sumarTiempoReloj(adj.seg)}
-                  className="font-mono-tech tabular-nums"
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <Link2 size={12} color={localTimerOk ? ACCENT_TEXT : MUTED} />
+                <span
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
+                >
+                  Timer:
+                </span>
+                <input
+                  type="text"
+                  value={localTimerToken}
+                  onChange={(e) => setLocalTimerToken(e.target.value)}
+                  placeholder="KBLL27"
+                  aria-label="PIN del Timer"
+                  className="font-mono-tech"
                   style={{
-                    padding: "8px 9px",
+                    width: 82,
+                    padding: "4px 8px",
                     fontSize: 11,
-                    fontWeight: 800,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
                     background: INK,
                     color: TEXT,
                     border: `1px solid ${LINE}`,
-                    cursor: timerBusy ? "wait" : "pointer",
                   }}
-                >
-                  {adj.label}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                disabled={timerBusy}
-                onClick={reiniciarEtapaTimer}
-                title="Reiniciar etapa actual del timer"
-                className="font-mono-tech"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 4,
-                  padding: "8px 9px",
-                  fontSize: 11,
-                  fontWeight: 800,
-                  background: INK,
-                  color: MUTED,
-                  border: `1px solid ${LINE}`,
-                  cursor: timerBusy ? "wait" : "pointer",
-                }}
-              >
-                <RotateCcw size={13} />
-              </button>
-
-              {puedeIniciarPrimerTiempo ? (
+                />
                 <button
                   type="button"
-                  disabled={timerBusy}
-                  onClick={iniciarPrimerTiempo}
-                  style={{
-                    ...btnPrimary,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "10px 14px",
-                  }}
-                >
-                  <Play size={15} /> INICIAR 1ER TIEMPO
-                </button>
-              ) : periodoEnCurso && periodo === 1 ? (
-                <button
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={finalizarPrimerTiempo}
+                  onClick={() => setLocalTimerEnabled((v) => !v)}
+                  title={
+                    localTimerOk
+                      ? "Espejando comandos hacia KORFBALL TIMER local (:3000)"
+                      : localTimerEnabled
+                        ? "KORFBALL TIMER no está abierto en esta PC (:3000). Podés usar TIMER TV igual o tocar para desconectar."
+                        : "Opcional: conectar con KORFBALL TIMER descargado en esta PC (:3000)"
+                  }
                   className="font-mono-tech"
                   style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    fontSize: 11,
+                    padding: "5px 9px",
+                    fontSize: 10,
                     fontWeight: 800,
-                    cursor: timerBusy ? "wait" : "pointer",
-                    background: GOLD_SOFT,
-                    color: GOLD,
-                    border: `1px solid ${GOLD}`,
+                    cursor: "pointer",
+                    background: localTimerOk ? FLUOR : INK,
+                    color: localTimerOk ? ON_FLUOR : MUTED,
+                    border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
                   }}
                 >
-                  FINALIZAR 1ER TIEMPO
+                  {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
                 </button>
-              ) : periodoEnCurso && periodo === 2 ? (
                 <button
                   type="button"
-                  disabled={timerBusy}
-                  onClick={() => setConfirmOpen(true)}
+                  onClick={() => {
+                    const url = `${window.location.origin}${window.location.pathname}?tv=${matchId}`;
+                    window.open(url, "estadistik-tv", "noopener,noreferrer,width=1280,height=720");
+                  }}
+                  title="Abrir Modo TV en ventana emergente (sincronizado por Internet, ideal para HDMI)"
+                  aria-label="Abrir Timer TV en ventana emergente"
                   className="font-mono-tech"
                   style={{
-                    display: "flex",
+                    display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
-                    padding: "8px 12px",
-                    fontSize: 11,
+                    gap: 5,
+                    padding: "5px 9px",
+                    fontSize: 10,
                     fontWeight: 800,
-                    cursor: timerBusy ? "wait" : "pointer",
-                    background: DANGER_BG,
-                    color: RED,
-                    border: `1px solid ${RED}`,
+                    cursor: "pointer",
+                    background: INK,
+                    color: ACCENT_TEXT,
+                    border: `1px solid ${ACCENT_LINE}`,
                   }}
                 >
-                  FINALIZAR 2DO TIEMPO
+                  <ExternalLink size={12} /> TIMER TV
                 </button>
-              ) : puedeIniciarSegundoTiempo ? (
-                <button
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={iniciarSegundoTiempo}
+                <a
+                  href={TIMER_PORTABLE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="korfball-timer-portable.zip"
+                  title="Descargar Korfball Timer portable (Windows, token KBLL27)"
+                  aria-label="Descargar Korfball Timer"
+                  className="font-mono-tech"
                   style={{
-                    ...btnPrimary,
-                    display: "flex",
+                    display: "inline-flex",
                     alignItems: "center",
-                    gap: 6,
-                    padding: "10px 14px",
+                    justifyContent: "center",
+                    padding: "6px 8px",
+                    textDecoration: "none",
+                    background: INK,
+                    color: TEXT,
+                    border: `1px solid ${LINE}`,
                   }}
                 >
-                  <Play size={15} /> INICIAR 2DO TIEMPO
-                </button>
-              ) : puedeReanudarSegundoTiempo ? (
-                <button
-                  type="button"
-                  disabled={timerBusy}
-                  onClick={reanudarSegundoTiempo}
-                  style={{
-                    ...btnPrimary,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "10px 14px",
-                  }}
-                >
-                  <Play size={15} /> REANUDAR 2DO TIEMPO
-                </button>
-              ) : null}
+                  <Download size={13} />
+                </a>
+              </div>
             </div>
           )}
-        </div>
 
-        {canEdit && !finalized && (
-          <div
-            style={{
-              marginTop: 10,
-              paddingTop: 10,
-              borderTop: `1px solid ${LINE}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {canEdit && !finalized && periodoEnCurso && (
+            <div
+              className="live-minute-row"
+              style={{
+                marginTop: 12,
+                paddingTop: 12,
+                borderTop: `1px solid ${LINE}`,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
               <span
                 className="font-mono-tech"
-                style={{ fontSize: 10, fontWeight: 800, color: MUTED, letterSpacing: "0.06em" }}
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  letterSpacing: "0.06em",
+                  color: MUTED,
+                }}
               >
-                ETAPA TIMER:
+                MINUTOS (TIEMPOS MUERTOS) · {periodoCorto(periodo)}
               </span>
-              {TIMER_STAGES.map((st) => {
-                const active = timerEstado.etapa === st.id;
-                const remStage = active ? timerEstado.restanteSeg : restanteDeEtapa(match, st.id);
+              {[
+                { key: "a", id: match.equipo_a_id, color: COLOR_A },
+                { key: "b", id: match.equipo_b_id, color: COLOR_B },
+              ].map(({ key, id, color }) => {
+                const usados = minutosUsados(eventos, id, periodo);
+                const agotado = usados >= MINUTOS_POR_EQUIPO;
+                const bloqueado = agotado || !puedeNuevoMinuto;
                 return (
                   <button
-                    key={st.id}
+                    key={key}
                     type="button"
-                    disabled={timerBusy}
-                    onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
-                    className="font-mono-tech tabular-nums"
+                    disabled={bloqueado}
+                    onClick={() => pedirMinuto(id)}
+                    title={
+                      agotado
+                        ? "Sin minutos disponibles en este tiempo"
+                        : !puedeNuevoMinuto
+                          ? "Reanudá el juego antes de pedir otro tiempo muerto"
+                          : "Registrar tiempo muerto de 1 minuto"
+                    }
+                    className="font-mono-tech"
                     style={{
-                      padding: "5px 9px",
-                      fontSize: 10,
+                      minHeight: 44,
+                      maxWidth: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "0 12px",
+                      fontSize: 11,
                       fontWeight: 800,
-                      cursor: timerBusy ? "wait" : "pointer",
-                      background: active ? FLUOR : INK,
-                      color: active ? ON_FLUOR : MUTED,
-                      border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                      textTransform: "uppercase",
+                      cursor: bloqueado ? "default" : "pointer",
+                      opacity: bloqueado ? 0.45 : 1,
+                      border: `1px solid ${bloqueado ? LINE : color.ring}`,
+                      background: bloqueado ? INK : color.bg,
+                      color: bloqueado ? MUTED : color.text,
                     }}
                   >
-                    {st.short} · {fmtRelojNeto(remStage)}
+                    <Clock size={14} />
+                    <span>MINUTO {key.toUpperCase()}</span>
+                    <span className="tabular-nums" style={{ color: agotado ? MUTED : ACCENT_TEXT }}>
+                      {usados}/{MINUTOS_POR_EQUIPO}
+                    </span>
+                    <span
+                      className="minute-team-name"
+                      style={{
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        fontSize: 9,
+                        fontWeight: 700,
+                        color: MUTED,
+                      }}
+                    >
+                      {teamName(db, id)}
+                    </span>
                   </button>
                 );
               })}
             </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <Link2 size={12} color={localTimerOk ? ACCENT_TEXT : MUTED} />
-              <span
-                className="font-mono-tech"
-                style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
-              >
-                Timer:
-              </span>
-              <input
-                type="text"
-                value={localTimerToken}
-                onChange={(e) => setLocalTimerToken(e.target.value)}
-                placeholder="KBLL27"
-                aria-label="PIN del Timer"
-                className="font-mono-tech"
-                style={{
-                  width: 82,
-                  padding: "4px 8px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  background: INK,
-                  color: TEXT,
-                  border: `1px solid ${LINE}`,
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setLocalTimerEnabled((v) => !v)}
-                title={
-                  localTimerOk
-                    ? "Espejando comandos hacia KORFBALL TIMER local (:3000)"
-                    : localTimerEnabled
-                      ? "KORFBALL TIMER no está abierto en esta PC (:3000). Podés usar TIMER TV igual o tocar para desconectar."
-                      : "Opcional: conectar con KORFBALL TIMER descargado en esta PC (:3000)"
-                }
-                className="font-mono-tech"
-                style={{
-                  padding: "5px 9px",
-                  fontSize: 10,
-                  fontWeight: 800,
-                  cursor: "pointer",
-                  background: localTimerOk ? FLUOR : INK,
-                  color: localTimerOk ? ON_FLUOR : MUTED,
-                  border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
-                }}
-              >
-                {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const url = `${window.location.origin}${window.location.pathname}?tv=${matchId}`;
-                  window.open(url, "estadistik-tv", "noopener,noreferrer,width=1280,height=720");
-                }}
-                title="Abrir Modo TV en ventana emergente (sincronizado por Internet, ideal para HDMI)"
-                aria-label="Abrir Timer TV en ventana emergente"
-                className="font-mono-tech"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  padding: "5px 9px",
-                  fontSize: 10,
-                  fontWeight: 800,
-                  cursor: "pointer",
-                  background: INK,
-                  color: ACCENT_TEXT,
-                  border: `1px solid ${ACCENT_LINE}`,
-                }}
-              >
-                <ExternalLink size={12} /> TIMER TV
-              </button>
-              <a
-                href={TIMER_PORTABLE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                download="korfball-timer-portable.zip"
-                title="Descargar Korfball Timer portable (Windows, token KBLL27)"
-                aria-label="Descargar Korfball Timer"
-                className="font-mono-tech"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: "6px 8px",
-                  textDecoration: "none",
-                  background: INK,
-                  color: TEXT,
-                  border: `1px solid ${LINE}`,
-                }}
-              >
-                <Download size={13} />
-              </a>
-            </div>
-          </div>
-        )}
-
-        {canEdit && !finalized && periodoEnCurso && (
-          <div
-            className="live-minute-row"
-            style={{
-              marginTop: 12,
-              paddingTop: 12,
-              borderTop: `1px solid ${LINE}`,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-            }}
-          >
-            <span
-              className="font-mono-tech"
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                letterSpacing: "0.06em",
-                color: MUTED,
-              }}
-            >
-              MINUTOS (TIEMPOS MUERTOS) · {periodoCorto(periodo)}
-            </span>
-            {[
-              { key: "a", id: match.equipo_a_id, color: COLOR_A },
-              { key: "b", id: match.equipo_b_id, color: COLOR_B },
-            ].map(({ key, id, color }) => {
-              const usados = minutosUsados(eventos, id, periodo);
-              const agotado = usados >= MINUTOS_POR_EQUIPO;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={agotado}
-                  onClick={() => pedirMinuto(id)}
-                  title={
-                    agotado
-                      ? "Sin minutos disponibles en este tiempo"
-                      : "Registrar tiempo muerto de 1 minuto"
-                  }
-                  className="font-mono-tech"
-                  style={{
-                    minHeight: 44,
-                    maxWidth: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "0 12px",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    textTransform: "uppercase",
-                    cursor: agotado ? "default" : "pointer",
-                    opacity: agotado ? 0.45 : 1,
-                    border: `1px solid ${agotado ? LINE : color.ring}`,
-                    background: agotado ? INK : color.bg,
-                    color: agotado ? MUTED : color.text,
-                  }}
-                >
-                  <Clock size={14} />
-                  <span>MINUTO {key.toUpperCase()}</span>
-                  <span className="tabular-nums" style={{ color: agotado ? MUTED : ACCENT_TEXT }}>
-                    {usados}/{MINUTOS_POR_EQUIPO}
-                  </span>
-                  <span
-                    className="minute-team-name"
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      fontSize: 9,
-                      fontWeight: 700,
-                      color: MUTED,
-                    }}
-                  >
-                    {teamName(db, id)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* SELECTOR DE VISTA: PLANILLA DE EQUIPOS vs LOG MINUTO A MINUTO */}
-      <div style={{ marginBottom: 14, display: "flex", gap: 4 }}>
-        <button
-          type="button"
-          onClick={() => setVistaLog(false)}
-          className="font-mono-tech"
-          style={{
-            flex: 1,
-            padding: "9px 12px",
-            fontSize: 11,
-            fontWeight: 800,
-            textTransform: "uppercase",
-            cursor: "pointer",
-            background: !vistaLog ? FLUOR : SURFACE,
-            color: !vistaLog ? ON_FLUOR : MUTED,
-            border: `1px solid ${LINE}`,
-          }}
-        >
-          PLANILLA Y JUGADORES
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setVistaLog(true);
-            cargarLogEventos();
-          }}
-          className="font-mono-tech"
-          style={{
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            padding: "9px 12px",
-            fontSize: 11,
-            fontWeight: 800,
-            textTransform: "uppercase",
-            cursor: "pointer",
-            background: vistaLog ? FLUOR : SURFACE,
-            color: vistaLog ? ON_FLUOR : MUTED,
-            border: `1px solid ${LINE}`,
-          }}
-        >
-          <Activity size={14} /> MINUTO A MINUTO ({eventos.length})
-        </button>
-      </div>
+      {!fullscreen && (
+        <div style={{ marginBottom: 14, display: "flex", gap: 4 }}>
+          <button
+            type="button"
+            onClick={() => setVistaLog(false)}
+            className="font-mono-tech"
+            style={{
+              flex: 1,
+              padding: "9px 12px",
+              fontSize: 11,
+              fontWeight: 800,
+              textTransform: "uppercase",
+              cursor: "pointer",
+              background: !vistaLog ? FLUOR : SURFACE,
+              color: !vistaLog ? ON_FLUOR : MUTED,
+              border: `1px solid ${LINE}`,
+            }}
+          >
+            PLANILLA Y JUGADORES
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setVistaLog(true);
+              cargarLogEventos();
+            }}
+            className="font-mono-tech"
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              padding: "9px 12px",
+              fontSize: 11,
+              fontWeight: 800,
+              textTransform: "uppercase",
+              cursor: "pointer",
+              background: vistaLog ? FLUOR : SURFACE,
+              color: vistaLog ? ON_FLUOR : MUTED,
+              border: `1px solid ${LINE}`,
+            }}
+          >
+            <Activity size={14} /> MINUTO A MINUTO ({eventos.length})
+          </button>
+        </div>
+      )}
 
       {vistaLog ? (
         <div style={cardStyle}>
@@ -2190,66 +2370,160 @@ export default function MatchView({
             </div>
           ) : (
             <div>
-              {eventos.map((ev, i) => {
+              {eventosAgrupados.map((ev, i) => {
                 const esA = ev.equipo_id === match.equipo_a_id;
                 const esB = ev.equipo_id === match.equipo_b_id;
-                const colEquipo = esA ? COLOR_A.text : esB ? COLOR_B.text : ACCENT_TEXT;
+                const esNeutral = !esA && !esB;
                 const evPeriodo = Number(ev.periodo) || 1;
                 const segPeriodo = segundosDeEvento(ev);
                 const minDisplay = minutoDe(segPeriodo);
                 const esMinuto = ev.tipo === "MINUTO";
+                const esGol = ev.tipo === "PUNTOS";
+                const minutoBg = esA ? COLOR_A.bg : esB ? COLOR_B.bg : GOLD_SOFT;
+                const minutoBorder = esA ? COLOR_A.ring : esB ? COLOR_B.ring : GOLD;
                 return (
                   <div
                     key={ev.id}
                     style={{
-                      display: "flex",
+                      display: "grid",
+                      gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
                       alignItems: "center",
-                      gap: 12,
-                      padding: "11px 16px",
-                      borderBottom: i === eventos.length - 1 ? "none" : `1px solid ${LINE}`,
-                      borderLeft: esMinuto ? `3px solid ${GOLD}` : "3px solid transparent",
-                      background: esMinuto ? GOLD_SOFT : "transparent",
+                      gap: 10,
+                      padding: "10px 12px",
+                      borderBottom:
+                        i === eventosAgrupados.length - 1 ? "none" : `1px solid ${LINE}`,
+                      background: esMinuto ? minutoBg : esGol ? ACCENT_SOFT : "transparent",
                     }}
                   >
+                    {/* Izquierda: Equipo Local (A) */}
+                    <div style={{ minWidth: 0, textAlign: "right" }}>
+                      {esA && (
+                        <>
+                          <p
+                            className="font-mono-tech"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              textTransform: "uppercase",
+                              color: COLOR_A.text,
+                            }}
+                          >
+                            {teamName(db, ev.equipo_id)}
+                          </p>
+                          <p
+                            style={{
+                              fontSize: 13,
+                              fontWeight: esGol || esMinuto ? 800 : 600,
+                              color: esGol ? ACCENT_TEXT : esMinuto ? COLOR_A.text : TEXT,
+                            }}
+                          >
+                            {ev.detalle}
+                          </p>
+                          {esGol && ev.asistenciaDetalle && (
+                            <p
+                              className="font-mono-tech"
+                              style={{
+                                fontSize: 11,
+                                color: MUTED,
+                                marginTop: 2,
+                              }}
+                            >
+                              ↳ {ev.asistenciaDetalle}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Centro: Minuto y, si es neutral, incidencia debajo en blanco */}
                     <div
-                      className="font-mono-tech tabular-nums"
                       style={{
-                        minWidth: 72,
-                        textAlign: "center",
-                        border: `1px solid ${esMinuto ? GOLD : LINE}`,
-                        background: INK,
-                        padding: "4px 6px",
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 4,
                       }}
                     >
-                      <div style={{ fontSize: 9, fontWeight: 700, color: MUTED }}>
-                        {periodoCorto(evPeriodo)}
-                      </div>
                       <div
+                        className="font-mono-tech tabular-nums"
                         style={{
-                          fontSize: 13,
-                          fontWeight: 900,
-                          color: esMinuto ? GOLD : ACCENT_TEXT,
+                          minWidth: 70,
+                          textAlign: "center",
+                          border: `1px solid ${esMinuto ? minutoBorder : esGol ? ACCENT_LINE : LINE}`,
+                          background: INK,
+                          padding: "4px 6px",
                         }}
                       >
-                        {minDisplay}
+                        <div style={{ fontSize: 9, fontWeight: 700, color: MUTED }}>
+                          {periodoCorto(evPeriodo)}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 900,
+                            color: esMinuto ? minutoBorder : ACCENT_TEXT,
+                          }}
+                        >
+                          {minDisplay}
+                        </div>
+                        <div style={{ fontSize: 9, color: MUTED }}>{fmtRelojNeto(segPeriodo)}</div>
                       </div>
-                      <div style={{ fontSize: 9, color: MUTED }}>{fmtRelojNeto(segPeriodo)}</div>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      {ev.equipo_id && (
+                      {esNeutral && (
                         <p
                           className="font-mono-tech"
                           style={{
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: 800,
-                            textTransform: "uppercase",
-                            color: esMinuto ? GOLD : colEquipo,
+                            textAlign: "center",
+                            color: "#FFFFFF",
+                            background: "#181C24",
+                            border: `1px solid ${LINE}`,
+                            padding: "3px 8px",
                           }}
                         >
-                          {teamName(db, ev.equipo_id)}
+                          {ev.detalle}
                         </p>
                       )}
-                      <p style={{ fontSize: 13, fontWeight: 600, color: TEXT }}>{ev.detalle}</p>
+                    </div>
+
+                    {/* Derecha: Equipo Visitante (B) */}
+                    <div style={{ minWidth: 0, textAlign: "left" }}>
+                      {esB && (
+                        <>
+                          <p
+                            className="font-mono-tech"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              textTransform: "uppercase",
+                              color: COLOR_B.text,
+                            }}
+                          >
+                            {teamName(db, ev.equipo_id)}
+                          </p>
+                          <p
+                            style={{
+                              fontSize: 13,
+                              fontWeight: esGol || esMinuto ? 800 : 600,
+                              color: esGol ? ACCENT_TEXT : esMinuto ? COLOR_B.text : TEXT,
+                            }}
+                          >
+                            {ev.detalle}
+                          </p>
+                          {esGol && ev.asistenciaDetalle && (
+                            <p
+                              className="font-mono-tech"
+                              style={{
+                                fontSize: 11,
+                                color: MUTED,
+                                marginTop: 2,
+                              }}
+                            >
+                              ↳ {ev.asistenciaDetalle}
+                            </p>
+                          )}
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -2341,6 +2615,8 @@ export default function MatchView({
             rotarZonas={rotarZonas}
             moverZona={moverZona}
             setSexo={setSexo}
+            fullscreen={fullscreen}
+            ultimasIncidencias={eventosAgrupados.slice(0, 3)}
           />
         </>
       )}
@@ -2361,66 +2637,427 @@ export default function MatchView({
         </div>
       )}
 
-      <div
-        style={{
-          marginTop: 32,
-          display: "flex",
-          justifyContent: "center",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        {!canEdit ? null : finalized ? (
-          gestionaLiga ? (
+      {!fullscreen && (
+        <div
+          style={{
+            marginTop: 32,
+            display: "flex",
+            justifyContent: "center",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          {!canEdit ? null : finalized ? (
+            gestionaLiga ? (
+              <button
+                type="button"
+                onClick={reabrir}
+                style={{
+                  ...btnGhost,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "12px 20px",
+                }}
+              >
+                <Unlock size={16} /> Reabrir para corregir estadísticas
+              </button>
+            ) : null
+          ) : enCurso ? (
             <button
               type="button"
-              onClick={reabrir}
+              onClick={() => setConfirmOpen(true)}
+              style={{
+                ...btnDanger,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "14px 24px",
+                fontSize: 13,
+              }}
+            >
+              <Trophy size={16} /> Finalizar partido
+            </button>
+          ) : null}
+
+          {gestionaLiga && (
+            <button
+              type="button"
+              onClick={() => setResetStatsOpen(true)}
               style={{
                 ...btnGhost,
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
                 padding: "12px 20px",
+                color: RED,
+                borderColor: RED,
               }}
             >
-              <Unlock size={16} /> Reabrir para corregir estadísticas
+              <RotateCcw size={16} /> Reestablecer partido
             </button>
-          ) : null
-        ) : enCurso ? (
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            style={{
-              ...btnDanger,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "14px 24px",
-              fontSize: 13,
-            }}
-          >
-            <Trophy size={16} /> Finalizar partido
-          </button>
-        ) : null}
+          )}
+        </div>
+      )}
 
-        {gestionaLiga && (
-          <button
-            type="button"
-            onClick={() => setResetStatsOpen(true)}
+      {fullscreen && compactToolsOpen && (
+        <Modal wide onClose={() => setCompactToolsOpen(false)}>
+          <div
             style={{
-              ...btnGhost,
               display: "flex",
               alignItems: "center",
+              justifyContent: "space-between",
               gap: 8,
-              padding: "12px 20px",
-              color: RED,
-              borderColor: RED,
+              marginBottom: 12,
             }}
           >
-            <RotateCcw size={16} /> Reestablecer partido
+            <h3
+              className="font-display"
+              style={{ fontSize: 18, fontWeight: 900, textTransform: "uppercase" }}
+            >
+              Herramientas del partido
+            </h3>
+            <button
+              type="button"
+              onClick={() => setCompactToolsOpen(false)}
+              style={{ ...btnGhost, minHeight: 36, padding: "4px 10px" }}
+            >
+              Cerrar
+            </button>
+          </div>
+
+          {canEdit && !finalized && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div>
+                <p
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
+                >
+                  ETAPA DEL PARTIDO
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {TIMER_STAGES.map((st) => {
+                    const active = timerEstado.etapa === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        disabled={timerBusy}
+                        onClick={() => cambiarEtapaTimer(st.id)}
+                        className="font-mono-tech"
+                        style={{
+                          minHeight: 36,
+                          padding: "4px 8px",
+                          fontSize: 10,
+                          fontWeight: 800,
+                          cursor: timerBusy ? "wait" : "pointer",
+                          background: active ? FLUOR : INK,
+                          color: active ? ON_FLUOR : MUTED,
+                          border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                        }}
+                      >
+                        {st.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
+                >
+                  AJUSTAR RELOJ ({fmtRelojNeto(timerEstado.restanteSeg)})
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {[
+                    { label: "+1m", seg: 60 },
+                    { label: "+5m", seg: 300 },
+                    { label: "+10m", seg: 600 },
+                    { label: "+10s", seg: 10 },
+                    { label: "-10s", seg: -10 },
+                  ].map((adj) => (
+                    <button
+                      key={adj.label}
+                      type="button"
+                      disabled={timerBusy}
+                      onClick={() => sumarTiempoReloj(adj.seg)}
+                      className="font-mono-tech tabular-nums"
+                      style={{
+                        minHeight: 36,
+                        padding: "4px 10px",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        cursor: timerBusy ? "wait" : "pointer",
+                        background: INK,
+                        color: TEXT,
+                        border: `1px solid ${LINE}`,
+                      }}
+                    >
+                      {adj.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
+                >
+                  TIMER TV Y CONEXIÓN LOCAL ({localTimerToken})
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={() => setLocalTimerEnabled((v) => !v)}
+                    className="font-mono-tech"
+                    style={{
+                      minHeight: 36,
+                      padding: "4px 10px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                      background: localTimerOk ? FLUOR : INK,
+                      color: localTimerOk ? ON_FLUOR : MUTED,
+                      border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
+                    }}
+                  >
+                    {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}${window.location.pathname}?tv=${matchId}`;
+                      window.open(
+                        url,
+                        "estadistik-tv",
+                        "noopener,noreferrer,width=1280,height=720",
+                      );
+                    }}
+                    className="font-mono-tech"
+                    style={{
+                      minHeight: 36,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                      background: INK,
+                      color: ACCENT_TEXT,
+                      border: `1px solid ${ACCENT_LINE}`,
+                    }}
+                  >
+                    <ExternalLink size={12} /> TIMER TV
+                  </button>
+                  <a
+                    href={TIMER_PORTABLE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download="korfball-timer-portable.zip"
+                    className="font-mono-tech"
+                    style={{
+                      minHeight: 36,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      textDecoration: "none",
+                      background: INK,
+                      color: TEXT,
+                      border: `1px solid ${LINE}`,
+                    }}
+                  >
+                    <Download size={13} /> DESCARGAR
+                  </a>
+                </div>
+              </div>
+
+              <div>
+                <p
+                  className="font-mono-tech"
+                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
+                >
+                  PLANILLEROS ({planillerosLista.length}/{MAX_PLANILLEROS})
+                </p>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    value={planilleroInput}
+                    onChange={(e) => setPlanilleroInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        agregarPlanillero();
+                      }
+                    }}
+                    placeholder="Nombre del planillero..."
+                    style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "6px 10px" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={agregarPlanillero}
+                    disabled={planillerosLista.length >= MAX_PLANILLEROS}
+                    style={{ ...btnPrimary, minHeight: 38, padding: "0 12px" }}
+                  >
+                    +
+                  </button>
+                </div>
+                {planillerosLista.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                    {planillerosLista.map((nombre) => (
+                      <span
+                        key={nombre}
+                        className="font-mono-tech"
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "3px 8px",
+                          fontSize: 11,
+                          border: `1px solid ${LINE}`,
+                          background: INK,
+                        }}
+                      >
+                        {nombre}
+                        <button
+                          type="button"
+                          onClick={() => quitarPlanillero(nombre)}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: MUTED,
+                            cursor: "pointer",
+                            padding: 0,
+                          }}
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setCompactToolsOpen(false);
+              if (vistaLog) {
+                setVistaLog(false);
+              } else {
+                setVistaLog(true);
+                cargarLogEventos();
+              }
+            }}
+            style={{ ...btnGhost, width: "100%", marginTop: 14 }}
+          >
+            {vistaLog ? "VOLVER A LA PLANILLA" : `VER MINUTO A MINUTO (${eventos.length})`}
           </button>
-        )}
-      </div>
+        </Modal>
+      )}
+
+      {timeoutModalOpen && canEdit && !finalized && (
+        <Modal onClose={() => setTimeoutModalOpen(false)}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            Tiempo muerto
+          </h3>
+          <p className="font-mono-tech" style={{ marginBottom: 14, fontSize: 12, color: MUTED }}>
+            SELECCIONÁ EL EQUIPO QUE PIDE MINUTO · {periodoCorto(periodo)}
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
+            {[
+              { key: "a", id: match.equipo_a_id, color: COLOR_A },
+              { key: "b", id: match.equipo_b_id, color: COLOR_B },
+            ].map(({ key, id, color }) => {
+              const usados = minutosUsados(eventos, id, periodo);
+              const agotado = usados >= MINUTOS_POR_EQUIPO;
+              const bloqueado = agotado || !puedeNuevoMinuto;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={bloqueado}
+                  onClick={() => {
+                    pedirMinuto(id);
+                    setTimeoutModalOpen(false);
+                  }}
+                  className="font-mono-tech"
+                  style={{
+                    minHeight: 52,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    padding: "0 14px",
+                    fontSize: 13,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    cursor: bloqueado ? "default" : "pointer",
+                    opacity: bloqueado ? 0.45 : 1,
+                    border: `1px solid ${bloqueado ? LINE : color.ring}`,
+                    background: bloqueado ? INK : color.bg,
+                    color: bloqueado ? MUTED : color.text,
+                  }}
+                >
+                  <span
+                    style={{
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {teamName(db, id)}
+                  </span>
+                  <span style={{ flexShrink: 0, fontSize: 11 }}>
+                    {agotado
+                      ? "SIN MINUTOS"
+                      : !puedeNuevoMinuto
+                        ? "REANUDÁ EL JUEGO"
+                        : `${usados}/${MINUTOS_POR_EQUIPO} USADOS`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {timerEstado.timeoutActivo && (
+            <button
+              type="button"
+              disabled={timerBusy}
+              onClick={() => {
+                cancelarTiempoMuerto();
+                setTimeoutModalOpen(false);
+              }}
+              style={{
+                ...btnGhost,
+                width: "100%",
+                marginBottom: 8,
+                color: GOLD,
+                borderColor: GOLD,
+              }}
+            >
+              CANCELAR TIEMPO MUERTO EN CURSO
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setTimeoutModalOpen(false)}
+            style={{ ...btnGhost, width: "100%" }}
+          >
+            Cancelar
+          </button>
+        </Modal>
+      )}
 
       {resetStatsOpen && gestionaLiga && (
         <Modal onClose={() => !resettingStats && setResetStatsOpen(false)}>
@@ -2565,6 +3202,8 @@ function LiveTeamPanel({
   rotarZonas,
   moverZona,
   setSexo,
+  fullscreen = false,
+  ultimasIncidencias = [],
 }) {
   const [selId, setSelId] = useState(null);
   const [corregir, setCorregir] = useState(false);
@@ -2573,6 +3212,9 @@ function LiveTeamPanel({
   const [verTodos, setVerTodos] = useState(false);
   const [showCotas, setShowCotas] = useState(false);
   const [mobileGenderTab, setMobileGenderTab] = useState("varon");
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const [cambioSelectorOpen, setCambioSelectorOpen] = useState(false);
+  const [asistenciaGol, setAsistenciaGol] = useState(null);
 
   const players = db.players.filter((p) => p.equipo_id === teamId).sort(porGenero);
   const info = players.map((p) => ({
@@ -2608,6 +3250,12 @@ function LiveTeamPanel({
     const delta = corregir ? -1 : 1;
     bump(sel.p.id, a.field, delta);
     if (corregir) setCorregir(false);
+    if (delta > 0 && a.field === "puntos") {
+      const companeros = enCancha.filter((x) => x.p.id !== sel.p.id);
+      if (companeros.length > 0) {
+        setAsistenciaGol({ goleador: sel.p });
+      }
+    }
     if (delta > 0 && a.field === "rojas") {
       setToast?.(`Roja directa para ${verNombre(sel.p.nombre)}: sale de la cancha.`);
       setSelId(null);
@@ -2951,7 +3599,10 @@ function LiveTeamPanel({
   const sinGenero = info.filter((x) => x.p.sexo !== "varon" && x.p.sexo !== "mujer");
 
   return (
-    <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div
+      className="live-panel-shell"
+      style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}
+    >
       {players.length === 0 ? (
         <div style={{ border: `1px solid ${LINE}`, background: SURFACE, padding: 16 }}>
           <EmptyState
@@ -2988,16 +3639,42 @@ function LiveTeamPanel({
                 alignItems: "center",
                 justifyContent: "space-between",
                 padding: "9px 12px",
-                borderBottom: `1px solid ${LINE_SOFT}`,
+                borderBottom: !fullscreen ? `1px solid ${LINE_SOFT}` : "none",
                 background: color.bg,
               }}
             >
-              <span
-                className="font-mono-tech tabular-nums"
-                style={{ fontSize: 11, fontWeight: 800, color: color.text }}
-              >
-                PLANTEL ({enCancha.length}/{EN_CANCHA})
-              </span>
+              {fullscreen ? (
+                <button
+                  type="button"
+                  onClick={() => setRosterOpen((v) => !v)}
+                  aria-expanded={rosterOpen}
+                  className="font-mono-tech tabular-nums"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: color.text,
+                    cursor: "pointer",
+                  }}
+                >
+                  <span>
+                    PLANTEL ({enCancha.length}/{EN_CANCHA})
+                  </span>
+                  {rosterOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+              ) : (
+                <span
+                  className="font-mono-tech tabular-nums"
+                  style={{ fontSize: 11, fontWeight: 800, color: color.text }}
+                >
+                  PLANTEL ({enCancha.length}/{EN_CANCHA})
+                </span>
+              )}
               {!readOnly && canAddPlayers && (
                 <button
                   type="button"
@@ -3021,7 +3698,7 @@ function LiveTeamPanel({
               )}
             </div>
 
-            {!readOnly && (
+            {!fullscreen && !readOnly && (
               <div
                 className="grid grid-cols-2 border-b min-[960px]:hidden"
                 style={{ borderColor: LINE_SOFT }}
@@ -3055,75 +3732,33 @@ function LiveTeamPanel({
               </div>
             )}
 
-            <div
-              style={{
-                padding: 10,
-                display: "flex",
-                flexDirection: "column",
-                gap: 12,
-                maxHeight: 460,
-                overflowY: "auto",
-                flex: 1,
-              }}
-            >
-              {readOnly ? (
-                <>
-                  {info.filter((x) => x.s.en_cancha || x.jugo).length === 0 ? (
-                    <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
-                      Sin participación registrada.
-                    </p>
-                  ) : (
-                    info.filter((x) => x.s.en_cancha || x.jugo).map((x) => renderRosterRow(x))
-                  )}
-                </>
-              ) : (
-                <>
-                  <div
-                    className={mobileGenderTab === "varon" ? "block" : "hidden min-[960px]:block"}
-                  >
+            {!fullscreen && (
+              <div
+                style={{
+                  padding: 10,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 12,
+                  maxHeight: 460,
+                  overflowY: "auto",
+                  flex: 1,
+                }}
+              >
+                {readOnly ? (
+                  <>
+                    {info.filter((x) => x.s.en_cancha || x.jugo).length === 0 ? (
+                      <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                        Sin participación registrada.
+                      </p>
+                    ) : (
+                      info.filter((x) => x.s.en_cancha || x.jugo).map((x) => renderRosterRow(x))
+                    )}
+                  </>
+                ) : (
+                  <>
                     <div
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        color: SEXO.varon.color,
-                        marginBottom: 6,
-                      }}
+                      className={mobileGenderTab === "varon" ? "block" : "hidden min-[960px]:block"}
                     >
-                      <span>VARONES ♂</span>
-                      <span style={{ color: MUTED }}>{varones.length}</span>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      {varones.map(renderRosterRow)}
-                    </div>
-                  </div>
-
-                  <div
-                    className={mobileGenderTab === "mujer" ? "block" : "hidden min-[960px]:block"}
-                  >
-                    <div
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: 11,
-                        fontWeight: 800,
-                        color: SEXO.mujer.color,
-                        marginBottom: 6,
-                      }}
-                    >
-                      <span>MUJERES ♀</span>
-                      <span style={{ color: MUTED }}>{mujeres.length}</span>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                      {mujeres.map(renderRosterRow)}
-                    </div>
-                  </div>
-
-                  {sinGenero.length > 0 && (
-                    <div>
                       <div
                         className="font-mono-tech"
                         style={{
@@ -3131,21 +3766,65 @@ function LiveTeamPanel({
                           justifyContent: "space-between",
                           fontSize: 11,
                           fontWeight: 800,
-                          color: GOLD,
+                          color: SEXO.varon.color,
                           marginBottom: 6,
                         }}
                       >
-                        <span>SIN GÉNERO ASIGNADO</span>
-                        <span style={{ color: MUTED }}>{sinGenero.length}</span>
+                        <span>VARONES ♂</span>
+                        <span style={{ color: MUTED }}>{varones.length}</span>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {sinGenero.map(renderRosterRow)}
+                        {varones.map(renderRosterRow)}
                       </div>
                     </div>
-                  )}
-                </>
-              )}
-            </div>
+
+                    <div
+                      className={mobileGenderTab === "mujer" ? "block" : "hidden min-[960px]:block"}
+                    >
+                      <div
+                        className="font-mono-tech"
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: SEXO.mujer.color,
+                          marginBottom: 6,
+                        }}
+                      >
+                        <span>MUJERES ♀</span>
+                        <span style={{ color: MUTED }}>{mujeres.length}</span>
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        {mujeres.map(renderRosterRow)}
+                      </div>
+                    </div>
+
+                    {sinGenero.length > 0 && (
+                      <div>
+                        <div
+                          className="font-mono-tech"
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            fontSize: 11,
+                            fontWeight: 800,
+                            color: GOLD,
+                            marginBottom: 6,
+                          }}
+                        >
+                          <span>SIN GÉNERO ASIGNADO</span>
+                          <span style={{ color: MUTED }}>{sinGenero.length}</span>
+                        </div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                          {sinGenero.map(renderRosterRow)}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
           </aside>
 
           {/* PANEL CANCHA ISOMÉTRICA 40x20m */}
@@ -3161,7 +3840,7 @@ function LiveTeamPanel({
           >
             {/* Contadores Ataque / Cambios / Defensa */}
             <div
-              className="font-mono-tech tabular-nums"
+              className="court-header-bar font-mono-tech tabular-nums"
               style={{
                 padding: "8px 12px",
                 borderBottom: `1px solid ${LINE_SOFT}`,
@@ -3173,7 +3852,10 @@ function LiveTeamPanel({
                 fontSize: 11,
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <div
+                className="court-header-ataque"
+                style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+              >
                 <span style={{ fontWeight: 800, color: TEXT }}>
                   ATAQUE{" "}
                   <span style={{ color: MUTED }}>
@@ -3189,8 +3871,40 @@ function LiveTeamPanel({
                 </span>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <div
+                className="court-header-actions"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                {!readOnly && db.stats.some((st) => st.partido_id === match.id && st.en_cancha) && (
+                  <button
+                    type="button"
+                    onClick={() => rotarZonas()}
+                    title="Rotar ambos equipos (Ataque ⇄ Defensa)"
+                    className="court-header-rotar font-mono-tech"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "3px 8px",
+                      border: `1px solid ${color.ring}`,
+                      background: color.bg,
+                      color: color.text,
+                      fontSize: 10,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Repeat size={11} /> ROTAR AMBOS
+                  </button>
+                )}
+
                 <div
+                  className="court-header-cambios"
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -3200,10 +3914,37 @@ function LiveTeamPanel({
                     padding: "2px 8px",
                   }}
                 >
-                  <span style={{ color: MUTED }}>CAMBIOS</span>
-                  <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
-                    {cambios}/{MAX_CAMBIOS}
-                  </strong>
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      onClick={() => setCambioSelectorOpen(true)}
+                      title="Hacer sustitución (elegir quién sale y quién entra, o jugar con uno menos)"
+                      className="font-mono-tech"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        background: "transparent",
+                        border: "none",
+                        padding: "2px 4px",
+                        cursor: "pointer",
+                        fontSize: "inherit",
+                        fontWeight: "inherit",
+                      }}
+                    >
+                      <span style={{ color: MUTED }}>CAMBIOS</span>
+                      <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
+                        {cambios}/{MAX_CAMBIOS}
+                      </strong>
+                    </button>
+                  ) : (
+                    <>
+                      <span style={{ color: MUTED }}>CAMBIOS</span>
+                      <strong style={{ color: cambios > MAX_CAMBIOS ? RED : ACCENT_TEXT }}>
+                        {cambios}/{MAX_CAMBIOS}
+                      </strong>
+                    </>
+                  )}
                   {!readOnly && (
                     <>
                       <button
@@ -3232,62 +3973,52 @@ function LiveTeamPanel({
                   )}
                 </div>
 
-                {!readOnly && db.stats.some((st) => st.partido_id === match.id && st.en_cancha) && (
+                {!canAddPlayers && (
                   <button
                     type="button"
-                    onClick={() => rotarZonas()}
-                    title="Rotar ambos equipos (Ataque ⇄ Defensa)"
+                    onClick={() => setShowCotas((v) => !v)}
                     className="font-mono-tech"
                     style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
                       padding: "3px 8px",
-                      border: `1px solid ${color.ring}`,
-                      background: color.bg,
-                      color: color.text,
+                      border: `1px solid ${showCotas ? ACCENT_LINE : LINE}`,
+                      background: showCotas ? ACCENT_SOFT : ELEVATED,
+                      color: showCotas ? ACCENT_TEXT : MUTED,
                       fontSize: 10,
                       fontWeight: 800,
                       cursor: "pointer",
                     }}
                   >
-                    <Repeat size={11} /> ROTAR AMBOS
+                    COTAS (40×20m)
                   </button>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowCotas((v) => !v)}
-                  className="font-mono-tech"
-                  style={{
-                    padding: "3px 8px",
-                    border: `1px solid ${showCotas ? ACCENT_LINE : LINE}`,
-                    background: showCotas ? ACCENT_SOFT : ELEVATED,
-                    color: showCotas ? ACCENT_TEXT : MUTED,
-                    fontSize: 10,
-                    fontWeight: 800,
-                    cursor: "pointer",
-                  }}
-                >
-                  COTAS (40×20m)
-                </button>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <span style={{ fontWeight: 800, color: TEXT }}>
-                  DEFENSA{" "}
-                  <span style={{ color: MUTED }}>
-                    ({defensa.length}/{POR_ZONA})
+              <div
+                className="court-header-right"
+                style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+              >
+                <div
+                  className="court-header-defensa"
+                  style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
+                >
+                  <span style={{ fontWeight: 800, color: TEXT }}>
+                    DEFENSA{" "}
+                    <span style={{ color: MUTED }}>
+                      ({defensa.length}/{POR_ZONA})
+                    </span>
                   </span>
-                </span>
-                <span style={{ color: SEXO.varon.color, fontWeight: 700 }}>
-                  ♂ {defV}/{POR_SEXO}
-                </span>
-                <span style={{ color: FAINT }}>·</span>
-                <span style={{ color: SEXO.mujer.color, fontWeight: 700 }}>
-                  ♀ {defM}/{POR_SEXO}
-                </span>
-                <span style={{ color: color.text, fontWeight: 800 }}>
+                  <span style={{ color: SEXO.varon.color, fontWeight: 700 }}>
+                    ♂ {defV}/{POR_SEXO}
+                  </span>
+                  <span style={{ color: FAINT }}>·</span>
+                  <span style={{ color: SEXO.mujer.color, fontWeight: 700 }}>
+                    ♀ {defM}/{POR_SEXO}
+                  </span>
+                </div>
+                <span
+                  className="court-header-cancha"
+                  style={{ color: color.text, fontWeight: 800, whiteSpace: "nowrap" }}
+                >
                   CANCHA {enCancha.length}/{EN_CANCHA}
                 </span>
               </div>
@@ -3337,44 +4068,166 @@ function LiveTeamPanel({
 
       {!readOnly && players.length > 0 && (
         <div
-          style={{
-            position: "sticky",
-            bottom: 0,
-            zIndex: 20,
-            border: `1px solid ${LINE}`,
-            background: SURFACE,
-            padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
-          }}
+          className="court-right-col"
+          style={{ display: "flex", flexDirection: "column", gap: 8 }}
         >
           <div
+            className="court-actions-dock"
             style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              marginBottom: 8,
+              position: "sticky",
+              bottom: 0,
+              zIndex: 20,
+              border: `1px solid ${LINE}`,
+              background: SURFACE,
+              padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
             }}
           >
-            <p
-              className="font-mono-tech"
+            <div className="court-actions-player" style={{ marginBottom: 6 }}>
+              <p
+                className="font-mono-tech"
+                style={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontSize: 12,
+                  color: sel ? TEXT : MUTED,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                {sel ? (
+                  <>
+                    <strong style={{ color: SEXO[sel.p.sexo]?.color || ACCENT_TEXT }}>
+                      #{dorsalDe(sel)}
+                    </strong>
+                    <span
+                      style={{
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {verNombre(sel.p.nombre)}
+                    </span>
+                    <span
+                      style={{
+                        flexShrink: 0,
+                        padding: "1px 6px",
+                        fontSize: 10,
+                        fontWeight: 800,
+                        textTransform: "uppercase",
+                        color: color.text,
+                        background: color.bg,
+                        border: `1px solid ${color.ring}`,
+                      }}
+                    >
+                      {
+                        String(teamName(db, teamId) || "")
+                          .trim()
+                          .split(/\s+/)[0]
+                      }
+                    </span>
+                  </>
+                ) : (
+                  "[SELECCIONÁ UN JUGADOR EN CANCHA]"
+                )}
+              </p>
+            </div>
+            <div className="court-stats-grid">
+              {ACCIONES.map((a) => {
+                const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
+                const disabledBtn = !sel || bloqueadoAsist;
+                const isGol = !corregir && a.tono === "gol";
+                const bg = corregir
+                  ? DANGER_BG
+                  : isGol
+                    ? FLUOR
+                    : a.tono === "amarilla"
+                      ? AMBER_BG
+                      : a.tono === "roja"
+                        ? DANGER_BG
+                        : a.tono === "falta"
+                          ? WARNING_BG
+                          : INK;
+                const borde = corregir
+                  ? RED
+                  : isGol
+                    ? LINE
+                    : a.tono === "amarilla"
+                      ? YELLOW_BORDER
+                      : a.tono === "roja"
+                        ? RED
+                        : LINE;
+                const fg = isGol
+                  ? ON_FLUOR
+                  : a.tono === "amarilla"
+                    ? YELLOW_TEXT
+                    : a.tono === "roja"
+                      ? RED
+                      : TEXT;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    disabled={disabledBtn}
+                    onClick={() => aplicar(a)}
+                    title={
+                      bloqueadoAsist
+                        ? "No puede haber más asistencias que puntos del equipo"
+                        : undefined
+                    }
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 2,
+                      minHeight: 52,
+                      minWidth: 0,
+                      padding: "4px 2px",
+                      border: `1px solid ${borde}`,
+                      background: bg,
+                      color: fg,
+                      cursor: disabledBtn ? "default" : "pointer",
+                      opacity: disabledBtn ? 0.35 : 1,
+                      touchAction: "manipulation",
+                    }}
+                  >
+                    <span
+                      className="font-mono-tech"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        textTransform: "uppercase",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {corregir ? "− " : ""}
+                      {a.label}
+                    </span>
+                    <span
+                      className="font-mono-tech tabular-nums"
+                      style={{ fontSize: 16, fontWeight: 800 }}
+                    >
+                      {sel ? a.val(sel.s) : "–"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className="court-actions-meta"
               style={{
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: 12,
-                color: sel ? ACCENT_TEXT : MUTED,
+                marginTop: 6,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
               }}
             >
-              {sel ? (
-                <>
-                  <strong>#{dorsalDe(sel)}</strong> · {verNombre(sel.p.nombre)}
-                </>
-              ) : (
-                "[SELECCIONÁ UN JUGADOR EN CANCHA]"
-              )}
-            </p>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
               <span
                 className="font-mono-tech tabular-nums"
                 title="Asistencias registradas / Goles del equipo"
@@ -3405,89 +4258,554 @@ function LiveTeamPanel({
               </button>
             </div>
           </div>
-          <div className="court-stats-grid">
-            {ACCIONES.map((a) => {
-              const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
-              const disabledBtn = !sel || bloqueadoAsist;
-              const isGol = !corregir && a.tono === "gol";
-              const bg = corregir
-                ? DANGER_BG
-                : isGol
-                  ? FLUOR
-                  : a.tono === "amarilla"
-                    ? AMBER_BG
-                    : a.tono === "roja"
-                      ? DANGER_BG
-                      : a.tono === "falta"
-                        ? WARNING_BG
-                        : INK;
-              const borde = corregir
-                ? RED
-                : isGol
-                  ? LINE
-                  : a.tono === "amarilla"
-                    ? YELLOW_BORDER
-                    : a.tono === "roja"
-                      ? RED
-                      : LINE;
-              const fg = isGol
-                ? ON_FLUOR
-                : a.tono === "amarilla"
-                  ? YELLOW_TEXT
-                  : a.tono === "roja"
-                    ? RED
-                    : TEXT;
-              return (
+
+          {ultimasIncidencias.length > 0 && (
+            <div
+              className="live-recent-events"
+              style={{
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                padding: "8px 10px",
+              }}
+            >
+              <p
+                className="font-mono-tech"
+                style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  color: MUTED,
+                  textAlign: "center",
+                  letterSpacing: "0.08em",
+                  marginBottom: 6,
+                }}
+              >
+                ÚLTIMAS INCIDENCIAS
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {ultimasIncidencias.map((ev) => {
+                  const esA = ev.equipo_id === match.equipo_a_id;
+                  const esB = ev.equipo_id === match.equipo_b_id;
+                  const esNeutral = !esA && !esB;
+                  const esMinuto = ev.tipo === "MINUTO";
+                  const esGol = ev.tipo === "PUNTOS";
+                  const segPeriodo = segundosDeEvento(ev);
+                  const evPeriodo = Number(ev.periodo) || 1;
+                  const minutoCol = esA ? COLOR_A.text : esB ? COLOR_B.text : GOLD;
+                  return (
+                    <div
+                      key={ev.id}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 11,
+                      }}
+                    >
+                      <span
+                        style={{
+                          textAlign: "right",
+                          color: esGol ? ACCENT_TEXT : COLOR_A.text,
+                          fontWeight: esGol || esMinuto ? 800 : 600,
+                          background: esMinuto && esA ? COLOR_A.bg : "transparent",
+                          padding: esMinuto && esA ? "1px 4px" : 0,
+                          minWidth: 0,
+                        }}
+                        title={esA ? ev.detalle : undefined}
+                      >
+                        {esA ? (
+                          <>
+                            <span
+                              style={{
+                                display: "block",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {ev.detalle}
+                            </span>
+                            {esGol && ev.asistenciaDetalle && (
+                              <span
+                                className="font-mono-tech"
+                                style={{
+                                  display: "block",
+                                  fontSize: 9,
+                                  fontWeight: 600,
+                                  color: MUTED,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                ↳ {ev.asistenciaDetalle}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          ""
+                        )}
+                      </span>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: 2,
+                        }}
+                      >
+                        <span
+                          className="font-mono-tech tabular-nums"
+                          style={{
+                            padding: "1px 6px",
+                            fontSize: 10,
+                            fontWeight: 800,
+                            border: `1px solid ${esMinuto ? minutoCol : esGol ? ACCENT_LINE : LINE}`,
+                            background: INK,
+                            color: esMinuto ? minutoCol : esGol ? ACCENT_TEXT : MUTED,
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {periodoCorto(evPeriodo)} {fmtRelojNeto(segPeriodo)}
+                        </span>
+                        {esNeutral && (
+                          <span
+                            className="font-mono-tech"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              color: "#FFFFFF",
+                              background: "#181C24",
+                              border: `1px solid ${LINE}`,
+                              padding: "1px 6px",
+                              textAlign: "center",
+                            }}
+                          >
+                            {ev.detalle}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        style={{
+                          textAlign: "left",
+                          color: esGol ? ACCENT_TEXT : COLOR_B.text,
+                          fontWeight: esGol || esMinuto ? 800 : 600,
+                          background: esMinuto && esB ? COLOR_B.bg : "transparent",
+                          padding: esMinuto && esB ? "1px 4px" : 0,
+                          minWidth: 0,
+                        }}
+                        title={esB ? ev.detalle : undefined}
+                      >
+                        {esB ? (
+                          <>
+                            <span
+                              style={{
+                                display: "block",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {ev.detalle}
+                            </span>
+                            {esGol && ev.asistenciaDetalle && (
+                              <span
+                                className="font-mono-tech"
+                                style={{
+                                  display: "block",
+                                  fontSize: 9,
+                                  fontWeight: 600,
+                                  color: MUTED,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                ↳ {ev.asistenciaDetalle}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          ""
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {fullscreen && rosterOpen && (
+        <Modal wide onClose={() => setRosterOpen(false)}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 10,
+            }}
+          >
+            <h3
+              className="font-display"
+              style={{
+                fontSize: 18,
+                fontWeight: 900,
+                textTransform: "uppercase",
+                color: color.text,
+              }}
+            >
+              Plantel ({enCancha.length}/{EN_CANCHA})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setRosterOpen(false)}
+              style={{ ...btnGhost, minHeight: 36, padding: "4px 10px" }}
+            >
+              Cerrar
+            </button>
+          </div>
+          {!readOnly && (
+            <div className="mb-3 grid grid-cols-2 border-b" style={{ borderColor: LINE_SOFT }}>
+              {[
+                ["varon", "VARONES ♂"],
+                ["mujer", "MUJERES ♀"],
+              ].map(([k, lbl]) => {
+                const active = mobileGenderTab === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setMobileGenderTab(k)}
+                    className="font-mono-tech"
+                    style={{
+                      padding: "9px 6px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      border: "none",
+                      borderBottom: `2px solid ${active ? SEXO[k].color : "transparent"}`,
+                      background: active ? ELEVATED : "transparent",
+                      color: active ? SEXO[k].color : MUTED,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {readOnly ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {info.map(renderRosterRow)}
+              </div>
+            ) : (
+              <>
+                {mobileGenderTab === "varon" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {varones.map(renderRosterRow)}
+                  </div>
+                )}
+                {mobileGenderTab === "mujer" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {mujeres.map(renderRosterRow)}
+                  </div>
+                )}
+                {sinGenero.length > 0 && (
+                  <div>
+                    <div
+                      className="font-mono-tech"
+                      style={{ fontSize: 11, fontWeight: 800, color: GOLD, marginBottom: 4 }}
+                    >
+                      SIN GÉNERO ({sinGenero.length})
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {sinGenero.map(renderRosterRow)}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {asistenciaGol && !readOnly && (
+        <Modal onClose={() => setAsistenciaGol(null)}>
+          <h3
+            className="font-display"
+            style={{
+              marginBottom: 4,
+              fontSize: 20,
+              fontWeight: 900,
+              textTransform: "uppercase",
+              color: ACCENT_TEXT,
+            }}
+          >
+            Gol · ¿Hubo asistencia?
+          </h3>
+          <p className="font-mono-tech" style={{ marginBottom: 12, fontSize: 12, color: MUTED }}>
+            ANOTÓ #{asistenciaGol.goleador.numero ?? "–"} {verNombre(asistenciaGol.goleador.nombre)}
+          </p>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              maxHeight: 260,
+              overflowY: "auto",
+              marginBottom: 12,
+            }}
+          >
+            {enCancha
+              .filter((x) => x.p.id !== asistenciaGol.goleador.id)
+              .map((x) => (
                 <button
-                  key={a.id}
+                  key={x.p.id}
                   type="button"
-                  disabled={disabledBtn}
-                  onClick={() => aplicar(a)}
-                  title={
-                    bloqueadoAsist
-                      ? "No puede haber más asistencias que puntos del equipo"
-                      : undefined
-                  }
+                  onClick={() => {
+                    bump(x.p.id, "asistencias", 1);
+                    setAsistenciaGol(null);
+                  }}
                   style={{
                     display: "flex",
-                    flexDirection: "column",
                     alignItems: "center",
-                    justifyContent: "center",
-                    gap: 2,
-                    minHeight: 52,
-                    minWidth: 0,
-                    padding: "4px 2px",
-                    border: `1px solid ${borde}`,
-                    background: bg,
-                    color: fg,
-                    cursor: disabledBtn ? "default" : "pointer",
-                    opacity: disabledBtn ? 0.35 : 1,
-                    touchAction: "manipulation",
+                    gap: 10,
+                    minHeight: 46,
+                    border: `1px solid ${LINE}`,
+                    background: INK,
+                    color: TEXT,
+                    padding: "0 12px",
+                    textAlign: "left",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    cursor: "pointer",
                   }}
                 >
                   <span
                     className="font-mono-tech"
+                    style={{ fontWeight: 800, color: SEXO[x.p.sexo]?.color || ACCENT_TEXT }}
+                  >
+                    #{dorsalDe(x)}
+                  </span>
+                  <span
                     style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      textTransform: "uppercase",
+                      minWidth: 0,
+                      flex: 1,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {corregir ? "− " : ""}
-                    {a.label}
+                    {SEXO[x.p.sexo] && (
+                      <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>
+                        {SEXO[x.p.sexo].sim}
+                      </span>
+                    )}
+                    {verNombre(x.p.nombre)}
                   </span>
-                  <span
-                    className="font-mono-tech tabular-nums"
-                    style={{ fontSize: 16, fontWeight: 800 }}
-                  >
-                    {sel ? a.val(sel.s) : "–"}
+                  <span className="font-mono-tech" style={{ fontSize: 10, color: ACCENT_TEXT }}>
+                    ASIST →
                   </span>
                 </button>
-              );
-            })}
+              ))}
           </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => setAsistenciaGol(null)}
+            style={{ ...btnGhost, width: "100%" }}
+          >
+            SIN ASISTENCIA
+          </button>
+        </Modal>
+      )}
+
+      {cambioSelectorOpen && !readOnly && (
+        <Modal onClose={() => setCambioSelectorOpen(false)}>
+          <h3
+            className="font-display"
+            style={{ marginBottom: 4, fontSize: 20, fontWeight: 900, textTransform: "uppercase" }}
+          >
+            Sustitución
+          </h3>
+          <p
+            className="font-mono-tech"
+            style={{ marginBottom: 12, fontSize: 12, color: cambios >= MAX_CAMBIOS ? RED : MUTED }}
+          >
+            CAMBIOS: {cambios}/{MAX_CAMBIOS}
+            {cambios >= MAX_CAMBIOS ? " (LÍMITE ALCANZADO)" : ""}
+          </p>
+
+          {enCancha.length === 0 ? (
+            <>
+              <p style={{ marginBottom: 12, fontSize: 14, color: MUTED }}>
+                No hay jugadores en cancha todavía. Elegí a quién ingresar:
+              </p>
+              {suplentesHabilitados.length === 0 ? (
+                <p style={{ fontSize: 13, color: GOLD, marginBottom: 12 }}>
+                  No hay jugadores disponibles en el plantel.
+                </p>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    maxHeight: 260,
+                    overflowY: "auto",
+                    marginBottom: 14,
+                  }}
+                >
+                  {suplentesHabilitados.map((x) => (
+                    <div
+                      key={x.p.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        minHeight: 46,
+                        border: `1px solid ${LINE}`,
+                        background: INK,
+                        padding: "4px 10px",
+                      }}
+                    >
+                      <span
+                        className="font-mono-tech"
+                        style={{ fontWeight: 800, color: ACCENT_TEXT }}
+                      >
+                        #{dorsalDe(x)}
+                      </span>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          flex: 1,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          fontSize: 14,
+                          fontWeight: 600,
+                          color: TEXT,
+                        }}
+                      >
+                        {SEXO[x.p.sexo] && (
+                          <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>
+                            {SEXO[x.p.sexo].sim}
+                          </span>
+                        )}
+                        {verNombre(x.p.nombre)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          entrarAZona(x, "ataque");
+                          setCambioSelectorOpen(false);
+                        }}
+                        className="font-mono-tech"
+                        style={{ ...chico, padding: "6px 10px", fontSize: 11, fontWeight: 800 }}
+                      >
+                        ATQ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          entrarAZona(x, "defensa");
+                          setCambioSelectorOpen(false);
+                        }}
+                        className="font-mono-tech"
+                        style={{ ...chico, padding: "6px 10px", fontSize: 11, fontWeight: 800 }}
+                      >
+                        DEF
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p style={{ marginBottom: 10, fontSize: 14 }}>
+                ¿Quién <strong>SALE</strong> de la cancha? (Luego elegís quién entra o jugar con uno
+                menos)
+              </p>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                  maxHeight: 280,
+                  overflowY: "auto",
+                  marginBottom: 14,
+                }}
+              >
+                {enCancha.map((x) => (
+                  <button
+                    key={x.p.id}
+                    type="button"
+                    onClick={() => {
+                      setCambioSelectorOpen(false);
+                      iniciarCambio(x);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      minHeight: 46,
+                      border: `1px solid ${LINE}`,
+                      background: INK,
+                      color: TEXT,
+                      padding: "0 12px",
+                      textAlign: "left",
+                      fontSize: 14,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span
+                      className="font-mono-tech"
+                      style={{ fontWeight: 800, color: ACCENT_TEXT }}
+                    >
+                      #{dorsalDe(x)}
+                    </span>
+                    <span
+                      style={{
+                        minWidth: 0,
+                        flex: 1,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {SEXO[x.p.sexo] && (
+                        <span style={{ marginRight: 4, color: SEXO[x.p.sexo].color }}>
+                          {SEXO[x.p.sexo].sim}
+                        </span>
+                      )}
+                      {verNombre(x.p.nombre)}
+                    </span>
+                    <span className="font-mono-tech" style={{ fontSize: 10, color: MUTED }}>
+                      {x.s.zona === "ataque" ? "ATQ" : x.s.zona === "defensa" ? "DEF" : "CANCHA"}
+                    </span>
+                    <span className="font-mono-tech" style={{ fontSize: 10, color: RED }}>
+                      SALE →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setCambioSelectorOpen(false)}
+            style={{ ...btnGhost, width: "100%" }}
+          >
+            Cancelar
+          </button>
+        </Modal>
       )}
 
       {cambioPendiente && (

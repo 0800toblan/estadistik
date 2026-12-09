@@ -207,6 +207,7 @@ export default function MatchesView({
   db,
   commit,
   setView,
+  goBack,
   ligaId,
   canEdit,
   isAdmin,
@@ -254,7 +255,7 @@ export default function MatchesView({
   return (
     <div>
       <BackBar
-        onBack={() => setView({ name: "home" })}
+        onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
         title="Partidos"
         right={
           canEdit && (
