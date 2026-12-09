@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   ACCENT_TEXT,
   FAINT,
@@ -78,7 +78,7 @@ function nombreCorto(nombre = "") {
   return txt.slice(0, 13);
 }
 
-export default function CourtBoard({
+const CourtBoard = memo(function CourtBoard({
   ataque,
   defensa,
   sinZona,
@@ -753,4 +753,6 @@ export default function CourtBoard({
       )}
     </div>
   );
-}
+});
+
+export default CourtBoard;
