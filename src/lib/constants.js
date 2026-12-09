@@ -8,7 +8,7 @@ export const STAT_FIELDS = [
   { key: "tiros", label: "Tiros", short: "Tiros" },
   { key: "asistencias", label: "Asistencias", short: "Asist" },
   { key: "rebotes", label: "Rebotes", short: "Reb" },
-  { key: "robos", label: "Robos", short: "Rob" },
+  { key: "robos", label: "Recuperaciones", short: "Rec" },
   { key: "perdidas", label: "Pérdidas", short: "Pérd" },
 ];
 
@@ -90,7 +90,7 @@ export const ACCIONES = [
   { id: "fallo", label: "Fallo", field: "tiros", val: (x) => x.tiros - x.puntos },
   { id: "asist", label: "Asist.", field: "asistencias", val: (x) => x.asistencias },
   { id: "reb", label: "Reb.", field: "rebotes", val: (x) => x.rebotes },
-  { id: "robo", label: "Robo", field: "robos", val: (x) => x.robos },
+  { id: "robo", label: "Recup.", field: "robos", val: (x) => x.robos },
   { id: "perd", label: "Pérd.", field: "perdidas", val: (x) => x.perdidas },
   { id: "fp", label: "Free pass", field: "free_pass", val: (x) => x.free_pass, tono: "falta" },
   { id: "pen", label: "Penal", field: "penales", val: (x) => x.penales, tono: "falta" },

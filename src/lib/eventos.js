@@ -6,7 +6,7 @@ const ETIQUETAS = {
   tiros: "Tiro fallado",
   asistencias: "Asistencia",
   rebotes: "Rebote capturado",
-  robos: "Robo de balón",
+  robos: "Recuperación de balón",
   perdidas: "Pérdida de balón",
   free_pass: "Falta (Free pass)",
   penales: "Falta de penal",

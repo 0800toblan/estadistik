@@ -35,8 +35,10 @@ import {
   limpiarNombrePlanillero,
   parsePlanilleros,
 } from "../lib/planilleros";
+import { mvpsDelPartidoPorGenero } from "../lib/mvp";
 import BackBar from "../components/BackBar";
 import CourtBoard from "../components/CourtBoard";
+import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import {
@@ -734,6 +736,7 @@ export default function MatchView({
   const canEditMatchMeta = gestionaLiga || (canEdit && !finalized);
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
+  const mvpsPartido = mvpsDelPartidoPorGenero(db, match.id);
 
   const getStat = (jugadorId) =>
     readStat(db.stats.find((st) => st.partido_id === matchId && st.jugador_id === jugadorId));
@@ -2323,6 +2326,22 @@ export default function MatchView({
             setSexo={setSexo}
           />
         </>
+      )}
+
+      {!fullscreen && mvpsPartido.length > 0 && (
+        <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {mvpsPartido.map((item) => (
+              <MvpCard
+                key={item.sexo}
+                titulo={finalized ? "MVP DEL PARTIDO" : "MVP EN VIVO"}
+                mvp={item}
+                enVivo={!finalized}
+              />
+            ))}
+          </div>
+          <ValoracionGlosario />
+        </div>
       )}
 
       <div

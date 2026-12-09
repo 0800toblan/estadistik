@@ -110,7 +110,7 @@ export const resumenStats = (x) => {
   [
     [x.asistencias, "as"],
     [x.rebotes, "reb"],
-    [x.robos, "rob"],
+    [x.robos, "rec"],
     [x.perdidas, "pér"],
     [x.free_pass, "FP"],
     [x.penales, "pen"],

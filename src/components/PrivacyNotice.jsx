@@ -254,8 +254,8 @@ export default function PrivacyNotice({ open = true, mode = "gate", onAccept, on
               </li>
               <li>Partidos: fecha, hora, lugar, estado y resultado.</li>
               <li>
-                Estadísticas: puntos, tiros, asistencias, rebotes, robos, pérdidas, faltas y minuto
-                a minuto.
+                Estadísticas: puntos, tiros, asistencias, rebotes, recuperaciones, pérdidas, faltas
+                y minuto a minuto.
               </li>
             </ul>
             <p>
