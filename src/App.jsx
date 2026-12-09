@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { loadDb, saveDiff } from "./lib/syncDb";
+import { esFilaSucia, patchFila, upsertFila } from "./lib/realtimeMerge";
 import TournamentView from "./components/TournamentView";
 import TopNav from "./components/TopNav";
 import PrivacyNotice from "./components/PrivacyNotice";
@@ -274,52 +275,47 @@ export default function App({
 
   const syncMatchRow = useCallback((row) => {
     if (!row?.id) return;
-    const patchList = (list) => {
-      const idx = list.findIndex((m) => m.id === row.id);
-      if (idx === -1) return list;
-      const next = [...list];
-      next[idx] = { ...next[idx], ...row };
-      return next;
-    };
     if (syncedRef.current) {
-      syncedRef.current = { ...syncedRef.current, matches: patchList(syncedRef.current.matches) };
+      syncedRef.current = {
+        ...syncedRef.current,
+        matches: patchFila(syncedRef.current.matches, row),
+      };
     }
     if (pendingRef.current) {
       pendingRef.current = {
         ...pendingRef.current,
-        matches: patchList(pendingRef.current.matches),
+        matches: patchFila(pendingRef.current.matches, row),
       };
     }
-    setDb((prev) => ({ ...prev, matches: patchList(prev.matches) }));
+    setDb((prev) => ({ ...prev, matches: patchFila(prev.matches, row) }));
   }, []);
 
   const syncStatRow = useCallback((row) => {
     if (!row?.id) return;
-    const upsertList = (list) => {
-      const idx = list.findIndex((s) => s.id === row.id);
-      if (idx === -1) return [...list, row];
-      const next = [...list];
-      next[idx] = { ...next[idx], ...row };
-      return next;
-    };
+    const prevSynced = syncedRef.current?.stats || [];
+    const sucia = esFilaSucia(row.id, prevSynced, pendingRef.current?.stats);
     if (syncedRef.current) {
-      syncedRef.current = { ...syncedRef.current, stats: upsertList(syncedRef.current.stats) };
+      syncedRef.current = { ...syncedRef.current, stats: upsertFila(prevSynced, row) };
     }
+    if (sucia) return;
     if (pendingRef.current) {
       pendingRef.current = {
         ...pendingRef.current,
-        stats: upsertList(pendingRef.current.stats),
+        stats: upsertFila(pendingRef.current.stats, row),
       };
     }
-    setDb((prev) => ({ ...prev, stats: upsertList(prev.stats) }));
+    setDb((prev) => ({ ...prev, stats: upsertFila(prev.stats, row) }));
   }, []);
 
   const removeStatRow = useCallback((statId) => {
     if (!statId) return;
+    const prevSynced = syncedRef.current?.stats || [];
+    const sucia = esFilaSucia(statId, prevSynced, pendingRef.current?.stats);
     const filterList = (list) => list.filter((s) => s.id !== statId);
     if (syncedRef.current) {
-      syncedRef.current = { ...syncedRef.current, stats: filterList(syncedRef.current.stats) };
+      syncedRef.current = { ...syncedRef.current, stats: filterList(prevSynced) };
     }
+    if (sucia) return;
     if (pendingRef.current) {
       pendingRef.current = {
         ...pendingRef.current,

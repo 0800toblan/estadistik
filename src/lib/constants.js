@@ -35,7 +35,7 @@ export const TEAM_SEED = [
   "CEF 102",
 ];
 
-export const SAVE_DELAY = 900;
+export const SAVE_DELAY = 300;
 
 // Paleta 60-30-10 adaptativa (Oscuro Asfalto + Flúor / Claro Suizo Flúor)
 export const INK = "var(--bg-asphalt)";

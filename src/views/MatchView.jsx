@@ -241,7 +241,7 @@ export default function MatchView({
     if (!match?.reloj_corriendo && !match?.timeout_activo) return;
     const id = setInterval(() => {
       setNowMs(Date.now());
-    }, 250);
+    }, 500);
     return () => clearInterval(id);
   }, [
     match?.id,
@@ -968,16 +968,33 @@ export default function MatchView({
 
   const rotarZonas = () => {
     if (finalized) return;
-    commit((prev) => ({
-      ...prev,
-      stats: prev.stats.map((st) => {
+    commit((prev) => {
+      const playerMap = new Map(prev.players.map((p) => [p.id, p]));
+      const stats = prev.stats.map((st) => {
         if (st.partido_id !== matchId || !st.en_cancha) return st;
-        return {
-          ...st,
-          zona: st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona,
-        };
-      }),
-    }));
+        const nuevaZona =
+          st.zona === "ataque" ? "defensa" : st.zona === "defensa" ? "ataque" : st.zona;
+        return { ...st, zona: nuevaZona };
+      });
+
+      // Si algún jugador en cancha había quedado sin zona válida, lo reubica en su equipo
+      for (let i = 0; i < stats.length; i++) {
+        const st = stats[i];
+        if (st.partido_id !== matchId || !st.en_cancha) continue;
+        if (st.zona === "ataque" || st.zona === "defensa") continue;
+        const pl = playerMap.get(st.jugador_id);
+        const adentro = stats
+          .filter((x, idx) => idx !== i && x.partido_id === matchId && x.en_cancha)
+          .map((x) => {
+            const xp = playerMap.get(x.jugador_id);
+            return xp && xp.equipo_id === pl?.equipo_id ? { zona: x.zona, sexo: xp.sexo } : null;
+          })
+          .filter(Boolean);
+        stats[i] = { ...st, zona: elegirZona(adentro, pl?.sexo) };
+      }
+
+      return { ...prev, stats };
+    });
     setToast("Rotación de zonas aplicada a ambos equipos (Ataque ⇄ Defensa).");
   };
 
