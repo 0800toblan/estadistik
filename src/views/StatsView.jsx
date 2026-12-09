@@ -2,6 +2,8 @@ import React, { useState, useMemo } from "react";
 import { Download } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
+import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
+import { mvpsPorJornada } from "../lib/mvp";
 import {
   STAT_FIELDS,
   EXTRA_FIELDS,
@@ -48,6 +50,7 @@ export default function StatsView({
   }, [partidosLiga]);
 
   const finalizedMatches = partidosLiga.filter((m) => m.estado === "finalizado");
+  const mvpsJornada = useMemo(() => mvpsPorJornada(db, ligaId), [db, ligaId]);
 
   const rows = useMemo(() => {
     const byPlayer = new Map();
@@ -354,6 +357,51 @@ export default function StatsView({
           <Download size={15} /> EXPORTAR PARTIDO POR PARTIDO
         </button>
       </div>
+
+      {mvpsJornada.length > 0 && (
+        <section style={{ marginBottom: 20 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <h2
+              className="font-mono-tech"
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: "0.08em",
+                color: ACCENT_TEXT,
+                textTransform: "uppercase",
+              }}
+            >
+              MVP POR JORNADA
+            </h2>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 10 }}>
+            {mvpsJornada.map((item) => (
+              <div key={item.jornada} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {item.mvps.map((mvpItem) => (
+                  <MvpCard
+                    key={`${item.jornada}-${mvpItem.sexo}`}
+                    titulo={`MVP JORNADA ${String(item.jornada).padStart(2, "0")}`}
+                    subtitulo={item.fecha ? fmtFecha(item.fecha) : undefined}
+                    mvp={mvpItem}
+                    enVivo={item.estado === "en_vivo"}
+                    onClick={() => setView({ name: "match", matchId: mvpItem.match.id })}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+          <ValoracionGlosario />
+        </section>
+      )}
 
       {finalizedMatches.length === 0 ? (
         <EmptyState text="Todavía no hay partidos finalizados en esta liga." />
