@@ -53,6 +53,41 @@ function truncateText(ctx, text, maxWidth) {
   return str.slice(0, Math.max(1, lo)) + ellipsis;
 }
 
+function wrapTextLines(ctx, text, maxWidth, maxLines = 2) {
+  const words = String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return [];
+  const lines = [];
+  let current = "";
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else if (!current) {
+      lines.push(truncateText(ctx, word, maxWidth));
+      current = "";
+    } else if (lines.length + 1 >= maxLines) {
+      const rest = [current, ...words.slice(i)].join(" ");
+      lines.push(truncateText(ctx, rest, maxWidth));
+      current = "";
+      break;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+    if (lines.length >= maxLines) break;
+  }
+
+  if (current && lines.length < maxLines) {
+    lines.push(truncateText(ctx, current, maxWidth));
+  }
+  return lines.slice(0, maxLines);
+}
+
 function drawCornerBrackets(ctx, x, y, w, h, size, color) {
   ctx.save();
   ctx.strokeStyle = color;
@@ -1369,9 +1404,9 @@ function drawEnVivoBody(ctx, x, y, w, bottomLimit, isFeed, { enVivoData }) {
 }
 
 function drawPromoBody(ctx, x, y, w, bottomLimit, isFeed, { promoFeatures = [], qrUrl }) {
-  const features = promoFeatures.slice(0, isFeed ? 5 : 6);
-  const qrBlockH = isFeed ? 228 : 290;
-  const qrGap = isFeed ? 22 : 30;
+  const features = promoFeatures.slice(0, 6);
+  const qrBlockH = isFeed ? 216 : 290;
+  const qrGap = isFeed ? 20 : 30;
   const listAvailH = Math.max(200, bottomLimit - y - qrBlockH - qrGap);
 
   if (features.length === 0) {
@@ -1384,10 +1419,65 @@ function drawPromoBody(ctx, x, y, w, bottomLimit, isFeed, { promoFeatures = [], 
       "SELECCIONÁ FUNCIONALIDADES",
       "MARCÁ AL MENOS UNA OPCIÓN EN EL PANEL PARA MOSTRARLA ACÁ",
     );
+  } else if (isFeed && features.length >= 5) {
+    // Grilla de 2 columnas x 3 filas para Feed con 5 o 6 funcionalidades (sin pisarse)
+    const gap = 14;
+    const rows = Math.ceil(features.length / 2);
+    const cardH = Math.min(230, Math.floor((listAvailH - gap * (rows - 1)) / rows));
+    const colW = (w - gap) / 2;
+
+    features.forEach((f, idx) => {
+      const row = Math.floor(idx / 2);
+      const col = idx % 2;
+      const isSingleLast = features.length % 2 === 1 && idx === features.length - 1;
+      const cx = isSingleLast ? x : x + col * (colW + gap);
+      const cw = isSingleLast ? w : colW;
+      const cy = y + row * (cardH + gap);
+
+      ctx.fillStyle = PALETTE.SURFACE;
+      ctx.fillRect(cx, cy, cw, cardH);
+      ctx.strokeStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.GRID;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx, cy, cw, cardH);
+
+      const badgeW = 56;
+      ctx.fillStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.ELEVATED;
+      ctx.fillRect(cx, cy, badgeW, cardH);
+      ctx.font = `900 20px ${FONT_MONO}`;
+      ctx.fillStyle = idx === 0 ? PALETTE.ON_FLUOR : PALETTE.FLUOR;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(idx + 1).padStart(2, "0"), cx + badgeW / 2, cy + cardH / 2);
+
+      const tx = cx + badgeW + 18;
+      const tw = cw - badgeW - 32;
+      const titleSize = fitFontSize(
+        ctx,
+        f.titulo,
+        tw,
+        24,
+        18,
+        (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
+      );
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.font = `900 ${titleSize}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = PALETTE.TEXT;
+      const titleY = cy + (cardH >= 195 ? 24 : 18);
+      ctx.fillText(truncateText(ctx, f.titulo, tw), tx, titleY);
+
+      ctx.font = `600 15px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.MUTED;
+      const lines = wrapTextLines(ctx, f.detalle.toUpperCase(), tw, 2);
+      const descStartY = titleY + titleSize + 10;
+      lines.forEach((line, lIdx) => {
+        ctx.fillText(line, tx, descStartY + lIdx * 21);
+      });
+    });
   } else {
     const gap = isFeed ? 12 : 16;
     const cardH = Math.min(
-      isFeed ? 122 : 148,
+      isFeed ? 150 : 148,
       Math.floor((listAvailH - gap * (features.length - 1)) / features.length),
     );
     const compact = cardH < 102;
