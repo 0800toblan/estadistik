@@ -139,7 +139,8 @@ describe("constantes de flyers", () => {
       etiqueta: 18,
       pie: 40,
     });
-    expect(PROMO_FEATURES.length).toBeGreaterThanOrEqual(5);
+    expect(PROMO_FEATURES).toHaveLength(6);
+    expect(PROMO_FEATURES.some((f) => f.id === "tv")).toBe(false);
     expect(DEFAULT_PROMO_FEATURES).toHaveLength(4);
   });
 });
@@ -264,6 +265,15 @@ describe("defaultsTextoFlyer y nombreArchivoFlyer", () => {
     expect(promo.subtitulo.length).toBeLessThanOrEqual(FLYER_TEXT_LIMITS.subtitulo);
     expect(promo.etiqueta.length).toBeLessThanOrEqual(FLYER_TEXT_LIMITS.etiqueta);
     expect(promo.pie.length).toBeLessThanOrEqual(FLYER_TEXT_LIMITS.pie);
+
+    const promoIdentidad = defaultsTextoFlyer({
+      tipo: "promo_identidad",
+      ligaNombre: "Liga Bonaerense",
+    });
+    expect(promoIdentidad.titulo).toBe("ESTADISTIK");
+    expect(promoIdentidad.subtitulo).toBe("DATOS EN VIVO. CADA PARTIDO. CADA JUGADA.");
+    expect(promoIdentidad.etiqueta).toBe("LIVE // TELEMETRY");
+    expect(promoIdentidad.titulo.length).toBeLessThanOrEqual(FLYER_TEXT_LIMITS.titulo);
 
     const vivoDef = defaultsTextoFlyer({
       tipo: "en_vivo",

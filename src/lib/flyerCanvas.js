@@ -1570,6 +1570,325 @@ function drawPromoBody(ctx, x, y, w, bottomLimit, isFeed, { promoFeatures = [], 
   );
 }
 
+function drawCrosshair(ctx, cx, cy, arm = 9, color = PALETTE.FAINT) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - arm, cy);
+  ctx.lineTo(cx + arm, cy);
+  ctx.moveTo(cx, cy - arm);
+  ctx.lineTo(cx, cy + arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
+const SHORT_PILL_LABELS = {
+  en_vivo: "EN VIVO",
+  estadisticas: "ESTADÍSTICAS",
+  mvp: "MVP",
+  posiciones: "POSICIONES",
+  copa: "COPA",
+  equipos: "EQUIPOS",
+};
+
+function drawPromoIdentidadPoster(ctx, w, h, isFeed, { textos, promoFeatures = [], qrUrl }) {
+  const padX = 76;
+  const contentW = w - padX * 2;
+
+  // Fondo asfalto + grilla arquitectónica + cruces técnicas
+  drawBackground(ctx, w, h);
+
+  // Resplandores adicionales centrados en wordmark y cesto
+  const topGlow = ctx.createRadialGradient(w / 2, h * 0.28, 10, w / 2, h * 0.28, w * 0.65);
+  topGlow.addColorStop(0, "rgba(204, 255, 0, 0.1)");
+  topGlow.addColorStop(1, "rgba(11, 12, 14, 0)");
+  ctx.fillStyle = topGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  const basketCenterY = isFeed ? h * 0.52 : h * 0.5;
+  const goldGlow = ctx.createRadialGradient(
+    w / 2,
+    basketCenterY,
+    10,
+    w / 2,
+    basketCenterY,
+    w * 0.48,
+  );
+  goldGlow.addColorStop(0, "rgba(227, 166, 62, 0.1)");
+  goldGlow.addColorStop(1, "rgba(11, 12, 14, 0)");
+  ctx.fillStyle = goldGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  [
+    [54, 62],
+    [w - 54, 62],
+    [54, h * 0.45],
+    [w - 54, h * 0.45],
+    [54, h - 54],
+    [w - 54, h - 54],
+    [w / 2, h - 54],
+  ].forEach(([cx, cy]) => drawCrosshair(ctx, cx, cy, 10, PALETTE.FAINT));
+
+  // Cabecera técnica minimalista
+  const headerY = isFeed ? 56 : 74;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 20px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.TEXT;
+  const brandTxt = "ESTADISTIK // KORFBALL";
+  ctx.fillText(brandTxt, padX, headerY);
+  const brandW = ctx.measureText(brandTxt).width;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillRect(padX + brandW + 14, headerY - 6, 12, 12);
+
+  const etiq = String(textos?.etiqueta || "LIVE // TELEMETRY")
+    .trim()
+    .toUpperCase();
+  ctx.textAlign = "right";
+  ctx.font = `700 20px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.MUTED;
+  ctx.fillText(truncateText(ctx, etiq, contentW * 0.45), w - padX, headerY);
+
+  // Bloque QR inferior fijo para calcular el área disponible
+  const qrBoxH = isFeed ? 196 : 236;
+  const qrBoxY = h - (isFeed ? 88 : 108) - qrBoxH;
+
+  // Plano técnico de cancha + cesto de korfball en wireframe dorado detrás del wordmark/tagline
+  const rimX = w / 2;
+  const rimY = isFeed ? 520 : 790;
+  const rimRx = isFeed ? 76 : 92;
+  const rimRy = isFeed ? 24 : 28;
+  const basketH = isFeed ? 68 : 82;
+
+  ctx.save();
+  // Círculos de cancha de fondo
+  ctx.strokeStyle = "rgba(227, 166, 62, 0.16)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(rimX, rimY + basketH * 0.6, isFeed ? 190 : 250, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(227, 166, 62, 0.09)";
+  ctx.beginPath();
+  ctx.arc(rimX, rimY + basketH * 0.6, isFeed ? 280 : 360, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Líneas de zona sutiles
+  ctx.beginPath();
+  ctx.moveTo(padX, rimY + basketH * 0.6);
+  ctx.lineTo(w - padX, rimY + basketH * 0.6);
+  ctx.stroke();
+
+  // Poste vertical doble en wireframe dorado hasta el bloque QR
+  const poleTopY = rimY + basketH - 4;
+  const poleBotY = qrBoxY - 8;
+  const poleHalf = 10;
+  ctx.strokeStyle = "rgba(227, 166, 62, 0.65)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rimX - poleHalf, poleTopY);
+  ctx.lineTo(rimX - poleHalf, poleBotY);
+  ctx.moveTo(rimX + poleHalf, poleTopY);
+  ctx.lineTo(rimX + poleHalf, poleBotY);
+  ctx.stroke();
+
+  // Brillo interior del poste
+  ctx.strokeStyle = "rgba(227, 166, 62, 0.2)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(rimX, poleTopY);
+  ctx.lineTo(rimX, poleBotY);
+  ctx.stroke();
+
+  // Base de encastre del cesto
+  ctx.strokeStyle = PALETTE.GOLD;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(rimX, poleTopY, 22, 9, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Cesto cilíndrico en wireframe (5 anillos elípticos + laterales)
+  for (let i = 0; i < 5; i += 1) {
+    const ryPos = rimY + (basketH / 4) * i;
+    ctx.strokeStyle = i === 0 || i === 4 ? PALETTE.GOLD : "rgba(227, 166, 62, 0.72)";
+    ctx.lineWidth = i === 0 ? 2.5 : 1.75;
+    ctx.beginPath();
+    ctx.ellipse(rimX, ryPos, rimRx, rimRy, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(227, 166, 62, 0.75)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(rimX - rimRx, rimY);
+  ctx.lineTo(rimX - rimRx, rimY + basketH);
+  ctx.moveTo(rimX + rimRx, rimY);
+  ctx.lineTo(rimX + rimRx, rimY + basketH);
+  ctx.stroke();
+  ctx.restore();
+
+  // Wordmark cinético gigante con ecos en contorno flúor
+  const wordmark = String(textos?.titulo || "ESTADISTIK")
+    .trim()
+    .toUpperCase();
+  const wordSize = fitFontSize(
+    ctx,
+    wordmark,
+    contentW,
+    isFeed ? 156 : 186,
+    72,
+    (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
+  );
+  const wordY = isFeed ? 275 : 405;
+  const echoStep = isFeed ? 24 : 30;
+  const echoes = [
+    { dy: -echoStep * 3, alpha: 0.14 },
+    { dy: -echoStep * 2, alpha: 0.26 },
+    { dy: -echoStep * 1, alpha: 0.44 },
+    { dy: echoStep * 1, alpha: 0.44 },
+    { dy: echoStep * 2, alpha: 0.26 },
+    { dy: echoStep * 3, alpha: 0.14 },
+  ];
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `900 ${wordSize}px ${FONT_DISPLAY}`;
+
+  echoes.forEach(({ dy, alpha }) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = PALETTE.FLUOR;
+    ctx.lineWidth = 2;
+    ctx.strokeText(wordmark, w / 2, wordY + dy);
+    ctx.restore();
+  });
+
+  // Fondo sutil tras el wordmark sólido para máxima lectura
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.fillText(wordmark, w / 2, wordY);
+
+  // Tagline principal bicolor (primera frase en dorado + resto en blanco)
+  const tagline = String(textos?.subtitulo || "DATOS EN VIVO. CADA PARTIDO. CADA JUGADA.")
+    .trim()
+    .toUpperCase();
+  const dotIdx = tagline.indexOf(".");
+  const firstPart = dotIdx !== -1 ? tagline.slice(0, dotIdx + 1) : "";
+  const restPart = dotIdx !== -1 ? tagline.slice(dotIdx + 1).trim() : tagline;
+
+  const tagY = isFeed ? qrBoxY - 126 : qrBoxY - 178;
+  const tagSize = fitFontSize(
+    ctx,
+    tagline,
+    contentW,
+    isFeed ? 34 : 40,
+    20,
+    (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
+  );
+  ctx.font = `900 ${tagSize}px ${FONT_DISPLAY}`;
+  ctx.textBaseline = "middle";
+
+  if (firstPart && restPart) {
+    const gapTxt = " ";
+    const wFirst = ctx.measureText(firstPart).width;
+    const wGap = ctx.measureText(gapTxt).width;
+    const wRest = ctx.measureText(restPart).width;
+    const startX = w / 2 - (wFirst + wGap + wRest) / 2;
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = PALETTE.GOLD;
+    ctx.fillText(firstPart, startX, tagY);
+    ctx.fillStyle = PALETTE.TEXT;
+    ctx.fillText(restPart, startX + wFirst + wGap, tagY);
+  } else {
+    ctx.textAlign = "center";
+    ctx.fillStyle = PALETTE.TEXT;
+    ctx.fillText(truncateText(ctx, tagline, contentW), w / 2, tagY);
+  }
+
+  // 3 píldoras minimalistas de telemetría
+  const pillSource =
+    promoFeatures.length > 0
+      ? promoFeatures.slice(0, 3).map((f) => SHORT_PILL_LABELS[f.id] || f.titulo)
+      : ["EN VIVO", "ESTADÍSTICAS", "MVP"];
+  const pillsY = tagY + (isFeed ? 52 : 66);
+  const pillH = isFeed ? 44 : 50;
+  const pillGap = 14;
+  ctx.font = `700 ${isFeed ? 17 : 19}px ${FONT_MONO}`;
+  const pillObjs = pillSource.map((label, idx) => {
+    const padPill = idx === 0 ? 52 : 40;
+    const pw = Math.min(contentW * 0.4, ctx.measureText(label).width + padPill);
+    return { label, pw, hasDot: idx === 0 };
+  });
+  const totalPillsW =
+    pillObjs.reduce((acc, p) => acc + p.pw, 0) + pillGap * Math.max(0, pillObjs.length - 1);
+  let curPillX = w / 2 - totalPillsW / 2;
+
+  pillObjs.forEach((p) => {
+    ctx.fillStyle = "rgba(17, 19, 23, 0.92)";
+    ctx.fillRect(curPillX, pillsY - pillH / 2, p.pw, pillH);
+    ctx.strokeStyle = p.hasDot ? PALETTE.FLUOR : PALETTE.GRID;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(curPillX, pillsY - pillH / 2, p.pw, pillH);
+
+    if (p.hasDot) {
+      ctx.fillStyle = PALETTE.FLUOR;
+      ctx.fillRect(curPillX + 16, pillsY - 5, 10, 10);
+      ctx.fillStyle = PALETTE.TEXT;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.label, curPillX + 36, pillsY + 1);
+    } else {
+      ctx.fillStyle = PALETTE.TEXT;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.label, curPillX + p.pw / 2, pillsY + 1);
+    }
+    curPillX += p.pw + pillGap;
+  });
+
+  // Tarjeta inferior con QR y borde flúor
+  ctx.fillStyle = PALETTE.SURFACE;
+  ctx.fillRect(padX, qrBoxY, contentW, qrBoxH);
+  ctx.strokeStyle = PALETTE.FLUOR;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(padX, qrBoxY, contentW, qrBoxH);
+
+  const qrPad = isFeed ? 22 : 28;
+  const qrSize = qrBoxH - qrPad * 2;
+  drawQrMatrix(ctx, qrUrl, padX + qrPad, qrBoxY + qrPad, qrSize);
+
+  const infoX = padX + qrPad + qrSize + 28;
+  const infoW = contentW - (qrSize + qrPad * 2 + 44);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  ctx.font = `900 ${isFeed ? 34 : 40}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.fillText(truncateText(ctx, "ESCANEÁ Y ENTRÁ A LA APP", infoW), infoX, qrBoxY + qrBoxH * 0.38);
+
+  const hostTxt = qrUrl.replace(/^https?:\/\//i, "").toUpperCase();
+  ctx.font = `800 ${isFeed ? 21 : 24}px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillText(truncateText(ctx, hostTxt, infoW), infoX, qrBoxY + qrBoxH * 0.65);
+
+  // Pie discreto debajo de la tarjeta QR
+  const pie = String(textos?.pie || "")
+    .trim()
+    .toUpperCase();
+  if (pie) {
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.fillStyle = PALETTE.MUTED;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(truncateText(ctx, pie, contentW - 140), padX, qrBoxY + qrBoxH + 20);
+  }
+  ctx.font = `800 17px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.fillText("ESTADISTIK", w - padX, qrBoxY + qrBoxH + 20);
+}
+
 export function renderFlyerToCanvas(canvas, config) {
   if (!canvas || !config) return;
   const formatInfo = FLYER_FORMATS[config.formato] || FLYER_FORMATS.stories;
@@ -1584,6 +1903,11 @@ export function renderFlyerToCanvas(canvas, config) {
   const padX = 76;
   const contentW = w - padX * 2;
   const qrUrl = config.qrUrl || urlPublicaApp() || APP_PUBLIC_URL;
+
+  if (config.tipo === "promo_identidad") {
+    drawPromoIdentidadPoster(ctx, w, h, isFeed, { ...config, qrUrl });
+    return;
+  }
 
   drawBackground(ctx, w, h);
   const bodyTop = drawHeader(ctx, w, padX, isFeed, config.textos);

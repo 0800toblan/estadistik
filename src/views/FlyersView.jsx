@@ -272,6 +272,7 @@ export default function FlyersView({
   const [matchdayModo, setMatchdayModo] = useState("jornada"); // "jornada" | "cruces"
   const [enVivoMatchId, setEnVivoMatchId] = useState("");
   const [promoIds, setPromoIds] = useState(DEFAULT_PROMO_FEATURES);
+  const [promoIdentidad, setPromoIdentidad] = useState(false);
 
   const [overrides, setOverrides] = useState(EMPTY_OVERRIDES);
   const [exportando, setExportando] = useState(false);
@@ -337,7 +338,12 @@ export default function FlyersView({
   );
 
   const esModoCruces = tipo === "matchday" && matchdayModo === "cruces";
-  const tipoParaDefaults = esModoCruces ? "matchday_cruce" : tipo;
+  const esPromoIdentidad = tipo === "promo" && promoIdentidad;
+  const tipoParaDefaults = esModoCruces
+    ? "matchday_cruce"
+    : esPromoIdentidad
+      ? "promo_identidad"
+      : tipo;
   const primerCruce = matchdayData?.partidos?.[0] || null;
 
   const textosDefault = useMemo(
@@ -392,7 +398,7 @@ export default function FlyersView({
 
   const renderConfig = useMemo(
     () => ({
-      tipo,
+      tipo: esPromoIdentidad ? "promo_identidad" : tipo,
       formato,
       textos,
       tops,
@@ -404,6 +410,7 @@ export default function FlyersView({
       qrUrl,
     }),
     [
+      esPromoIdentidad,
       tipo,
       formato,
       textos,
@@ -469,7 +476,7 @@ export default function FlyersView({
       if (document.fonts?.ready) await document.fonts.ready;
       renderFlyerToCanvas(canvasRef.current, renderConfig);
       const archivo = nombreArchivoFlyer({
-        tipo,
+        tipo: esPromoIdentidad ? "promo_identidad" : tipo,
         formato,
         ligaNombre: liga?.nombre,
         etiqueta: textos.etiqueta,
@@ -519,7 +526,7 @@ export default function FlyersView({
       renderFlyerToCanvas(canvasRef.current, renderConfig);
       const blob = await exportarFlyerBlob(canvasRef.current);
       const archivo = nombreArchivoFlyer({
-        tipo,
+        tipo: esPromoIdentidad ? "promo_identidad" : tipo,
         formato,
         ligaNombre: liga?.nombre,
         etiqueta: textos.etiqueta,
@@ -979,6 +986,29 @@ export default function FlyersView({
                     );
                   })}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromoIdentidad((v) => !v);
+                    setOverrides(EMPTY_OVERRIDES);
+                  }}
+                  className="font-mono-tech mt-1 flex min-h-12 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                  style={{
+                    background: promoIdentidad ? FLUOR : ELEVATED,
+                    color: promoIdentidad ? ON_FLUOR : TEXT,
+                    border: `1px solid ${promoIdentidad ? FLUOR : GOLD}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <span className="flex items-center gap-2 text-xs font-extrabold tracking-[0.05em] uppercase">
+                    <Sparkles size={15} />
+                    <span>IDENTIDAD ESTADISTIK // MANIFIESTO</span>
+                  </span>
+                  <span className="text-[10px] font-extrabold uppercase">
+                    {promoIdentidad ? "ACTIVO" : "PRESENTACIÓN"}
+                  </span>
+                </button>
               </div>
             )}
           </div>

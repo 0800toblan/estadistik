@@ -135,11 +135,6 @@ export const PROMO_FEATURES = [
     titulo: "EQUIPOS Y PLANTELES",
     detalle: "Nóminas, dorsales e historial de cada equipo",
   },
-  {
-    id: "tv",
-    titulo: "MODO TV / PROYECTOR",
-    detalle: "Tablero listo para proyectar en cancha",
-  },
 ];
 
 export const DEFAULT_PROMO_FEATURES = ["en_vivo", "estadisticas", "mvp", "posiciones"];
@@ -663,6 +658,15 @@ export function defaultsTextoFlyer({
       titulo: "PARTIDO EN VIVO",
       subtitulo: sub || ligaUpper,
       etiqueta: enVivoData?.etiqueta || "EN VIVO",
+      pie: ligaUpper,
+    });
+  }
+
+  if (tipo === "promo_identidad") {
+    return limit({
+      titulo: "ESTADISTIK",
+      subtitulo: "DATOS EN VIVO. CADA PARTIDO. CADA JUGADA.",
+      etiqueta: "LIVE // TELEMETRY",
       pie: ligaUpper,
     });
   }
