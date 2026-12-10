@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Terminal, ShieldAlert, KeyRound, X, Check, LogOut } from "lucide-react";
 import App from "./App";
 import { useAuth } from "./lib/useAuth";
@@ -52,11 +52,24 @@ export default function Root() {
     if (err) setError(loginError(err));
   };
 
-  const copyUid = () => {
-    if (!session?.user?.id) return;
-    navigator.clipboard?.writeText(session.user.id);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const copyUid = async () => {
+    if (!session?.user?.id || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(session.user.id);
+      setCopiedId(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      // Ignorar si el navegador bloquea acceso al portapapeles
+    }
   };
 
   return (

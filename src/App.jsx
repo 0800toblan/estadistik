@@ -88,6 +88,8 @@ export default function App({
   const openPrivacy = useCallback(() => setPrivacyReviewOpen(true), []);
   const closePrivacy = useCallback(() => setPrivacyReviewOpen(false), []);
 
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const viewHistoryRef = useRef([]);
 
   const buildViewUrl = (target) => {
@@ -100,27 +102,27 @@ export default function App({
 
   // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
   const setView = useCallback((nextViewOrUpdater) => {
-    _setView((prev) => {
-      const next =
-        typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
+    const prev = viewRef.current;
+    const next =
+      typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
 
-      if (!sameView(prev, next)) {
-        viewHistoryRef.current = pushViewHistory(viewHistoryRef.current, prev, next);
-        window.history.pushState({ view: next }, "", buildViewUrl(next));
-      }
-      return next;
-    });
+    if (!sameView(prev, next)) {
+      viewHistoryRef.current = pushViewHistory(viewHistoryRef.current, prev, next);
+      window.history.pushState({ view: next }, "", buildViewUrl(next));
+    }
+    viewRef.current = next;
+    _setView(next);
   }, []);
 
   const goBack = useCallback((fallback = { name: "home" }) => {
-    _setView((prev) => {
-      const { target, nextStack } = popViewHistory(viewHistoryRef.current, fallback);
-      viewHistoryRef.current = nextStack;
-      if (!sameView(prev, target)) {
-        window.history.pushState({ view: target }, "", buildViewUrl(target));
-      }
-      return target;
-    });
+    const prev = viewRef.current;
+    const { target, nextStack } = popViewHistory(viewHistoryRef.current, fallback);
+    viewHistoryRef.current = nextStack;
+    if (!sameView(prev, target)) {
+      window.history.pushState({ view: target }, "", buildViewUrl(target));
+    }
+    viewRef.current = target;
+    _setView(target);
   }, []);
 
   // Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
@@ -147,11 +149,26 @@ export default function App({
   // isAdmin: true únicamente para toblanqui@outlook.com
   const isAdmin = canEdit && isSuperAdmin(userEmail);
 
+  const dbRef = useRef(db);
+  dbRef.current = db;
   const pendingRef = useRef(null);
   const inFlightRef = useRef(null);
+  const realtimeOpsDuringFlushRef = useRef([]);
   const timerRef = useRef(null);
+  const savedTimerRef = useRef(null);
   const savingRef = useRef(false);
   const syncedRef = useRef(null);
+  const mountedRef = useRef(true);
+  const prevAuthRef = useRef({ canEdit, userId });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,8 +182,9 @@ export default function App({
         }
         syncedRef.current = raw;
         const migrated = migrate(raw);
+        dbRef.current = migrated;
         setDb(migrated);
-        setLigaId(migrated.leagues[0].id);
+        setLigaId(migrated.leagues[0]?.id ?? null);
         setStatus("ready");
       } catch (e) {
         if (cancelled) return;
@@ -202,6 +220,7 @@ export default function App({
     savingRef.current = true;
     inFlightRef.current = data;
     pendingRef.current = null;
+    realtimeOpsDuringFlushRef.current = [];
     let ok = false,
       lastErr = null,
       recuperado = false;
@@ -209,7 +228,25 @@ export default function App({
       for (let attempt = 0; attempt < 3 && !ok; attempt++) {
         try {
           await saveDiff(syncedRef.current, data);
-          syncedRef.current = data;
+          let nextSynced = data;
+          for (const op of realtimeOpsDuringFlushRef.current) {
+            if (op.type === "match") {
+              nextSynced = { ...nextSynced, matches: patchFila(nextSynced.matches, op.row) };
+            } else if (op.type === "stat") {
+              nextSynced = { ...nextSynced, stats: upsertFila(nextSynced.stats, op.row) };
+            } else if (op.type === "removeStat") {
+              nextSynced = {
+                ...nextSynced,
+                stats: nextSynced.stats.filter((s) => s.id !== op.statId),
+              };
+            } else if (op.type === "clearMatchStats") {
+              nextSynced = {
+                ...nextSynced,
+                stats: nextSynced.stats.filter((s) => s.partido_id !== op.matchId),
+              };
+            }
+          }
+          syncedRef.current = nextSynced;
           ok = true;
         } catch (e) {
           lastErr = e;
@@ -237,7 +274,9 @@ export default function App({
     } finally {
       savingRef.current = false;
       inFlightRef.current = null;
+      realtimeOpsDuringFlushRef.current = [];
     }
+    if (!mountedRef.current) return;
     if (recuperado) {
       // Lo que quedara pendiente se armó sobre el estado rechazado: se descarta
       // con el cambio que no se pudo guardar para no reintentarlo en loop.
@@ -257,7 +296,10 @@ export default function App({
       setSaveState("pending");
     } else {
       setSaveState("saved");
-      setTimeout(() => setSaveState((st) => (st === "saved" ? "idle" : st)), 2500);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setSaveState((st) => (st === "saved" ? "idle" : st));
+      }, 2500);
     }
   }, [recargarDesdeServidor]);
 
@@ -288,11 +330,30 @@ export default function App({
   }, [flush]);
 
   useEffect(() => {
+    const prevAuth = prevAuthRef.current;
+    const cambioUsuario = prevAuth.userId && prevAuth.userId !== userId;
+    const cerroEdicion = prevAuth.canEdit && !canEdit;
+    prevAuthRef.current = { canEdit, userId };
+
+    if (cambioUsuario || cerroEdicion) {
+      pendingRef.current = null;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setSaveState("idle");
+      setSaveError("");
+      return;
+    }
+
     if (canEdit && pendingRef.current !== null && !savingRef.current) flush();
-  }, [canEdit, flush]);
+  }, [canEdit, userId, flush]);
 
   const syncMatchRow = useCallback((row) => {
     if (!row?.id) return;
+    if (savingRef.current) {
+      realtimeOpsDuringFlushRef.current.push({ type: "match", row });
+    }
     if (syncedRef.current) {
       syncedRef.current = {
         ...syncedRef.current,
@@ -305,11 +366,18 @@ export default function App({
         matches: patchFila(pendingRef.current.matches, row),
       };
     }
-    setDb((prev) => ({ ...prev, matches: patchFila(prev.matches, row) }));
+    setDb((prev) => {
+      const next = { ...prev, matches: patchFila(prev.matches, row) };
+      dbRef.current = next;
+      return next;
+    });
   }, []);
 
   const syncStatRow = useCallback((row) => {
     if (!row?.id) return;
+    if (savingRef.current) {
+      realtimeOpsDuringFlushRef.current.push({ type: "stat", row });
+    }
     const prevSynced = syncedRef.current?.stats || [];
     const sucia =
       esFilaSucia(row.id, prevSynced, pendingRef.current?.stats) ||
@@ -324,11 +392,18 @@ export default function App({
         stats: upsertFila(pendingRef.current.stats, row),
       };
     }
-    setDb((prev) => ({ ...prev, stats: upsertFila(prev.stats, row) }));
+    setDb((prev) => {
+      const next = { ...prev, stats: upsertFila(prev.stats, row) };
+      dbRef.current = next;
+      return next;
+    });
   }, []);
 
   const removeStatRow = useCallback((statId) => {
     if (!statId) return;
+    if (savingRef.current) {
+      realtimeOpsDuringFlushRef.current.push({ type: "removeStat", statId });
+    }
     const prevSynced = syncedRef.current?.stats || [];
     const sucia =
       esFilaSucia(statId, prevSynced, pendingRef.current?.stats) ||
@@ -344,11 +419,18 @@ export default function App({
         stats: filterList(pendingRef.current.stats),
       };
     }
-    setDb((prev) => ({ ...prev, stats: filterList(prev.stats) }));
+    setDb((prev) => {
+      const next = { ...prev, stats: filterList(prev.stats) };
+      dbRef.current = next;
+      return next;
+    });
   }, []);
 
   const clearMatchStats = useCallback((matchId) => {
     if (!matchId) return;
+    if (savingRef.current) {
+      realtimeOpsDuringFlushRef.current.push({ type: "clearMatchStats", matchId });
+    }
     const filterList = (list) => list.filter((s) => s.partido_id !== matchId);
     if (syncedRef.current) {
       syncedRef.current = { ...syncedRef.current, stats: filterList(syncedRef.current.stats) };
@@ -359,7 +441,11 @@ export default function App({
         stats: filterList(pendingRef.current.stats),
       };
     }
-    setDb((prev) => ({ ...prev, stats: filterList(prev.stats) }));
+    setDb((prev) => {
+      const next = { ...prev, stats: filterList(prev.stats) };
+      dbRef.current = next;
+      return next;
+    });
   }, []);
 
   const commit = useCallback(
@@ -368,39 +454,17 @@ export default function App({
         setToast("Ingresá como organizador o planillero para editar.");
         return;
       }
-      setDb((prev) => {
-        const next = typeof updater === "function" ? updater(prev) : updater;
-        pendingRef.current = next;
-        setSaveState("pending");
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(flush, SAVE_DELAY);
-        return next;
-      });
+      const prev = dbRef.current;
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      dbRef.current = next;
+      pendingRef.current = next;
+      setDb(next);
+      setSaveState("pending");
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(flush, SAVE_DELAY);
     },
     [flush, canEdit],
   );
-
-  useEffect(() => {
-    const flushOnLeave = () => {
-      if (pendingRef.current !== null && !savingRef.current) {
-        if (timerRef.current) {
-          clearTimeout(timerRef.current);
-          timerRef.current = null;
-        }
-        flush();
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flushOnLeave();
-    };
-    window.addEventListener("pagehide", flushOnLeave);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", flushOnLeave);
-      document.removeEventListener("visibilitychange", onVisibility);
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [flush]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 3500);
@@ -491,7 +555,7 @@ export default function App({
       Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
 
   const handleGenerateCupMatches = (lockedSlots) => {
-    if (!isLigaOrganizer) return;
+    if (!isLigaOrganizer || !liga) return;
 
     const hoy = fechaISOLocal();
     const aCrear = (existentes) =>
@@ -536,7 +600,7 @@ export default function App({
     goBack,
     setToast,
     liga,
-    ligaId: liga.id,
+    ligaId: liga?.id ?? null,
     canEdit,
     isAdmin,
     isLigaOrganizer,
@@ -554,6 +618,7 @@ export default function App({
         syncMatchRow={syncMatchRow}
         syncStatRow={syncStatRow}
         removeStatRow={removeStatRow}
+        clearMatchStats={clearMatchStats}
       />
     );
   }

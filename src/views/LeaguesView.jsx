@@ -43,13 +43,18 @@ export default function LeaguesView({
 
   useEffect(() => {
     if (!isAdmin) return;
+    let cancelado = false;
     supabase.functions
       .invoke("manage-organizers", { body: { action: "list" } })
       .then(({ data }) => {
-        if (data?.organizers) {
+        if (!cancelado && data?.organizers) {
           setCuentas(data.organizers.filter((o) => !isSuperAdmin(o.email)));
         }
-      });
+      })
+      .catch(() => {});
+    return () => {
+      cancelado = true;
+    };
   }, [isAdmin]);
 
   const crear = () => {
@@ -70,7 +75,14 @@ export default function LeaguesView({
   const asignarOrganizador = async (targetLigaId, targetUserId) => {
     if (!isAdmin) return;
     if (targetUserId) {
-      await supabase.from("organizers").update({ rol: "organizador" }).eq("user_id", targetUserId);
+      const { error, data } = await supabase
+        .from("organizers")
+        .upsert({ user_id: targetUserId, rol: "organizador" }, { onConflict: "user_id" })
+        .select("user_id, rol");
+      if (error || !data || data.length === 0) {
+        setToast(error?.message || "No se pudo actualizar el rol del organizador.");
+        return;
+      }
     }
     commit((prev) => ({
       ...prev,
@@ -113,8 +125,10 @@ export default function LeaguesView({
         ),
       };
     });
-    const queda = db.leagues.find((l) => l.id !== liga.id);
-    if (queda) setLigaId(queda.id);
+    if (liga.id === ligaId) {
+      const queda = db.leagues.find((l) => l.id !== liga.id);
+      if (queda) setLigaId(queda.id);
+    }
     setDeleteTarget(null);
   };
 

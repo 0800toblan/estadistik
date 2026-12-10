@@ -237,8 +237,7 @@ const CourtBoard = memo(function CourtBoard({
 
   const disponiblesPicker = useMemo(() => {
     if (!picker) return [];
-    const mismos = resto.filter((x) => !x.p.sexo || x.p.sexo === picker.sexo);
-    return mismos.length > 0 ? mismos : resto;
+    return resto.filter((x) => !x.p.sexo || x.p.sexo === picker.sexo);
   }, [picker, resto]);
 
   return (

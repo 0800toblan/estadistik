@@ -84,4 +84,29 @@ describe("createWakeLockController", () => {
 
     await stop();
   });
+
+  it("evita fugas ante llamadas concurrentes a requestLock", async () => {
+    let resolver;
+    const sentinel = {
+      release: vi.fn().mockResolvedValue(undefined),
+      addEventListener: vi.fn(),
+    };
+    const request = vi.fn().mockImplementation(
+      () =>
+        new Promise((res) => {
+          resolver = res;
+        }),
+    );
+    const ctrl = createWakeLockController({
+      nav: { wakeLock: { request } },
+      doc: { visibilityState: "visible", addEventListener: vi.fn(), removeEventListener: vi.fn() },
+      onActiveChange: vi.fn(),
+    });
+
+    const p1 = ctrl.requestLock();
+    const p2 = ctrl.requestLock();
+    expect(request).toHaveBeenCalledTimes(1);
+    resolver(sentinel);
+    await expect(Promise.all([p1, p2])).resolves.toEqual([true, true]);
+  });
 });

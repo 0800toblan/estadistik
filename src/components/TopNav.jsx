@@ -224,7 +224,7 @@ export default function TopNav({
             </span>
           </button>
           <select
-            value={liga.id}
+            value={liga?.id || ""}
             onChange={(e) => {
               setLigaId(e.target.value);
               setView({ name: "home" });
@@ -567,7 +567,7 @@ export default function TopNav({
           <select
             id="menu-liga"
             className="menu-select font-mono-tech"
-            value={liga.id}
+            value={liga?.id || ""}
             onChange={(e) => {
               setLigaId(e.target.value);
               go("home");

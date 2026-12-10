@@ -90,12 +90,15 @@ export default function FixtureGeneratorView({
 
   const [jornadasAbiertas, setJornadasAbiertas] = useState({ 1: true });
 
+  const equiposKey = equiposLiga.map((t) => t.id).join(",");
+
   useEffect(() => {
     setSelectedIds(equiposLiga.map((t) => t.id));
     setOrdenManual(null);
     setEdiciones({});
     setJornadasAbiertas({ 1: true });
-  }, [ligaId, equiposLiga]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ligaId, equiposKey]);
 
   const toggleEquipo = (id) => {
     setOrdenManual(null);
@@ -240,7 +243,7 @@ export default function FixtureGeneratorView({
       matches: [...prev.matches, ...nuevosMatches],
     }));
 
-    setToast(`${nuevosMatches.length} partidos creados en ${liga.nombre}.`);
+    setToast(`${nuevosMatches.length} partidos creados en ${liga?.nombre || "la liga"}.`);
     setView({ name: "matches" });
   };
 
@@ -248,7 +251,7 @@ export default function FixtureGeneratorView({
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <BackBar
         onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
-        title={`Generador de Fixture · ${liga.nombre}`}
+        title={`Generador de Fixture · ${liga?.nombre || "Liga"}`}
         right={
           <span
             className="font-mono-tech tabular-nums"

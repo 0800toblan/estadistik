@@ -278,9 +278,13 @@ export default function MatchView({
     }
     const { data: statsRows } = await supabase.from("stats").select("*").eq("partido_id", matchId);
     if (Array.isArray(statsRows)) {
-      statsRows.forEach((row) => syncStatRow?.(row));
+      if (statsRows.length === 0) {
+        clearMatchStats?.(matchId);
+      } else {
+        statsRows.forEach((row) => syncStatRow?.(row));
+      }
     }
-  }, [matchId, syncMatchRow, syncStatRow]);
+  }, [matchId, syncMatchRow, syncStatRow, clearMatchStats]);
 
   useEffect(() => {
     if (!matchId || typeof supabase?.channel !== "function") return;
@@ -320,12 +324,16 @@ export default function MatchView({
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "match_events",
           filter: `partido_id=eq.${matchId}`,
         },
         (payload) => {
+          if (payload?.eventType === "DELETE" && payload?.old?.id) {
+            setEventos((prev) => prev.filter((e) => e.id !== payload.old.id));
+            return;
+          }
           const nuevo = payload?.new;
           if (!nuevo?.id) return;
           setEventos((prev) => (prev.some((e) => e.id === nuevo.id) ? prev : [nuevo, ...prev]));
@@ -952,12 +960,19 @@ export default function MatchView({
     }));
   };
 
-  const entrar = (jugadorId, saleId, zonaDestino = null, contarCambio = false) => {
+  const entrar = (
+    jugadorId,
+    saleId,
+    zonaDestino = null,
+    contarCambio = false,
+    saleRefId = null,
+  ) => {
     if (finalized) return;
 
     if (saleId || contarCambio) {
       const entraP = db.players.find((x) => x.id === jugadorId);
-      const saleP = saleId ? db.players.find((x) => x.id === saleId) : null;
+      const refSaleId = saleId || saleRefId;
+      const saleP = refSaleId ? db.players.find((x) => x.id === refSaleId) : null;
       if (entraP) {
         registrarEvento({
           jugadorId: entraP.id,
@@ -1135,15 +1150,26 @@ export default function MatchView({
     }
     commit((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              estado: "en_curso",
-              periodo_estado: m.periodo_estado === "finalizado" ? "pausado" : m.periodo_estado,
-            }
-          : m,
-      ),
+      matches: prev.matches.map((m) => {
+        if (m.id !== matchId) return m;
+        const etapaReabierta = m.periodo === 2 ? "SECOND_HALF" : "FIRST_HALF";
+        const guardadoEtapas = m.timer_etapas_restante?.[etapaReabierta];
+        const jugadoEnPeriodo = Math.max(
+          0,
+          (m.reloj_segundos || 0) - (m.periodo_base_segundos || 0),
+        );
+        const restanteReabierto =
+          typeof guardadoEtapas === "number" && guardadoEtapas > 0
+            ? guardadoEtapas
+            : Math.max(0, SEGUNDOS_POR_TIEMPO - jugadoEnPeriodo);
+        return {
+          ...m,
+          estado: "en_curso",
+          periodo_estado: m.periodo_estado === "finalizado" ? "pausado" : m.periodo_estado,
+          timer_etapa: m.timer_etapa === "FIN" ? etapaReabierta : m.timer_etapa,
+          timer_restante_seg: m.timer_restante_seg === 0 ? restanteReabierto : m.timer_restante_seg,
+        };
+      }),
     }));
   };
 
@@ -2753,7 +2779,7 @@ export default function MatchView({
                         key={st.id}
                         type="button"
                         disabled={timerBusy}
-                        onClick={() => cambiarEtapaTimer(st.id)}
+                        onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
                         className="font-mono-tech"
                         style={{
                           minHeight: 36,
@@ -2919,9 +2945,9 @@ export default function MatchView({
                 </div>
                 {planillerosLista.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                    {planillerosLista.map((nombre) => (
+                    {planillerosLista.map((nombre, idx) => (
                       <span
-                        key={nombre}
+                        key={`${nombre}-${idx}`}
                         className="font-mono-tech"
                         style={{
                           display: "inline-flex",
@@ -2936,7 +2962,7 @@ export default function MatchView({
                         {nombre}
                         <button
                           type="button"
-                          onClick={() => quitarPlanillero(nombre)}
+                          onClick={() => quitarPlanillero(idx)}
                           style={{
                             background: "transparent",
                             border: "none",
@@ -3286,7 +3312,7 @@ function LiveTeamPanel({
 
   const confirmarIngresoCambio = (jugadorEntraId) => {
     if (!cambioPendiente) return;
-    entrar(jugadorEntraId, null, cambioPendiente.zona, true);
+    entrar(jugadorEntraId, null, cambioPendiente.zona, true, cambioPendiente.sale?.id || null);
     setSelId(jugadorEntraId);
     setCambioPendiente(null);
   };

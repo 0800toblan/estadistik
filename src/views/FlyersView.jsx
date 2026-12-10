@@ -927,7 +927,7 @@ export default function FlyersView({
                   </p>
                 ) : (
                   <select
-                    value={enVivoMatchId}
+                    value={enVivoMatchId || enVivoData.partidosEnCurso[0]?.id || ""}
                     onChange={(e) => {
                       setEnVivoMatchId(e.target.value);
                       setOverrides(EMPTY_OVERRIDES);

@@ -87,7 +87,15 @@ const DEFAULTS = {
   rojas: 0,
 };
 const pick = (row, cols) => Object.fromEntries(cols.map((c) => [c, row[c] ?? DEFAULTS[c] ?? null]));
-const same = (a, b) => !!b && Object.keys(a).every((k) => a[k] === b[k]);
+const mismoValor = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => mismoValor(a[k], b[k]));
+};
+const same = (a, b) => !!b && Object.keys(a).every((k) => mismoValor(a[k], b[k]));
 
 // Carga todo en la misma forma que usaba la app: { leagues, teams, players, matches, stats }
 // Supabase corta cada respuesta en 1000 filas, así que se lee por páginas hasta traer todo.
@@ -142,6 +150,39 @@ export async function saveDiff(prev, next) {
       }
       if (nuevas.length > 0) {
         const { error } = await supabase.from(t).insert(nuevas);
+        if (error) {
+          // Si un intento previo insertó la liga pero falló una tabla hija,
+          // el reintento recibe 23505 (clave duplicada): actualizamos por id.
+          if (error.code === "23505") {
+            for (const row of nuevas) {
+              const { error: upErr } = await supabase.from(t).update(row).eq("id", row.id);
+              if (upErr) throw upErr;
+            }
+          } else {
+            throw error;
+          }
+        }
+      }
+      continue;
+    }
+
+    // En partidos existentes enviamos solo las columnas que cambiaron para
+    // no pisar campos del reloj en vivo administrados por timer_command RPC.
+    if (t === "matches") {
+      const editados = changed.filter((r) => old.has(r.id));
+      const nuevos = changed.filter((r) => !old.has(r.id));
+      for (const row of editados) {
+        const prevRow = old.get(row.id);
+        const patch = Object.fromEntries(
+          Object.entries(row).filter(([k, v]) => !mismoValor(v, prevRow[k])),
+        );
+        if (Object.keys(patch).length > 0) {
+          const { error } = await supabase.from(t).update(patch).eq("id", row.id);
+          if (error) throw error;
+        }
+      }
+      for (let i = 0; i < nuevos.length; i += 500) {
+        const { error } = await supabase.from(t).upsert(nuevos.slice(i, i + 500));
         if (error) throw error;
       }
       continue;
