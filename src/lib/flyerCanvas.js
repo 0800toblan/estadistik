@@ -1270,18 +1270,15 @@ function drawEnVivoBody(ctx, x, y, w, bottomLimit, isFeed, { enVivoData }) {
     false,
   );
 
-  // Separador central de show con barra proporcional de dominio + emblema VS / EMPATE
+  // Separador central uniforme en verde flúor + emblema VS / EMPATE
   const clashY = arenaY + teamZoneH;
   const totalPts = scoreA + scoreB;
-  const ratioA = totalPts > 0 ? Math.max(0.15, Math.min(0.85, scoreA / totalPts)) : 0.5;
   const barX = x + 28;
   const barW = w - 56;
   const barY = clashY + clashH / 2 - 4;
 
-  ctx.fillStyle = PALETTE.TEAM_A;
-  ctx.fillRect(barX, barY, Math.round(barW * ratioA), 8);
-  ctx.fillStyle = PALETTE.TEAM_B;
-  ctx.fillRect(barX + Math.round(barW * ratioA), barY, barW - Math.round(barW * ratioA), 8);
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillRect(barX, barY, barW, 8);
 
   const centerBadgeText = empate && totalPts > 0 ? "EMPATE" : "VS";
   const centerBadgeW = centerBadgeText === "EMPATE" ? 176 : 124;
