@@ -279,6 +279,14 @@
       "dependencies": ["feat-034"],
       "status": "done",
       "evidence": "Reproducido con datos mock de 8 stats por jugador: a 320 px la fila medía 596 px y el botón CAMBIO quedaba en x=616 (fuera de pantalla). Después del cambio la fila mide 262 px a 320 y 332 px a 390, con el último botón dentro del viewport y el `scrollWidth` del documento igual al ancho; a 1440 se mantiene en una sola línea. `./init.sh` pasa (formato, lint sin errores, 91 tests y build)."
+    },
+    {
+      "id": "feat-036",
+      "name": "Generador de flyers (Tops, MVP, Matchday)",
+      "description": "Nueva vista y módulo puro para armar flyers descargables en PNG (Stories 1080x1920 y Feed 1080x1350) con estética Estadistik (Oscuro Asfalto + Flúor + Dorado) y textos editables, cubriendo plantillas de Tops estadísticos, MVP de jornada/partido y Matchday. Accesible desde la pestaña Flyers y desde Inicio.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "Rama feature/generador-flyers (sin PR, por pedido del usuario). Nuevos src/lib/flyers.js (10 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js (renderizado Canvas 2D 1080x1920 y 1080x1350 para Tops, MVP y Matchday) y src/views/FlyersView.jsx. Integrado como pestaña en TopNav.jsx, banda FLYER STUDIO + FlipLink [05] FLYERS en HomeView.jsx y acceso rápido en StatsView.jsx. Probado en Chrome headless sobre vite preview con datos mock: Home 1440x900 (scrollWidth 1425<=1440) y 390x844 (scrollWidth 390<=390), FlyersView 1440x900 y 390x844 sin errores de consola y PNGs renderizados para Tops, MVP y Matchday. format:check OK, lint 0 errores, 136 tests OK, build OK."
     }
   ]
 }

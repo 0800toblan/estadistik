@@ -5,9 +5,9 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-05
-**Tarea activa:** feat-035 terminada en su rama; feat-034 (pantalla completa) en PR #55
-**Rama:** `fix/fila-jugador-responsive`
+**Última actualización (Last Updated):** 2026-12-10
+**Tarea activa:** feat-036 implementada en rama local (sin PR, por pedido del usuario)
+**Rama:** `feature/generador-flyers`
 
 ### Hecho (What's Done)
 
@@ -90,10 +90,17 @@ El backlog completo está en `feature_list.json`.
   ancho de la pantalla y el botón CAMBIO quedaba fuera. Ahora los contenedores pueden achicarse (`min-width: 0`) y
   el resumen de stats envuelve en varias líneas; el encabezado del panel también envuelve en pantallas angostas.
   Medido a 320, 390 y 1440 px: el último botón queda siempre dentro del viewport.
+- Generador de flyers PNG (feat-036, hecha en rama local `feature/generador-flyers`, sin PR): lógica pura en
+  `src/lib/flyers.js` (10 tests en `src/lib/flyers.test.js`), renderizador Canvas 2D en `src/lib/flyerCanvas.js`
+  (Stories `1080×1920` y Feed `1080×1350`) para plantillas Tops, MVP y Matchday con textos editables y descarga/compartir
+  PNG. Vista `FlyersView.jsx` integrada como pestaña en `TopNav.jsx`, banda `FLYER STUDIO` + `[05] FLYERS` en
+  `HomeView.jsx` y acceso rápido en `StatsView.jsx`. Verificado en Chrome headless a `1440×900` y `390×844` sin
+  desborde horizontal ni errores de consola.
 
 ### Próximo (What's Next)
 
-1. Cuando el usuario lo pida: abrir la PR de feat-034 (`feature/planilla-pantalla-completa` hacia `main`).
+1. Revisar en local los mockups de integración de Flyers (`Inicio` vs pestaña en `TopNav`) y definir si se abre PR de
+   `feature/generador-flyers` hacia `main`.
 2. Etapa siguiente de la planilla: cancha horizontal con defensa/ataque mostrando solo el equipo seleccionado.
 3. Configuración diferida, cuando el usuario la retome: **feat-032** (Auth de Supabase: MFA y contraseñas) y
    **feat-033** (secrets de Dependabot para el preview de Vercel).

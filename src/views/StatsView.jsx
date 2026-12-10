@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Download } from "lucide-react";
+import { Download, Sparkles } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
@@ -359,6 +359,13 @@ export default function StatsView({
           style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}
         >
           <Download size={15} /> EXPORTAR PARTIDO POR PARTIDO
+        </button>
+        <button
+          type="button"
+          onClick={() => setView({ name: "flyers", preset: "tops" })}
+          style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}
+        >
+          <Sparkles size={15} /> GENERAR FLYER
         </button>
       </div>
 

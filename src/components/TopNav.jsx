@@ -18,6 +18,7 @@ import {
   FileText,
   Sun,
   Moon,
+  Sparkles,
 } from "lucide-react";
 import {
   INK,
@@ -56,6 +57,7 @@ export default function TopNav({
     { name: "matches", label: "Partidos", icon: ListChecks },
     { name: "teams", label: "Equipos", icon: Users },
     { name: "stats", label: "Estadísticas", icon: BarChart3 },
+    { name: "flyers", label: "Flyers", icon: Sparkles },
     { name: "standings", label: "Posiciones", icon: Trophy },
     { name: "tournament", label: "Copa", icon: GitBranch },
     { name: "leagues", label: "Ligas", icon: Shield },
@@ -73,6 +75,7 @@ export default function TopNav({
     match: "EN VIVO",
     teams: "EQUIPOS",
     stats: "ESTADÍSTICAS",
+    flyers: "FLYERS",
     standings: "POSICIONES",
     leagues: "LIGAS",
     users: "USUARIOS",
@@ -180,7 +183,7 @@ export default function TopNav({
       >
         <div
           style={{
-            maxWidth: 1160,
+            maxWidth: 1280,
             margin: "0 auto",
             display: "flex",
             alignItems: "center",
@@ -261,7 +264,7 @@ export default function TopNav({
                     alignItems: "center",
                     gap: 6,
                     flexShrink: 0,
-                    padding: "8px 11px",
+                    padding: "8px 9px",
                     fontSize: 12,
                     fontWeight: active ? 800 : 500,
                     textTransform: "uppercase",
