@@ -17,6 +17,7 @@ import MatchView from "./views/MatchView";
 import StandingsView from "./views/StandingsView";
 import TeamsView from "./views/TeamsView";
 import StatsView from "./views/StatsView";
+import FlyersView from "./views/FlyersView";
 import FixtureGeneratorView from "./views/FixtureGeneratorView";
 import LeaguesView from "./views/LeaguesView";
 import UsersAdminView from "./views/UsersAdminView";
@@ -609,6 +610,17 @@ export default function App({
             efectividad={efectividad}
           />
         )}
+        {view.name === "flyers" &&
+          (canEdit ? (
+            <FlyersView {...ctx} initialPreset={view.preset || "tops"} />
+          ) : (
+            <HomeView
+              {...ctx}
+              user={ctx.canEdit}
+              onOpenLogin={onLogin}
+              onOpenAdmin={() => setView({ name: "users" })}
+            />
+          ))}
         {view.name === "standings" && (
           <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />
         )}

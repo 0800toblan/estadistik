@@ -279,6 +279,14 @@
       "dependencies": ["feat-034"],
       "status": "done",
       "evidence": "Reproducido con datos mock de 8 stats por jugador: a 320 px la fila medía 596 px y el botón CAMBIO quedaba en x=616 (fuera de pantalla). Después del cambio la fila mide 262 px a 320 y 332 px a 390, con el último botón dentro del viewport y el `scrollWidth` del documento igual al ancho; a 1440 se mantiene en una sola línea. `./init.sh` pasa (formato, lint sin errores, 91 tests y build)."
+    },
+    {
+      "id": "feat-036",
+      "name": "Generador de flyers (Tops, MVP, Matchday, En vivo, Promo App + Identidad)",
+      "description": "Vista Flyers (solo usuarios habilitados canEdit) y motor Canvas 2D + QR ISO/IEC 18004 puro para exportar flyers PNG (Stories 1080x1920 con QR y Feed 1080x1350) con textos editables con límite de caracteres y guiados por jornadas/partidos sin fechas: Tops (sin sexo, Top 3 ampliado, Top Valoración con positivas destacadas), MVP (por jornada o último partido finalizado sin reabiertos), Matchday (jornada completa o cruces individuales lado a lado), En vivo (arena protagonista con divisor flúor) y Promo App (grilla 2 cols en Feed + modo Identidad ESTADISTIK Manifiesto Telemetría).",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "Rama feature/generador-flyers hacia main. Nuevos src/lib/qrCode.js (4 tests en src/lib/qrCode.test.js), src/lib/flyers.js (11 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js y src/views/FlyersView.jsx. Acceso habilitado solo con canEdit en TopNav.jsx, HomeView.jsx, StatsView.jsx y App.jsx. Verificado en Chrome headless sobre vite preview (anonHasFlyers=false, authHasFlyers=true, 3 cruces lado a lado sin overflow en 390x844, 0 errores de consola), probado en local por el usuario y CI checks en verde (format:check OK, lint 0 errores / 14 warnings preexistentes, 141 tests OK, build OK)."
     }
   ]
 }

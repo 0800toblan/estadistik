@@ -5,9 +5,9 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-05
-**Tarea activa:** feat-035 terminada en su rama; feat-034 (pantalla completa) en PR #55
-**Rama:** `fix/fila-jugador-responsive`
+**Última actualización (Last Updated):** 2026-12-10
+**Tarea activa:** feat-036 lista para revisión en PR desde `feature/generador-flyers`
+**Rama:** `feature/generador-flyers`
 
 ### Hecho (What's Done)
 
@@ -90,10 +90,18 @@ El backlog completo está en `feature_list.json`.
   ancho de la pantalla y el botón CAMBIO quedaba fuera. Ahora los contenedores pueden achicarse (`min-width: 0`) y
   el resumen de stats envuelve en varias líneas; el encabezado del panel también envuelve en pantallas angostas.
   Medido a 320, 390 y 1440 px: el último botón queda siempre dentro del viewport.
+- Generador de flyers PNG (feat-036, hecha en `feature/generador-flyers`): acceso restringido a usuarios habilitados
+  (`canEdit`) en `TopNav.jsx`, `HomeView.jsx`, `StatsView.jsx` y `App.jsx`. Generador QR puro ISO/IEC 18004 en
+  `src/lib/qrCode.js` (4 tests), lógica pura en `src/lib/flyers.js` (11 tests, guiado por jornadas y partidos sin
+  fechas, límites de caracteres), Canvas 2D en `src/lib/flyerCanvas.js` (QR en 9:16 y siempre en Promo App, footer
+  limpio, Tops sin sexo con Top 3 ampliado y Top Valoración con positivas destacadas, MVP por partido solo finalizados,
+  Matchday completo y por cruce lado a lado con empate neutro `#C8CCD4` y dorado `#E3A63E`, En vivo con arena
+  protagonista y divisor flúor, Promo App con grilla 2 columnas en Feed para 5–6 ítems y modo Identidad ESTADISTIK
+  Manifiesto Telemetría). Verificado en local por el usuario, en Chrome headless y con CI checks en verde (141 tests).
 
 ### Próximo (What's Next)
 
-1. Cuando el usuario lo pida: abrir la PR de feat-034 (`feature/planilla-pantalla-completa` hacia `main`).
+1. Mergear la PR de `feature/generador-flyers` hacia `main` cuando pasen los checks de GitHub Actions.
 2. Etapa siguiente de la planilla: cancha horizontal con defensa/ataque mostrando solo el equipo seleccionado.
 3. Configuración diferida, cuando el usuario la retome: **feat-032** (Auth de Supabase: MFA y contraseñas) y
    **feat-033** (secrets de Dependabot para el preview de Vercel).
