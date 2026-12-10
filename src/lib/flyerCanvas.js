@@ -13,10 +13,11 @@ const PALETTE = {
   ON_FLUOR: "#0B0C0E",
   GOLD: "#E3A63E",
   TEXT: "#F4F4F6",
+  DRAW: "#C8CCD4",
   MUTED: "#8E939E",
   FAINT: "#5C6270",
   TEAM_A: "#38BDF8",
-  TEAM_B: "#F472B6",
+  TEAM_B: "#E3A63E",
   DANGER: "#FF4D4D",
 };
 
@@ -753,7 +754,7 @@ function estadoBadgePartido(p) {
     return { label: "EN VIVO", color: PALETTE.FLUOR, bg: "rgba(204,255,0,0.14)" };
   if (p.estado === "finalizado") {
     return p.resultado?.empate
-      ? { label: "EMPATE", color: PALETTE.GOLD, bg: "rgba(227,166,62,0.14)" }
+      ? { label: "EMPATE", color: PALETTE.DRAW, bg: "rgba(200,204,212,0.12)" }
       : { label: "FINAL", color: PALETTE.TEXT, bg: PALETTE.BG };
   }
   return { label: "PRÓXIMO", color: PALETTE.FLUOR, bg: "rgba(204,255,0,0.08)" };
@@ -806,16 +807,16 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
     const cardGlow = ctx.createLinearGradient(x, cardY, x + w, cardY);
     cardGlow.addColorStop(0, "rgba(56, 189, 248, 0.08)");
     cardGlow.addColorStop(0.5, "rgba(22, 25, 31, 0)");
-    cardGlow.addColorStop(1, "rgba(244, 114, 182, 0.08)");
+    cardGlow.addColorStop(1, "rgba(227, 166, 62, 0.08)");
     ctx.fillStyle = cardGlow;
     ctx.fillRect(x, cardY, w, cardH);
 
-    ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : "#323743";
+    ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : "#323743";
     ctx.lineWidth = isLive ? 3 : 2;
     ctx.strokeRect(x, cardY, w, cardH);
 
     // Barra lateral más gruesa
-    ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+    ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.FLUOR;
     ctx.fillRect(x, cardY, 8, cardH);
 
     // Meta superior (solo partido, hora, etapa y lugar — SIN fechas)
@@ -854,14 +855,14 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
     if (res.jugado) {
       ctx.fillStyle = PALETTE.BG;
       ctx.fillRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
-      ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+      ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.FLUOR;
       ctx.lineWidth = 2;
       ctx.strokeRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = `900 ${compact ? 36 : 44}px ${FONT_DISPLAY}`;
-      ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
+      ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.TEXT;
       ctx.fillText(`${res.golesA} - ${res.golesB}`, x + w / 2, centerY + 1);
     } else {
       ctx.fillStyle = PALETTE.FLUOR;
@@ -890,7 +891,7 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
     ctx.font = `900 ${sizeA}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = winA ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
+    ctx.fillStyle = winA ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.TEXT;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(truncateText(ctx, nameA, teamMaxW), x + metaPadX, centerY);
@@ -904,7 +905,7 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
     ctx.font = `900 ${sizeB}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = winB ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
+    ctx.fillStyle = winB ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.TEXT;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.fillText(truncateText(ctx, nameB, teamMaxW), x + w - metaPadX, centerY);
@@ -1019,13 +1020,13 @@ function drawMatchCruceBody(ctx, x, y, w, bottomLimit, isFeed, { matchCruce }) {
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
     ctx.font = `900 ${nameSize}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = isWinner ? PALETTE.FLUOR : PALETTE.TEXT;
+    ctx.fillStyle = isWinner ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.TEXT;
     ctx.textBaseline = "middle";
     ctx.fillText(truncateText(ctx, upperName, innerW), innerX, topY + teamCardH * 0.58);
 
     if (res.jugado) {
       ctx.font = `900 ${isFeed ? 92 : 112}px ${FONT_DISPLAY}`;
-      ctx.fillStyle = isWinner ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
+      ctx.fillStyle = isWinner ? PALETTE.FLUOR : res.empate ? PALETTE.DRAW : PALETTE.TEXT;
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       ctx.fillText(String(scoreVal), x + w - 34, topY + teamCardH / 2);
@@ -1052,12 +1053,12 @@ function drawMatchCruceBody(ctx, x, y, w, bottomLimit, isFeed, { matchCruce }) {
   ctx.fillStyle = res.jugado ? PALETTE.BG : PALETTE.FLUOR;
   ctx.fillRect(boxX, centerY, boxW, centerH);
   if (res.jugado) {
-    ctx.strokeStyle = res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+    ctx.strokeStyle = res.empate ? PALETTE.DRAW : PALETTE.FLUOR;
     ctx.lineWidth = 3;
     ctx.strokeRect(boxX, centerY, boxW, centerH);
   }
   ctx.font = `900 ${res.jugado ? 52 : 44}px ${FONT_DISPLAY}`;
-  ctx.fillStyle = res.jugado ? (res.empate ? PALETTE.GOLD : PALETTE.FLUOR) : PALETTE.ON_FLUOR;
+  ctx.fillStyle = res.jugado ? (res.empate ? PALETTE.DRAW : PALETTE.FLUOR) : PALETTE.ON_FLUOR;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(centerText, x + w / 2, centerY + centerH / 2 + 2);
