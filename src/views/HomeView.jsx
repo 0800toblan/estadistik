@@ -632,67 +632,71 @@ export default function HomeView({
         </div>
       ) : null}
 
-      {/* ACCESO RÁPIDO A FLYER STUDIO EN INICIO */}
-      <section
-        aria-label="Estudio de Flyers"
-        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-        style={{
-          border: `1px solid ${ACCENT_LINE}`,
-          background: SURFACE,
-        }}
-      >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Sparkles size={14} color={ACCENT_TEXT} />
-            <span
-              className="font-mono-tech text-[11px] font-extrabold tracking-[0.1em] uppercase"
-              style={{ color: ACCENT_TEXT }}
-            >
-              FLYER STUDIO // PNG 9:16 · 4:5
-            </span>
+      {/* ACCESO RÁPIDO A FLYER STUDIO EN INICIO (SOLO USUARIOS HABILITADOS) */}
+      {canEdit && (
+        <section
+          aria-label="Estudio de Flyers"
+          className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+          style={{
+            border: `1px solid ${ACCENT_LINE}`,
+            background: SURFACE,
+          }}
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Sparkles size={14} color={ACCENT_TEXT} />
+              <span
+                className="font-mono-tech text-[11px] font-extrabold tracking-[0.1em] uppercase"
+                style={{ color: ACCENT_TEXT }}
+              >
+                FLYER STUDIO // PNG 9:16 · 4:5
+              </span>
+            </div>
+            <p className="font-display mt-1 text-lg font-black tracking-tight uppercase">
+              ARMÁ TU FLYER DE LA FECHA
+            </p>
           </div>
-          <p className="font-display mt-1 text-lg font-black tracking-tight uppercase">
-            ARMÁ TU FLYER DE LA FECHA
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { preset: "tops", label: "TOPS" },
-            { preset: "mvp", label: "MVP" },
-            { preset: "matchday", label: "MATCHDAY" },
-          ].map((item) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { preset: "tops", label: "TOPS" },
+              { preset: "mvp", label: "MVP" },
+              { preset: "matchday", label: "MATCHDAY" },
+              { preset: "en_vivo", label: "EN VIVO" },
+              { preset: "promo", label: "PROMO" },
+            ].map((item) => (
+              <button
+                key={item.preset}
+                type="button"
+                onClick={() => setView({ name: "flyers", preset: item.preset })}
+                className="font-mono-tech min-h-11 px-3.5 text-xs font-extrabold tracking-[0.06em] uppercase"
+                style={{
+                  background: ELEVATED,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                  cursor: "pointer",
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
             <button
-              key={item.preset}
               type="button"
-              onClick={() => setView({ name: "flyers", preset: item.preset })}
-              className="font-mono-tech min-h-11 px-3.5 text-xs font-extrabold tracking-[0.06em] uppercase"
+              onClick={() => setView({ name: "flyers", preset: "tops" })}
+              className="font-mono-tech inline-flex min-h-11 items-center gap-1.5 px-4 text-xs font-extrabold tracking-[0.06em] uppercase"
               style={{
-                background: ELEVATED,
-                color: TEXT,
-                border: `1px solid ${LINE}`,
+                background: FLUOR,
+                color: ON_FLUOR,
+                border: `1px solid ${FLUOR}`,
                 cursor: "pointer",
               }}
             >
-              {item.label}
+              <span>ABRIR</span>
+              <ChevronRight size={14} />
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => setView({ name: "flyers", preset: "tops" })}
-            className="font-mono-tech inline-flex min-h-11 items-center gap-1.5 px-4 text-xs font-extrabold tracking-[0.06em] uppercase"
-            style={{
-              background: FLUOR,
-              color: ON_FLUOR,
-              border: `1px solid ${FLUOR}`,
-              cursor: "pointer",
-            }}
-          >
-            <span>ABRIR</span>
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {/* MENÚ DE ACCESOS CINÉTICOS FLIPLINK (ANCHO COMPLETO, ALINEADO A LA IZQUIERDA) */}
       <nav
@@ -713,7 +717,9 @@ export default function HomeView({
           count={equiposLiga.length}
           onClick={() => setView({ name: "teams" })}
         />
-        <FlipLink num="05" label="FLYERS" onClick={() => setView({ name: "flyers" })} />
+        {canEdit && (
+          <FlipLink num="05" label="FLYERS" onClick={() => setView({ name: "flyers" })} />
+        )}
       </nav>
 
       {/* PIE DE PÁGINA */}

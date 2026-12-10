@@ -36,6 +36,7 @@ export default function StatsView({
   matchScore,
   readStat,
   efectividad,
+  canEdit = false,
 }) {
   const [teamFilter, setTeamFilter] = useState("todos");
   const [playerFilter, setPlayerFilter] = useState("todos");
@@ -360,13 +361,15 @@ export default function StatsView({
         >
           <Download size={15} /> EXPORTAR PARTIDO POR PARTIDO
         </button>
-        <button
-          type="button"
-          onClick={() => setView({ name: "flyers", preset: "tops" })}
-          style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}
-        >
-          <Sparkles size={15} /> GENERAR FLYER
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setView({ name: "flyers", preset: "tops" })}
+            style={{ ...btnGhost, display: "flex", alignItems: "center", gap: 6 }}
+          >
+            <Sparkles size={15} /> GENERAR FLYER
+          </button>
+        )}
       </div>
 
       {mvpsJornada.length > 0 && (

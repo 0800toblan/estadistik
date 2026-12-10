@@ -1,11 +1,36 @@
-// Lógica pura para generar datos de flyers (Tops, MVP y Matchday)
+// Lógica pura para generar datos de flyers (Tops, MVP, Matchday, En vivo y Promo App)
 // sin dependencias de DOM ni React.
 
-import { SEXO } from "./constants";
-import { fmtFecha, verNombre } from "./formatters";
+import { verNombre } from "./formatters";
 import { efectividad, matchScore, matchesOf, readStat, teamName } from "./helpers";
 import { agruparJornadas, resultadoPartido } from "./jornadas";
 import { calcularValoracion, mvpsDeLaJornadaPorGenero, mvpsDelPartidoPorGenero } from "./mvp";
+
+export const APP_PUBLIC_URL = "https://estadistik.vercel.app";
+
+export function urlPublicaApp(pathHash = "") {
+  let base = APP_PUBLIC_URL;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    const origin = window.location.origin;
+    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      base = origin;
+    }
+  }
+  const cleanHash = String(pathHash || "").replace(/^\/+/, "");
+  return cleanHash ? `${base}/${cleanHash}` : base;
+}
+
+export const FLYER_TEXT_LIMITS = {
+  titulo: 28,
+  subtitulo: 48,
+  etiqueta: 18,
+  pie: 40,
+};
+
+export function recortarTextoFlyer(texto, maxLen) {
+  const s = String(texto ?? "");
+  return maxLen > 0 && s.length > maxLen ? s.slice(0, maxLen) : s;
+}
 
 export const FLYER_FORMATS = {
   stories: {
@@ -36,13 +61,25 @@ export const FLYER_TEMPLATES = {
     id: "mvp",
     label: "MVP",
     badge: "MVP",
-    descripcion: "Jugador y jugadora más valiosos de la jornada o de un partido",
+    descripcion: "Jugador y jugadora más valiosos de la jornada o de un partido finalizado",
   },
   matchday: {
     id: "matchday",
     label: "Matchday",
     badge: "MATCHDAY",
-    descripcion: "Cruces, horarios, sede y resultados de la jornada",
+    descripcion: "Cruces, horarios y sede de la jornada completa o por cruce individual",
+  },
+  en_vivo: {
+    id: "en_vivo",
+    label: "En vivo",
+    badge: "EN VIVO",
+    descripcion: "Marcador en vivo, período actual y figuras del partido en curso",
+  },
+  promo: {
+    id: "promo",
+    label: "Promo App",
+    badge: "PROMO APP",
+    descripcion: "Flyer promocional de Estadistik con QR directo a la pantalla de inicio",
   },
 };
 
@@ -67,40 +104,83 @@ export const TOP_CATEGORIES = {
   valoracion: { key: "valoracion", label: "Valoración MVP", titulo: "TOP VALORACIÓN", unit: "VAL" },
 };
 
-const SEX_TAG = {
-  varon: SEXO.varon.sim,
-  mujer: SEXO.mujer.sim,
-};
+export const PROMO_FEATURES = [
+  {
+    id: "en_vivo",
+    titulo: "PARTIDOS EN VIVO",
+    detalle: "Marcador, reloj neto y minuto a minuto al instante",
+  },
+  {
+    id: "estadisticas",
+    titulo: "ESTADÍSTICAS COMPLETAS",
+    detalle: "Goles, tiros, efectividad, asistencias, rebotes y recuperaciones",
+  },
+  {
+    id: "mvp",
+    titulo: "RANKING MVP",
+    detalle: "Valoración automática varón y mujer por partido y jornada",
+  },
+  {
+    id: "posiciones",
+    titulo: "TABLA DE POSICIONES",
+    detalle: "Posiciones, diferencia de gol y puntos actualizados",
+  },
+  {
+    id: "copa",
+    titulo: "FIXTURE Y COPA",
+    detalle: "Calendario por jornadas, cruces y cuadro de playoffs",
+  },
+  {
+    id: "equipos",
+    titulo: "EQUIPOS Y PLANTELES",
+    detalle: "Nóminas, dorsales e historial de cada equipo",
+  },
+  {
+    id: "tv",
+    titulo: "MODO TV / PROYECTOR",
+    detalle: "Tablero listo para proyectar en cancha",
+  },
+];
 
-function matchesDeAlcance(db, ligaId, { jornada = "todas", incluirEnCurso = false } = {}) {
-  const partidosLiga = matchesOf(db, ligaId);
-  const validos = partidosLiga.filter(
-    (m) => m.estado === "finalizado" || (incluirEnCurso && m.estado === "en_curso"),
+export const DEFAULT_PROMO_FEATURES = ["en_vivo", "estadisticas", "mvp", "posiciones"];
+
+// Orden estable del torneo por jornada y posición dentro de cada jornada,
+// evitando depender de fechas modificadas por reapertura de planillas.
+export function partidosOrdenadosPorJornada(db, ligaId) {
+  if (!db || !ligaId) return [];
+  const jornadas = agruparJornadas(matchesOf(db, ligaId));
+  const lista = [];
+  for (const j of jornadas) {
+    j.partidos.forEach((match, idx) => {
+      lista.push({
+        match,
+        jornadaNumero: j.numero,
+        numeroPartido: idx + 1,
+      });
+    });
+  }
+  return lista;
+}
+
+function matchesFinalizadosDeAlcance(db, ligaId, { jornada = "todas" } = {}) {
+  const ordenados = partidosOrdenadosPorJornada(db, ligaId).filter(
+    ({ match }) => match.estado === "finalizado",
   );
   if (jornada === "todas" || jornada === null || jornada === undefined || jornada === "") {
-    return validos;
+    return ordenados.map((item) => item.match);
   }
   const numero = Number(jornada);
-  const grupo = agruparJornadas(partidosLiga).find((j) => j.numero === numero);
-  if (!grupo) return [];
-  const idsJornada = new Set(grupo.partidos.map((m) => m.id));
-  return validos.filter((m) => idsJornada.has(m.id));
+  return ordenados.filter((item) => item.jornadaNumero === numero).map((item) => item.match);
 }
 
 export function calcularTopEstadisticas(
   db,
   ligaId,
-  {
-    categoria = "puntos",
-    sexo = "todos",
-    jornada = "todas",
-    limite = 5,
-    incluirEnCurso = false,
-  } = {},
+  { categoria = "puntos", sexo = "todos", jornada = "todas", limite = 5 } = {},
 ) {
   if (!db || !ligaId) return [];
   const cat = TOP_CATEGORIES[categoria] || TOP_CATEGORIES.puntos;
-  const partidos = matchesDeAlcance(db, ligaId, { jornada, incluirEnCurso });
+  const partidos = matchesFinalizadosDeAlcance(db, ligaId, { jornada });
   if (partidos.length === 0) return [];
 
   const matchIds = new Set(partidos.map((m) => m.id));
@@ -132,6 +212,7 @@ export function calcularTopEstadisticas(
         amarillas: 0,
         rojas: 0,
         valoracion: 0,
+        positivas: 0,
         tieneActividad: false,
       });
     }
@@ -149,6 +230,7 @@ export function calcularTopEstadisticas(
     agg.amarillas += s.amarillas;
     agg.rojas += s.rojas;
     agg.valoracion += valDetalle.valoracion;
+    agg.positivas += valDetalle.positivas;
     if (valDetalle.tieneActividad) agg.tieneActividad = true;
   }
 
@@ -174,7 +256,10 @@ export function calcularTopEstadisticas(
       if (!agg.tieneActividad) continue;
       valor = agg.valoracion;
       valorTexto = valor > 0 ? `+${valor}` : String(valor);
-      secundario = `${agg.puntos} PTS · ${agg.asistencias} AS · ${agg.rebotes} REB · ${agg.partidos} PJ`;
+      secundario =
+        agg.tiros > 0
+          ? `${Math.round(efPct)}% EF (${agg.puntos}/${agg.tiros}) · ${agg.partidos} PJ`
+          : `${agg.positivas} ACCIONES POS · ${agg.partidos} PJ`;
     } else {
       valor = agg[cat.key] || 0;
       if (valor <= 0) continue;
@@ -192,7 +277,6 @@ export function calcularTopEstadisticas(
 
     candidatos.push({
       player: agg.player,
-      sexoSimbolo: SEX_TAG[agg.player.sexo] || "",
       team: agg.team,
       valor,
       valorTexto,
@@ -205,13 +289,17 @@ export function calcularTopEstadisticas(
         asistencias: agg.asistencias,
         rebotes: agg.rebotes,
         robos: agg.robos,
+        perdidas: agg.perdidas,
+        positivas: agg.positivas,
         valoracion: agg.valoracion,
+        efectividadPct: efPct,
       },
     });
   }
 
   candidatos.sort((a, b) => {
     if (b.valor !== a.valor) return b.valor - a.valor;
+    if (b.stats.valoracion !== a.stats.valoracion) return b.stats.valoracion - a.stats.valoracion;
     if (b.stats.puntos !== a.stats.puntos) return b.stats.puntos - a.stats.puntos;
     if (b.efectividadPct !== a.efectividadPct) return b.efectividadPct - a.efectividadPct;
     if (a.partidos !== b.partidos) return a.partidos - b.partidos;
@@ -234,7 +322,6 @@ export function datosFlyerMvp(
     return {
       modo,
       etiqueta: modo === "partido" ? "MVP PARTIDO" : "MVP JORNADA",
-      fechaTexto: "",
       subtituloSugerido: "",
       marcador: "",
       mvps: [],
@@ -246,18 +333,26 @@ export function datosFlyerMvp(
   const partidosLiga = matchesOf(db, ligaId);
 
   if (modo === "partido") {
-    const jugados = partidosLiga.filter(
-      (m) => m.estado === "finalizado" || m.estado === "en_curso",
+    // Solo partidos finalizados ordenados por jornada: evita mostrar planillas
+    // reabiertas para edición (en_curso) o mezcladas por fechas reajustadas.
+    const finalizados = partidosOrdenadosPorJornada(db, ligaId).filter(
+      ({ match }) => match.estado === "finalizado",
     );
-    const match = matchId
-      ? partidosLiga.find((m) => m.id === matchId) || null
-      : jugados[jugados.length - 1] || partidosLiga[0] || null;
 
-    if (!match) {
+    let elegido = null;
+    if (matchId) {
+      elegido = finalizados.find(({ match }) => match.id === matchId) || null;
+    } else {
+      const conMvp = finalizados.filter(
+        ({ match }) => mvpsDelPartidoPorGenero(db, match.id).length > 0,
+      );
+      elegido = conMvp[conMvp.length - 1] || finalizados[finalizados.length - 1] || null;
+    }
+
+    if (!elegido) {
       return {
         modo: "partido",
         etiqueta: "MVP PARTIDO",
-        fechaTexto: "",
         subtituloSugerido: "",
         marcador: "",
         mvps: [],
@@ -266,25 +361,22 @@ export function datosFlyerMvp(
       };
     }
 
+    const { match, jornadaNumero } = elegido;
     const mvps = mvpsDelPartidoPorGenero(db, match.id);
     const scoreA = matchScore(db, match.id, match.equipo_a_id);
     const scoreB = matchScore(db, match.id, match.equipo_b_id);
     const nameA = teamName(db, match.equipo_a_id);
     const nameB = teamName(db, match.equipo_b_id);
-    const jugado = match.estado === "finalizado" || match.estado === "en_curso";
-    const marcador = jugado ? `${nameA} ${scoreA} - ${scoreB} ${nameB}` : `${nameA} vs ${nameB}`;
-    const fechaTexto = [fmtFecha(match.fecha), match.lugar].filter(Boolean).join(" · ");
-    const etiqueta =
-      Number(match.ronda) > 0 ? `JORNADA ${String(match.ronda).padStart(2, "0")}` : "MVP PARTIDO";
+    const marcador = `${nameA} ${scoreA} - ${scoreB} ${nameB}`;
+    const etiqueta = `JORNADA ${String(jornadaNumero).padStart(2, "0")}`;
 
     return {
       modo: "partido",
       etiqueta,
-      fechaTexto,
-      subtituloSugerido: [marcador, fechaTexto].filter(Boolean).join(" // "),
+      subtituloSugerido: marcador,
       marcador,
       mvps,
-      jornadaNumero: Number(match.ronda) > 0 ? Number(match.ronda) : null,
+      jornadaNumero,
       matchId: match.id,
     };
   }
@@ -302,7 +394,6 @@ export function datosFlyerMvp(
     return {
       modo: "jornada",
       etiqueta: "MVP JORNADA",
-      fechaTexto: "",
       subtituloSugerido: "",
       marcador: "",
       mvps: [],
@@ -313,13 +404,11 @@ export function datosFlyerMvp(
 
   const mvps = mvpsDeLaJornadaPorGenero(db, elegida.partidos);
   const etiqueta = `JORNADA ${String(elegida.numero).padStart(2, "0")}`;
-  const fechaTexto = elegida.fecha ? fmtFecha(elegida.fecha) : "";
 
   return {
     modo: "jornada",
     etiqueta,
-    fechaTexto,
-    subtituloSugerido: [etiqueta, fechaTexto].filter(Boolean).join(" · "),
+    subtituloSugerido: `${etiqueta} · VALORACIÓN`,
     marcador: "",
     mvps,
     jornadaNumero: elegida.numero,
@@ -350,7 +439,6 @@ export function datosFlyerMatchday(db, ligaId, { jornada = null } = {}) {
     return {
       jornadaNumero: null,
       etiqueta: "MATCHDAY",
-      fechaTexto: "",
       lugarPrincipal: "",
       estado: "vacia",
       partidos: [],
@@ -362,7 +450,6 @@ export function datosFlyerMatchday(db, ligaId, { jornada = null } = {}) {
     return {
       jornadaNumero: null,
       etiqueta: "MATCHDAY",
-      fechaTexto: "",
       lugarPrincipal: "",
       estado: "vacia",
       partidos: [],
@@ -384,7 +471,6 @@ export function datosFlyerMatchday(db, ligaId, { jornada = null } = {}) {
     return {
       jornadaNumero: null,
       etiqueta: "MATCHDAY",
-      fechaTexto: "",
       lugarPrincipal: "",
       estado: "vacia",
       partidos: [],
@@ -392,14 +478,15 @@ export function datosFlyerMatchday(db, ligaId, { jornada = null } = {}) {
   }
 
   const getScore = (matchId, teamId) => matchScore(db, matchId, teamId);
-  const partidos = elegida.partidos.map((m) => ({
+  const partidos = elegida.partidos.map((m, idx) => ({
     id: m.id,
+    jornadaNumero: elegida.numero,
+    numeroPartido: idx + 1,
     equipoAId: m.equipo_a_id,
     equipoBId: m.equipo_b_id,
     equipoA: teamName(db, m.equipo_a_id),
     equipoB: teamName(db, m.equipo_b_id),
     hora: m.hora || "",
-    fecha: fmtFecha(m.fecha),
     lugar: m.lugar || "",
     estado: m.estado,
     etapa: m.etapa || "",
@@ -409,10 +496,112 @@ export function datosFlyerMatchday(db, ligaId, { jornada = null } = {}) {
   return {
     jornadaNumero: elegida.numero,
     etiqueta: `JORNADA ${String(elegida.numero).padStart(2, "0")}`,
-    fechaTexto: elegida.fecha ? fmtFecha(elegida.fecha) : "",
     lugarPrincipal: lugarPredominante(elegida.partidos),
     estado: elegida.estado,
     partidos,
+  };
+}
+
+export function datosFlyerEnVivo(db, ligaId, { matchId = null } = {}) {
+  if (!db || !ligaId) {
+    return {
+      match: null,
+      partidosEnCurso: [],
+      jornadaNumero: null,
+      etiqueta: "EN VIVO",
+      equipoA: "",
+      equipoB: "",
+      scoreA: 0,
+      scoreB: 0,
+      periodoTexto: "",
+      lugar: "",
+      hora: "",
+      etapa: "",
+      destacados: [],
+    };
+  }
+
+  const enCurso = partidosOrdenadosPorJornada(db, ligaId).filter(
+    ({ match }) => match.estado === "en_curso",
+  );
+  const partidosEnCurso = enCurso.map(({ match, jornadaNumero }) => ({
+    id: match.id,
+    jornadaNumero,
+    equipoA: teamName(db, match.equipo_a_id),
+    equipoB: teamName(db, match.equipo_b_id),
+  }));
+
+  if (enCurso.length === 0) {
+    return {
+      match: null,
+      partidosEnCurso: [],
+      jornadaNumero: null,
+      etiqueta: "EN VIVO",
+      equipoA: "",
+      equipoB: "",
+      scoreA: 0,
+      scoreB: 0,
+      periodoTexto: "",
+      lugar: "",
+      hora: "",
+      etapa: "",
+      destacados: [],
+    };
+  }
+
+  const elegido =
+    (matchId ? enCurso.find(({ match }) => match.id === matchId) : null) || enCurso[0];
+  const { match, jornadaNumero } = elegido;
+  const equipoA = teamName(db, match.equipo_a_id);
+  const equipoB = teamName(db, match.equipo_b_id);
+  const scoreA = matchScore(db, match.id, match.equipo_a_id);
+  const scoreB = matchScore(db, match.id, match.equipo_b_id);
+
+  let periodoTexto = "EN JUEGO";
+  if (match.periodo === 1 && match.periodo_estado === "finalizado") {
+    periodoTexto = "ENTRETIEMPO";
+  } else if (Number(match.periodo) >= 2) {
+    periodoTexto = "2DO TIEMPO";
+  } else if (Number(match.periodo) === 1) {
+    periodoTexto = "1ER TIEMPO";
+  }
+
+  const playerMap = new Map((db.players || []).map((p) => [p.id, p]));
+  const teamMap = new Map((db.teams || []).map((t) => [t.id, t]));
+  const destacados = (db.stats || [])
+    .filter((st) => st.partido_id === match.id)
+    .map((st) => {
+      const player = playerMap.get(st.jugador_id);
+      if (!player) return null;
+      const detalle = calcularValoracion(st);
+      if (!detalle.tieneActividad) return null;
+      return {
+        player,
+        team: teamMap.get(player.equipo_id) || null,
+        detalle,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => {
+      if (b.detalle.puntos !== a.detalle.puntos) return b.detalle.puntos - a.detalle.puntos;
+      return b.detalle.valoracion - a.detalle.valoracion;
+    })
+    .slice(0, 3);
+
+  return {
+    match,
+    partidosEnCurso,
+    jornadaNumero,
+    etiqueta: `JORNADA ${String(jornadaNumero).padStart(2, "0")}`,
+    equipoA,
+    equipoB,
+    scoreA,
+    scoreB,
+    periodoTexto,
+    lugar: match.lugar || "",
+    hora: match.hora || "",
+    etapa: match.etapa || "",
+    destacados,
   };
 }
 
@@ -424,25 +613,67 @@ export function defaultsTextoFlyer({
   jornada = "todas",
   mvpData = null,
   matchdayData = null,
+  matchCruce = null,
+  enVivoData = null,
 }) {
   const ligaUpper = (ligaNombre || "LIGA DE KORFBALL").toUpperCase();
+  const limit = (t) => ({
+    titulo: recortarTextoFlyer(t.titulo, FLYER_TEXT_LIMITS.titulo),
+    subtitulo: recortarTextoFlyer(t.subtitulo, FLYER_TEXT_LIMITS.subtitulo),
+    etiqueta: recortarTextoFlyer(t.etiqueta, FLYER_TEXT_LIMITS.etiqueta),
+    pie: recortarTextoFlyer(t.pie, FLYER_TEXT_LIMITS.pie),
+  });
 
   if (tipo === "mvp") {
     const esPartido = mvpData?.modo === "partido";
-    const titulo = esPartido ? "MVP DEL PARTIDO" : "MVPs DE LA FECHA";
-    const subtitulo =
-      mvpData?.subtituloSugerido || (esPartido ? ligaUpper : `${ligaUpper} · VALORACIÓN`);
-    const etiqueta = mvpData?.etiqueta || (esPartido ? "MVP PARTIDO" : "MVP JORNADA");
-    return { titulo, subtitulo, etiqueta, pie: ligaUpper };
+    return limit({
+      titulo: esPartido ? "MVP DEL PARTIDO" : "MVPs DE LA JORNADA",
+      subtitulo:
+        mvpData?.subtituloSugerido || (esPartido ? ligaUpper : `${ligaUpper} · VALORACIÓN`),
+      etiqueta: mvpData?.etiqueta || (esPartido ? "MVP PARTIDO" : "MVP JORNADA"),
+      pie: ligaUpper,
+    });
+  }
+
+  if (tipo === "matchday_cruce" && matchCruce) {
+    return limit({
+      titulo: "CRUCE DE LA FECHA",
+      subtitulo: ligaUpper,
+      etiqueta: matchdayData?.etiqueta || "MATCHDAY",
+      pie: ligaUpper,
+    });
   }
 
   if (tipo === "matchday") {
     const etiqueta = matchdayData?.etiqueta || "MATCHDAY";
-    const titulo = "MATCHDAY";
-    const subtitulo =
-      [matchdayData?.fechaTexto, matchdayData?.lugarPrincipal].filter(Boolean).join(" · ") ||
-      ligaUpper;
-    return { titulo, subtitulo, etiqueta, pie: ligaUpper };
+    const sub = [etiqueta, matchdayData?.lugarPrincipal].filter(Boolean).join(" · ") || ligaUpper;
+    return limit({
+      titulo: "MATCHDAY",
+      subtitulo: sub,
+      etiqueta,
+      pie: ligaUpper,
+    });
+  }
+
+  if (tipo === "en_vivo") {
+    const sub = enVivoData?.match
+      ? [enVivoData.periodoTexto, enVivoData.lugar].filter(Boolean).join(" · ")
+      : ligaUpper;
+    return limit({
+      titulo: "PARTIDO EN VIVO",
+      subtitulo: sub || ligaUpper,
+      etiqueta: enVivoData?.etiqueta || "EN VIVO",
+      pie: ligaUpper,
+    });
+  }
+
+  if (tipo === "promo") {
+    return limit({
+      titulo: "SEGUÍ LA LIGA EN VIVO",
+      subtitulo: "TODO EL KORFBALL EN UN SOLO LUGAR",
+      etiqueta: "APP OFICIAL",
+      pie: ligaUpper,
+    });
   }
 
   const cat = TOP_CATEGORIES[categoria] || TOP_CATEGORIES.puntos;
@@ -452,12 +683,12 @@ export function defaultsTextoFlyer({
     jornada !== "todas" && jornada !== null && jornada !== undefined && jornada !== "";
   const etiqueta = esJornada ? `JORNADA ${String(jornada).padStart(2, "0")}` : "TEMPORADA";
 
-  return {
+  return limit({
     titulo: cat.titulo,
     subtitulo: `${ligaUpper} · ${sexoSub}`,
     etiqueta,
-    pie: `${ligaUpper} // ESTADISTIK`,
-  };
+    pie: ligaUpper,
+  });
 }
 
 function slugify(str = "") {
@@ -474,11 +705,13 @@ export function nombreArchivoFlyer({
   formato = "stories",
   ligaNombre = "",
   etiqueta = "",
+  extra = "",
 } = {}) {
   const partes = [
     "estadistik",
     slugify(tipo),
     slugify(etiqueta),
+    slugify(extra),
     slugify(ligaNombre),
     slugify(formato),
   ].filter(Boolean);

@@ -1,7 +1,8 @@
 // Motor de renderizado Canvas 2D para flyers PNG de Estadistik (1080x1920 y 1080x1350).
 
-import { FLYER_FORMATS, TOP_CATEGORIES } from "./flyers";
+import { APP_PUBLIC_URL, FLYER_FORMATS, TOP_CATEGORIES, urlPublicaApp } from "./flyers";
 import { verNombre } from "./formatters";
+import { generarMatrizQR } from "./qrCode";
 
 const PALETTE = {
   BG: "#0B0C0E",
@@ -56,19 +57,18 @@ function drawCornerBrackets(ctx, x, y, w, h, size, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  // Top-left
   ctx.moveTo(x, y + size);
   ctx.lineTo(x, y);
   ctx.lineTo(x + size, y);
-  // Top-right
+
   ctx.moveTo(x + w - size, y);
   ctx.lineTo(x + w, y);
   ctx.lineTo(x + w, y + size);
-  // Bottom-left
+
   ctx.moveTo(x, y + h - size);
   ctx.lineTo(x, y + h);
   ctx.lineTo(x + size, y + h);
-  // Bottom-right
+
   ctx.moveTo(x + w - size, y + h);
   ctx.lineTo(x + w, y + h);
   ctx.lineTo(x + w, y + h - size);
@@ -80,7 +80,6 @@ function drawBackground(ctx, w, h) {
   ctx.fillStyle = PALETTE.BG;
   ctx.fillRect(0, 0, w, h);
 
-  // Resplandor radial flúor suave arriba a la derecha
   const glow = ctx.createRadialGradient(w * 0.9, h * 0.08, 20, w * 0.9, h * 0.08, w * 0.85);
   glow.addColorStop(0, "rgba(204, 255, 0, 0.12)");
   glow.addColorStop(0.5, "rgba(204, 255, 0, 0.03)");
@@ -88,14 +87,12 @@ function drawBackground(ctx, w, h) {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  // Resplandor dorado sutil abajo a la izquierda
   const goldGlow = ctx.createRadialGradient(w * 0.12, h * 0.92, 10, w * 0.12, h * 0.92, w * 0.65);
   goldGlow.addColorStop(0, "rgba(227, 166, 62, 0.07)");
   goldGlow.addColorStop(1, "rgba(11, 12, 14, 0)");
   ctx.fillStyle = goldGlow;
   ctx.fillRect(0, 0, w, h);
 
-  // Grilla técnica
   ctx.save();
   ctx.strokeStyle = PALETTE.GRID;
   ctx.globalAlpha = 0.35;
@@ -113,19 +110,16 @@ function drawBackground(ctx, w, h) {
   ctx.stroke();
   ctx.restore();
 
-  // Barra superior flúor
   ctx.fillStyle = PALETTE.FLUOR;
   ctx.fillRect(0, 0, w, 12);
 
-  // Marcas de registro técnicas
   drawCornerBrackets(ctx, 36, 36, w - 72, h - 72, 20, PALETTE.GRID);
 }
 
 function drawHeader(ctx, w, padX, isFeed, textos) {
-  const topY = isFeed ? 74 : 92;
+  const topY = isFeed ? 72 : 90;
   const contentW = w - padX * 2;
 
-  // Marca izquierda
   ctx.fillStyle = PALETTE.FLUOR;
   ctx.fillRect(padX, topY + 2, 18, 18);
 
@@ -135,7 +129,6 @@ function drawHeader(ctx, w, padX, isFeed, textos) {
   ctx.textAlign = "left";
   ctx.fillText("ESTADISTIK // KORFBALL", padX + 30, topY);
 
-  // Pill de etiqueta a la derecha
   const etiqueta = String(textos?.etiqueta || "")
     .trim()
     .toUpperCase();
@@ -151,12 +144,11 @@ function drawHeader(ctx, w, padX, isFeed, textos) {
     ctx.fillText(truncateText(ctx, etiqueta, tagW - 20), tagX + tagW / 2, topY + 15);
   }
 
-  // Título gigante display
   const titulo = String(textos?.titulo || "ESTADISTIK")
     .trim()
     .toUpperCase();
-  const titleY = topY + (isFeed ? 54 : 68);
-  const maxTitleSize = isFeed ? 84 : 96;
+  const titleY = topY + (isFeed ? 52 : 66);
+  const maxTitleSize = isFeed ? 82 : 94;
   const titleSize = fitFontSize(
     ctx,
     titulo,
@@ -171,7 +163,6 @@ function drawHeader(ctx, w, padX, isFeed, textos) {
   ctx.textBaseline = "top";
   ctx.fillText(truncateText(ctx, titulo, contentW), padX, titleY);
 
-  // Subtítulo técnico
   const subtitulo = String(textos?.subtitulo || "")
     .trim()
     .toUpperCase();
@@ -181,7 +172,7 @@ function drawHeader(ctx, w, padX, isFeed, textos) {
       ctx,
       subtitulo,
       contentW,
-      24,
+      23,
       16,
       (sz) => `700 ${sz}px ${FONT_MONO}`,
     );
@@ -190,17 +181,18 @@ function drawHeader(ctx, w, padX, isFeed, textos) {
     ctx.fillText(truncateText(ctx, subtitulo, contentW), padX, subY);
   }
 
-  const ruleY = subY + (subtitulo ? (isFeed ? 44 : 52) : 18);
+  const ruleY = subY + (subtitulo ? (isFeed ? 42 : 50) : 18);
   ctx.fillStyle = PALETTE.GRID;
   ctx.fillRect(padX, ruleY, contentW, 2);
   ctx.fillStyle = PALETTE.FLUOR;
   ctx.fillRect(padX, ruleY - 1, 112, 4);
 
-  return ruleY + (isFeed ? 26 : 36);
+  return ruleY + (isFeed ? 24 : 32);
 }
 
-function drawFooter(ctx, w, h, padX, isFeed, textos, formatInfo) {
-  const footY = h - (isFeed ? 88 : 104);
+// Footer limpio: sin relación de aspecto ni extensión de archivo
+function drawFooter(ctx, w, h, padX, isFeed, textos) {
+  const footY = h - (isFeed ? 84 : 96);
   const contentW = w - padX * 2;
 
   ctx.fillStyle = PALETTE.GRID;
@@ -209,21 +201,79 @@ function drawFooter(ctx, w, h, padX, isFeed, textos, formatInfo) {
   const pie = String(textos?.pie || "ESTADISTIK")
     .trim()
     .toUpperCase();
-  const badge = `[${formatInfo.short} // PNG]`;
+  const brand = "ESTADISTIK";
 
-  ctx.font = `700 20px ${FONT_MONO}`;
-  const badgeW = ctx.measureText(badge).width;
+  ctx.font = `800 19px ${FONT_MONO}`;
+  const brandW = ctx.measureText(brand).width;
 
   ctx.fillStyle = PALETTE.FLUOR;
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(badge, w - padX, footY + 20);
+  ctx.fillText(brand, w - padX, footY + 20);
 
+  ctx.font = `700 19px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.MUTED;
   ctx.textAlign = "left";
-  ctx.fillText(truncateText(ctx, pie, contentW - badgeW - 24), padX, footY + 20);
+  ctx.fillText(truncateText(ctx, pie, contentW - brandW - 24), padX, footY + 20);
 
-  return footY - (isFeed ? 22 : 28);
+  return footY - (isFeed ? 20 : 24);
+}
+
+function drawQrMatrix(ctx, texto, x, y, boxSize) {
+  const qr = generarMatrizQR(texto);
+  const quiet = 2;
+  const totalModules = qr.size + quiet * 2;
+  const cell = Math.max(2, Math.floor(boxSize / totalModules));
+  const actualSize = cell * totalModules;
+  const offsetX = x + Math.floor((boxSize - actualSize) / 2);
+  const offsetY = y + Math.floor((boxSize - actualSize) / 2);
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(x, y, boxSize, boxSize);
+
+  ctx.fillStyle = PALETTE.ON_FLUOR;
+  for (let r = 0; r < qr.size; r += 1) {
+    for (let c = 0; c < qr.size; c += 1) {
+      if (qr.modules[r][c]) {
+        ctx.fillRect(offsetX + (c + quiet) * cell, offsetY + (r + quiet) * cell, cell, cell);
+      }
+    }
+  }
+}
+
+function drawQrStrip(ctx, x, bottomLimit, w, qrUrl, headline, subline) {
+  const stripH = 166;
+  const stripY = bottomLimit - stripH;
+  const pad = 16;
+  const qrSize = stripH - pad * 2;
+
+  ctx.fillStyle = PALETTE.SURFACE;
+  ctx.fillRect(x, stripY, w, stripH);
+  ctx.strokeStyle = PALETTE.FLUOR;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, stripY, w, stripH);
+
+  drawQrMatrix(ctx, qrUrl, x + pad, stripY + pad, qrSize);
+
+  const textX = x + pad + qrSize + 24;
+  const textW = w - (qrSize + pad * 2 + 36);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `800 17px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillText(truncateText(ctx, headline, textW), textX, stripY + 26);
+
+  ctx.font = `900 30px ${FONT_DISPLAY}`;
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.fillText(truncateText(ctx, subline, textW), textX, stripY + 54);
+
+  const hostLabel = qrUrl.replace(/^https?:\/\//i, "").toUpperCase();
+  ctx.font = `700 18px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.MUTED;
+  ctx.fillText(truncateText(ctx, hostLabel, textW), textX, stripY + stripH - 42);
+
+  return stripY - 22;
 }
 
 function drawEmptyPanel(ctx, x, y, w, h, titulo, detalle) {
@@ -244,6 +294,25 @@ function drawEmptyPanel(ctx, x, y, w, h, titulo, detalle) {
   ctx.fillText(truncateText(ctx, detalle, w - 64), x + w / 2, y + h / 2 + 24);
 }
 
+function top3DetailMetrics(item, isValoracion) {
+  const s = item.stats || {};
+  const efStr = s.tiros > 0 ? `${Math.round(s.efectividadPct || 0)}%` : "—";
+  if (isValoracion) {
+    return [
+      { label: "GOLES", val: String(s.puntos ?? 0), accent: true },
+      { label: "ASIST.", val: String(s.asistencias ?? 0), accent: false },
+      { label: "REBOTES", val: String(s.rebotes ?? 0), accent: false },
+      { label: "RECUP.", val: String(s.robos ?? 0), accent: false },
+    ];
+  }
+  return [
+    { label: "GOLES", val: String(s.puntos ?? 0), accent: true },
+    { label: "EFECTIV.", val: efStr, accent: false },
+    { label: "ASIST.", val: String(s.asistencias ?? 0), accent: false },
+    { label: "REB / REC", val: `${s.rebotes ?? 0}/${s.robos ?? 0}`, accent: false },
+  ];
+}
+
 function drawTopsBody(ctx, x, y, w, bottomLimit, isFeed, { tops = [], categoriaInfo }) {
   const availH = Math.max(240, bottomLimit - y);
   if (!tops || tops.length === 0) {
@@ -260,13 +329,26 @@ function drawTopsBody(ctx, x, y, w, bottomLimit, isFeed, { tops = [], categoriaI
   }
 
   const cat = categoriaInfo || TOP_CATEGORIES.puntos;
+  const isValoracion = cat.key === "valoracion";
+  const isTop3 = tops.length <= 3;
   const count = tops.length;
   const gap = isFeed ? 14 : 20;
-  const maxHeroH = isFeed ? 235 : 310;
-  const heroH = count === 1 ? Math.min(360, availH) : Math.min(maxHeroH, availH * 0.34);
-  const restCount = Math.max(0, count - 1);
-  const restAvail = availH - heroH - gap * restCount;
-  const rowH = restCount > 0 ? Math.min(isFeed ? 148 : 205, Math.floor(restAvail / restCount)) : 0;
+
+  let heroH;
+  let rowH;
+  if (isTop3) {
+    const usable = availH - gap * (count - 1);
+    const maxCard = isFeed ? 320 : 410;
+    const evenH = Math.min(maxCard, Math.floor(usable / count));
+    heroH = evenH;
+    rowH = evenH;
+  } else {
+    const maxHeroH = isFeed ? 226 : 292;
+    heroH = Math.min(maxHeroH, availH * 0.34);
+    const restCount = count - 1;
+    const restAvail = availH - heroH - gap * restCount;
+    rowH = Math.min(isFeed ? 148 : 204, Math.floor(restAvail / restCount));
+  }
 
   const leaderVal = Math.max(1, Number(tops[0]?.valor) || 1);
 
@@ -275,7 +357,6 @@ function drawTopsBody(ctx, x, y, w, bottomLimit, isFeed, { tops = [], categoriaI
     const cardY = isFirst ? y : y + heroH + gap + (idx - 1) * (rowH + gap);
     const cardH = isFirst ? heroH : rowH;
 
-    // Fondo tarjeta
     ctx.fillStyle = isFirst ? PALETTE.ELEVATED : PALETTE.SURFACE;
     ctx.fillRect(x, cardY, w, cardH);
 
@@ -288,13 +369,11 @@ function drawTopsBody(ctx, x, y, w, bottomLimit, isFeed, { tops = [], categoriaI
       ctx.fillRect(x, cardY, w, cardH);
     }
 
-    // Borde
     ctx.strokeStyle = isFirst ? PALETTE.FLUOR : PALETTE.GRID;
     ctx.lineWidth = isFirst ? 3 : 2;
     ctx.strokeRect(x, cardY, w, cardH);
 
-    // Barra de ranking izquierda
-    const rankW = isFirst ? 108 : 88;
+    const rankW = isFirst ? 104 : 88;
     ctx.fillStyle = isFirst ? PALETTE.FLUOR : PALETTE.BG;
     ctx.fillRect(x, cardY, rankW, cardH);
     if (!isFirst) {
@@ -302,90 +381,192 @@ function drawTopsBody(ctx, x, y, w, bottomLimit, isFeed, { tops = [], categoriaI
       ctx.fillRect(x + rankW, cardY, 2, cardH);
     }
 
-    // Número de puesto
     ctx.fillStyle = isFirst ? PALETTE.ON_FLUOR : PALETTE.MUTED;
-    ctx.font = `900 ${isFirst ? 56 : 42}px ${FONT_MONO}`;
+    ctx.font = `900 ${isFirst ? 52 : 40}px ${FONT_MONO}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(item.rank).padStart(2, "0"), x + rankW / 2, cardY + cardH / 2);
 
-    // Valor métrico a la derecha
-    const valColW = isFirst ? 230 : 190;
-    const valX = x + w - 28;
+    const valColW = isFirst ? 210 : 176;
+    const valX = x + w - 26;
+    const valCenterY = isTop3 ? cardY + 76 : cardY + cardH / 2;
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    const valSize = isFirst ? (isFeed ? 84 : 96) : isFeed ? 54 : 64;
+    const valSize = isFirst ? (isFeed ? 76 : 88) : isFeed ? 52 : 62;
     ctx.font = `900 ${valSize}px ${FONT_DISPLAY}`;
     ctx.fillStyle = isFirst ? PALETTE.FLUOR : PALETTE.TEXT;
-    ctx.fillText(item.valorTexto, valX, cardY + cardH / 2 - (isFirst ? 14 : 10));
+    ctx.fillText(item.valorTexto, valX, valCenterY - (isFirst ? 12 : 8));
 
-    ctx.font = `800 ${isFirst ? 18 : 15}px ${FONT_MONO}`;
+    ctx.font = `800 ${isFirst ? 17 : 15}px ${FONT_MONO}`;
     ctx.fillStyle = isFirst ? PALETTE.GOLD : PALETTE.MUTED;
-    ctx.fillText(cat.unit, valX, cardY + cardH / 2 + (isFirst ? 42 : 28));
+    ctx.fillText(cat.unit, valX, valCenterY + (isFirst ? 38 : 26));
 
-    // Bloque central: Nombre, equipo y detalle
-    const infoX = x + rankW + 26;
-    const infoW = Math.max(180, w - rankW - valColW - 44);
+    const infoX = x + rankW + 24;
+    const infoW = Math.max(180, w - rankW - valColW - 40);
     const nombreDisplay = verNombre(item.player?.nombre || "").toUpperCase();
     const equipoDisplay = (item.team?.nombre || "SIN EQUIPO").toUpperCase();
     const dorsal = item.player?.numero != null ? `#${item.player.numero} · ` : "";
-    const metaTop = `${dorsal}${equipoDisplay}${item.sexoSimbolo ? ` · ${item.sexoSimbolo}` : ""}`;
+    // Sin símbolo de sexo en la tarjeta del jugador
+    const metaTop = `${dorsal}${equipoDisplay}`;
 
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
 
-    if (isFirst) {
-      ctx.font = `800 18px ${FONT_MONO}`;
-      ctx.fillStyle = PALETTE.FLUOR;
-      ctx.fillText("LÍDER // PUESTO 01", infoX, cardY + 26);
+    if (isTop3) {
+      const topLabel = isFirst
+        ? "LÍDER // PUESTO 01"
+        : `PUESTO ${String(item.rank).padStart(2, "0")}`;
+      ctx.font = `800 16px ${FONT_MONO}`;
+      ctx.fillStyle = isFirst ? PALETTE.FLUOR : PALETTE.GOLD;
+      ctx.fillText(topLabel, infoX, cardY + 20);
 
       const nameSize = fitFontSize(
         ctx,
         nombreDisplay,
         infoW,
-        isFeed ? 44 : 52,
+        isFeed ? 40 : 48,
+        26,
+        (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
+      );
+      ctx.font = `900 ${nameSize}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = PALETTE.TEXT;
+      ctx.fillText(truncateText(ctx, nombreDisplay, infoW), infoX, cardY + 46);
+
+      ctx.font = `700 18px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.MUTED;
+      ctx.fillText(truncateText(ctx, metaTop, infoW), infoX, cardY + 46 + nameSize + 8);
+
+      ctx.font = `600 17px ${FONT_MONO}`;
+      ctx.fillStyle = isFirst ? PALETTE.GOLD : PALETTE.FAINT;
+      ctx.fillText(truncateText(ctx, item.secundario, infoW), infoX, cardY + 46 + nameSize + 36);
+
+      // Barra de 4 estadísticas relevantes abajo dentro de la tarjeta (Top 3)
+      const metrics = top3DetailMetrics(item, isValoracion);
+      const boxH = isFeed ? 76 : 92;
+      const boxY = cardY + cardH - boxH - 18;
+      const boxTotalW = w - rankW - 48;
+      const boxGap = 10;
+      const colW = (boxTotalW - boxGap * 3) / 4;
+
+      metrics.forEach((m, mIdx) => {
+        const bx = infoX + mIdx * (colW + boxGap);
+        ctx.fillStyle = PALETTE.BG;
+        ctx.fillRect(bx, boxY, colW, boxH);
+        ctx.strokeStyle = isFirst && m.accent ? PALETTE.FLUOR : PALETTE.GRID;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, boxY, colW, boxH);
+
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.font = `700 13px ${FONT_MONO}`;
+        ctx.fillStyle = PALETTE.MUTED;
+        ctx.fillText(m.label, bx + 12, boxY + 10);
+
+        ctx.font = `900 ${isFeed ? 26 : 32}px ${FONT_DISPLAY}`;
+        ctx.fillStyle = m.accent ? (isFirst ? PALETTE.FLUOR : PALETTE.GOLD) : PALETTE.TEXT;
+        ctx.fillText(m.val, bx + 12, boxY + (isFeed ? 34 : 40));
+      });
+    } else if (isFirst) {
+      ctx.font = `800 18px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.FLUOR;
+      ctx.fillText("LÍDER // PUESTO 01", infoX, cardY + 22);
+
+      const nameSize = fitFontSize(
+        ctx,
+        nombreDisplay,
+        infoW,
+        isFeed ? 42 : 50,
         28,
         (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
       );
       ctx.font = `900 ${nameSize}px ${FONT_DISPLAY}`;
       ctx.fillStyle = PALETTE.TEXT;
-      ctx.fillText(truncateText(ctx, nombreDisplay, infoW), infoX, cardY + 54);
+      ctx.fillText(truncateText(ctx, nombreDisplay, infoW), infoX, cardY + 48);
 
-      ctx.font = `700 20px ${FONT_MONO}`;
+      ctx.font = `700 19px ${FONT_MONO}`;
       ctx.fillStyle = PALETTE.MUTED;
-      ctx.fillText(truncateText(ctx, metaTop, infoW), infoX, cardY + 54 + nameSize + 10);
+      ctx.fillText(truncateText(ctx, metaTop, infoW), infoX, cardY + 48 + nameSize + 8);
 
-      ctx.font = `600 19px ${FONT_MONO}`;
-      ctx.fillStyle = PALETTE.GOLD;
-      ctx.fillText(truncateText(ctx, item.secundario, infoW), infoX, cardY + cardH - 42);
+      if (isValoracion) {
+        const s = item.stats || {};
+        const chips = [
+          `${s.puntos ?? 0} PTS`,
+          `${s.asistencias ?? 0} AS`,
+          `${s.rebotes ?? 0} REB`,
+          `${s.robos ?? 0} REC`,
+        ];
+        const chipW = Math.floor((infoW - 24) / 4);
+        const chipY = cardY + cardH - 54;
+        chips.forEach((txt, cIdx) => {
+          const cx = infoX + cIdx * (chipW + 8);
+          ctx.fillStyle = PALETTE.BG;
+          ctx.fillRect(cx, chipY, chipW, 34);
+          ctx.strokeStyle = cIdx === 0 ? PALETTE.FLUOR : PALETTE.GRID;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx, chipY, chipW, 34);
+          ctx.font = `800 15px ${FONT_MONO}`;
+          ctx.fillStyle = cIdx === 0 ? PALETTE.FLUOR : PALETTE.TEXT;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(txt, cx + chipW / 2, chipY + 17);
+        });
+      } else {
+        ctx.font = `600 18px ${FONT_MONO}`;
+        ctx.fillStyle = PALETTE.GOLD;
+        ctx.fillText(truncateText(ctx, item.secundario, infoW), infoX, cardY + cardH - 38);
+      }
     } else {
       const centerY = cardY + cardH / 2;
       const nameSize = fitFontSize(
         ctx,
         nombreDisplay,
         infoW,
-        isFeed ? 30 : 36,
+        isFeed ? 28 : 34,
         22,
         (sz) => `800 ${sz}px ${FONT_DISPLAY}`,
       );
       ctx.font = `800 ${nameSize}px ${FONT_DISPLAY}`;
       ctx.fillStyle = PALETTE.TEXT;
-      ctx.fillText(truncateText(ctx, nombreDisplay, infoW), infoX, centerY - nameSize - 6);
+      ctx.fillText(truncateText(ctx, nombreDisplay, infoW), infoX, centerY - nameSize - 10);
 
-      ctx.font = `700 17px ${FONT_MONO}`;
+      ctx.font = `700 16px ${FONT_MONO}`;
       ctx.fillStyle = PALETTE.MUTED;
-      ctx.fillText(truncateText(ctx, metaTop, infoW), infoX, centerY + 2);
+      ctx.fillText(truncateText(ctx, metaTop, infoW), infoX, centerY - 4);
 
-      ctx.font = `600 16px ${FONT_MONO}`;
-      ctx.fillStyle = PALETTE.FAINT;
-      ctx.fillText(truncateText(ctx, item.secundario, infoW), infoX, centerY + 26);
+      if (isValoracion) {
+        const s = item.stats || {};
+        const chips = [
+          `${s.puntos ?? 0} PTS`,
+          `${s.asistencias ?? 0} AS`,
+          `${s.rebotes ?? 0} REB`,
+          `${s.robos ?? 0} REC`,
+        ];
+        const chipW = Math.floor((infoW - 24) / 4);
+        const chipY = cardY + cardH - 42;
+        chips.forEach((txt, cIdx) => {
+          const cx = infoX + cIdx * (chipW + 8);
+          ctx.fillStyle = PALETTE.BG;
+          ctx.fillRect(cx, chipY, chipW, 28);
+          ctx.strokeStyle = PALETTE.GRID;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx, chipY, chipW, 28);
+          ctx.font = `800 14px ${FONT_MONO}`;
+          ctx.fillStyle = cIdx === 0 ? PALETTE.GOLD : PALETTE.TEXT;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(txt, cx + chipW / 2, chipY + 14);
+        });
+      } else {
+        ctx.font = `600 15px ${FONT_MONO}`;
+        ctx.fillStyle = PALETTE.FAINT;
+        ctx.fillText(truncateText(ctx, item.secundario, infoW), infoX, centerY + 20);
 
-      // Barra proporcional inferior sutil
-      const ratio = Math.max(0.08, Math.min(1, (Number(item.valor) || 0) / leaderVal));
-      ctx.fillStyle = PALETTE.GRID;
-      ctx.fillRect(infoX, cardY + cardH - 12, infoW, 4);
-      ctx.fillStyle = PALETTE.FLUOR;
-      ctx.fillRect(infoX, cardY + cardH - 12, Math.round(infoW * ratio), 4);
+        const ratio = Math.max(0.08, Math.min(1, (Number(item.valor) || 0) / leaderVal));
+        ctx.fillStyle = PALETTE.GRID;
+        ctx.fillRect(infoX, cardY + cardH - 12, infoW, 4);
+        ctx.fillStyle = PALETTE.FLUOR;
+        ctx.fillRect(infoX, cardY + cardH - 12, Math.round(infoW * ratio), 4);
+      }
     }
   });
 }
@@ -402,21 +583,21 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
       w,
       Math.min(420, availH),
       "SIN MVP CALCULADO",
-      "NECESITÁS ESTADÍSTICAS CARGADAS EN LA JORNADA O PARTIDO",
+      "FINALIZÁ PARTIDOS CON ESTADÍSTICAS PARA ELEGIR MVP",
     );
     return;
   }
 
   let curY = y;
   if (mvpData?.marcador) {
-    const bannerH = isFeed ? 56 : 68;
+    const bannerH = isFeed ? 56 : 64;
     ctx.fillStyle = PALETTE.SURFACE;
     ctx.fillRect(x, curY, w, bannerH);
     ctx.strokeStyle = PALETTE.GRID;
     ctx.lineWidth = 2;
     ctx.strokeRect(x, curY, w, bannerH);
 
-    ctx.font = `800 ${isFeed ? 20 : 24}px ${FONT_MONO}`;
+    ctx.font = `800 ${isFeed ? 20 : 23}px ${FONT_MONO}`;
     ctx.fillStyle = PALETTE.FLUOR;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -425,14 +606,14 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
       x + w / 2,
       curY + bannerH / 2,
     );
-    curY += bannerH + (isFeed ? 18 : 24);
+    curY += bannerH + (isFeed ? 18 : 22);
   }
 
   const remainingH = Math.max(220, bottomLimit - curY);
-  const gap = isFeed ? 20 : 28;
+  const gap = isFeed ? 18 : 24;
   const count = mvps.length;
-  const maxCardH = count === 1 ? Math.min(620, remainingH) : Math.floor((remainingH - gap) / 2);
-  const cardH = Math.min(isFeed ? 420 : 620, maxCardH);
+  const maxCardH = count === 1 ? Math.min(580, remainingH) : Math.floor((remainingH - gap) / 2);
+  const cardH = Math.min(isFeed ? 410 : 560, maxCardH);
 
   mvps.forEach((item, idx) => {
     const cardY = curY + idx * (cardH + gap);
@@ -454,31 +635,28 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
     ctx.lineWidth = isBest ? 3 : 2;
     ctx.strokeRect(x, cardY, w, cardH);
 
-    // Barra superior de acento
     ctx.fillStyle = accent;
     ctx.fillRect(x, cardY, w, 8);
 
-    const innerPad = isFeed ? 28 : 34;
+    const innerPad = isFeed ? 26 : 32;
     const innerX = x + innerPad;
     const innerW = w - innerPad * 2;
 
-    // Pill categoría MVP
     const pillLabel = `★ ${item.etiquetaSexo || "MVP"}`;
-    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.font = `800 19px ${FONT_MONO}`;
     const pillW = Math.min(innerW * 0.52, ctx.measureText(pillLabel).width + 32);
-    const pillY = cardY + (isFeed ? 26 : 34);
+    const pillY = cardY + (isFeed ? 24 : 30);
     ctx.fillStyle = accent;
-    ctx.fillRect(innerX, pillY, pillW, 38);
+    ctx.fillRect(innerX, pillY, pillW, 36);
     ctx.fillStyle = PALETTE.ON_FLUOR;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(truncateText(ctx, pillLabel, pillW - 16), innerX + pillW / 2, pillY + 19);
+    ctx.fillText(truncateText(ctx, pillLabel, pillW - 16), innerX + pillW / 2, pillY + 18);
 
-    // Caja de valoración a la derecha
-    const valBoxW = 190;
-    const valBoxH = isFeed ? 86 : 102;
+    const valBoxW = 186;
+    const valBoxH = isFeed ? 84 : 96;
     const valBoxX = x + w - innerPad - valBoxW;
-    const valBoxY = cardY + (isFeed ? 24 : 30);
+    const valBoxY = cardY + (isFeed ? 22 : 28);
     ctx.fillStyle = PALETTE.BG;
     ctx.fillRect(valBoxX, valBoxY, valBoxW, valBoxH);
     ctx.strokeStyle = accent;
@@ -491,19 +669,18 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
     ctx.textBaseline = "top";
     ctx.fillText("VALORACIÓN", valBoxX + valBoxW / 2, valBoxY + 12);
 
-    ctx.font = `900 ${isFeed ? 42 : 50}px ${FONT_DISPLAY}`;
+    ctx.font = `900 ${isFeed ? 40 : 48}px ${FONT_DISPLAY}`;
     ctx.fillStyle = accent;
     ctx.fillText(valStr, valBoxX + valBoxW / 2, valBoxY + 32);
 
-    // Nombre jugador
     const nameAreaW = innerW - valBoxW - 24;
     const nombre = verNombre(item.player?.nombre || "").toUpperCase();
-    const nameY = pillY + 52;
+    const nameY = pillY + 48;
     const nameSize = fitFontSize(
       ctx,
       nombre,
       nameAreaW,
-      isFeed ? 46 : 56,
+      isFeed ? 44 : 52,
       28,
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
@@ -513,15 +690,13 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
     ctx.textBaseline = "top";
     ctx.fillText(truncateText(ctx, nombre, nameAreaW), innerX, nameY);
 
-    // Equipo y dorsal
     const dorsal = item.player?.numero != null ? `#${item.player.numero} · ` : "";
     const equipoStr = `${dorsal}${(item.team?.nombre || "SIN EQUIPO").toUpperCase()}`;
-    ctx.font = `700 ${isFeed ? 20 : 22}px ${FONT_MONO}`;
+    ctx.font = `700 ${isFeed ? 19 : 21}px ${FONT_MONO}`;
     ctx.fillStyle = PALETTE.MUTED;
-    ctx.fillText(truncateText(ctx, equipoStr, innerW), innerX, nameY + nameSize + 10);
+    ctx.fillText(truncateText(ctx, equipoStr, innerW), innerX, nameY + nameSize + 8);
 
-    // Grilla de 4 métricas abajo
-    const statsH = isFeed ? 110 : 138;
+    const statsH = isFeed ? 106 : 128;
     const statsY = cardY + cardH - innerPad - statsH;
     const statGap = 12;
     const colW = (innerW - statGap * 3) / 4;
@@ -550,24 +725,24 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
       ctx.textBaseline = "top";
       ctx.font = `700 15px ${FONT_MONO}`;
       ctx.fillStyle = PALETTE.MUTED;
-      ctx.fillText(m.label, bx + 16, statsY + 14);
+      ctx.fillText(m.label, bx + 16, statsY + 12);
 
       const mSize = fitFontSize(
         ctx,
         m.val,
         colW - 28,
-        isFeed ? 36 : 44,
+        isFeed ? 34 : 42,
         22,
         (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
       );
       ctx.font = `900 ${mSize}px ${FONT_DISPLAY}`;
       ctx.fillStyle = mIdx === 0 ? accent : PALETTE.TEXT;
-      ctx.fillText(m.val, bx + 16, statsY + (isFeed ? 40 : 48));
+      ctx.fillText(m.val, bx + 16, statsY + (isFeed ? 38 : 44));
 
       if (m.sub) {
         ctx.font = `600 13px ${FONT_MONO}`;
         ctx.fillStyle = PALETTE.FAINT;
-        ctx.fillText(truncateText(ctx, m.sub, colW - 28), bx + 16, statsY + statsH - 26);
+        ctx.fillText(truncateText(ctx, m.sub, colW - 28), bx + 16, statsY + statsH - 24);
       }
     });
   });
@@ -575,13 +750,13 @@ function drawMvpBody(ctx, x, y, w, bottomLimit, isFeed, { mvpData }) {
 
 function estadoBadgePartido(p) {
   if (p.estado === "en_curso")
-    return { label: "EN VIVO", color: PALETTE.FLUOR, bg: "rgba(204,255,0,0.12)" };
+    return { label: "EN VIVO", color: PALETTE.FLUOR, bg: "rgba(204,255,0,0.14)" };
   if (p.estado === "finalizado") {
     return p.resultado?.empate
-      ? { label: "EMPATE", color: PALETTE.GOLD, bg: "rgba(227,166,62,0.12)" }
+      ? { label: "EMPATE", color: PALETTE.GOLD, bg: "rgba(227,166,62,0.14)" }
       : { label: "FINAL", color: PALETTE.TEXT, bg: PALETTE.BG };
   }
-  return { label: "PRÓXIMO", color: PALETTE.MUTED, bg: PALETTE.BG };
+  return { label: "PRÓXIMO", color: PALETTE.FLUOR, bg: "rgba(204,255,0,0.08)" };
 }
 
 function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
@@ -601,16 +776,16 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
     return;
   }
 
-  const maxVisible = isFeed ? 6 : 8;
+  const maxVisible = isFeed ? 6 : 7;
   const lista = partidos.slice(0, maxVisible);
   const ocultos = partidos.length - lista.length;
-  const noteH = ocultos > 0 ? 40 : 0;
-  const gap = lista.length >= 6 ? 12 : isFeed ? 16 : 22;
+  const noteH = ocultos > 0 ? 38 : 0;
+  const gap = lista.length >= 6 ? 12 : isFeed ? 16 : 20;
   const usableH = availH - noteH - gap * Math.max(0, lista.length - 1);
-  const maxCardH = isFeed ? 200 : 250;
-  const minCardH = 104;
+  const maxCardH = isFeed ? 220 : 265;
+  const minCardH = 112;
   const cardH = Math.max(minCardH, Math.min(maxCardH, Math.floor(usableH / lista.length)));
-  const compact = cardH < 135;
+  const compact = cardH < 142;
 
   lista.forEach((p, idx) => {
     const cardY = y + idx * (cardH + gap);
@@ -624,24 +799,34 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
     };
     const isLive = p.estado === "en_curso";
 
-    ctx.fillStyle = PALETTE.SURFACE;
+    ctx.fillStyle = PALETTE.ELEVATED;
     ctx.fillRect(x, cardY, w, cardH);
-    ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.GRID;
+
+    // Gradiente sutil para dar más presencia a cada partido
+    const cardGlow = ctx.createLinearGradient(x, cardY, x + w, cardY);
+    cardGlow.addColorStop(0, "rgba(56, 189, 248, 0.08)");
+    cardGlow.addColorStop(0.5, "rgba(22, 25, 31, 0)");
+    cardGlow.addColorStop(1, "rgba(244, 114, 182, 0.08)");
+    ctx.fillStyle = cardGlow;
+    ctx.fillRect(x, cardY, w, cardH);
+
+    ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : "#323743";
     ctx.lineWidth = isLive ? 3 : 2;
     ctx.strokeRect(x, cardY, w, cardH);
 
-    // Barra lateral izquierda de color
-    ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.GRID;
-    ctx.fillRect(x, cardY, 6, cardH);
+    // Barra lateral más gruesa
+    ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+    ctx.fillRect(x, cardY, 8, cardH);
 
-    // Meta superior (fecha/hora/lugar + estado)
+    // Meta superior (solo partido, hora, etapa y lugar — SIN fechas)
     const metaPadX = 28;
     const metaY = cardY + (compact ? 14 : 20);
-    const metaParts = [p.fecha, p.hora ? `${p.hora} HS` : "", p.etapa, p.lugar].filter(Boolean);
-    const metaStr = metaParts.join(" · ").toUpperCase() || `PARTIDO ${idx + 1}`;
+    const numTxt = `PARTIDO ${String(p.numeroPartido || idx + 1).padStart(2, "0")}`;
+    const metaParts = [numTxt, p.hora ? `${p.hora} HS` : "", p.etapa, p.lugar].filter(Boolean);
+    const metaStr = metaParts.join(" · ").toUpperCase();
 
-    ctx.font = `700 ${compact ? 15 : 17}px ${FONT_MONO}`;
-    const badgeW = Math.max(108, ctx.measureText(badge.label).width + 26);
+    ctx.font = `800 ${compact ? 15 : 17}px ${FONT_MONO}`;
+    const badgeW = Math.max(114, ctx.measureText(badge.label).width + 26);
     const badgeH = compact ? 26 : 30;
     const badgeX = x + w - metaPadX - badgeW;
     ctx.fillStyle = badge.bg;
@@ -659,35 +844,39 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
     ctx.fillStyle = PALETTE.MUTED;
     ctx.fillText(truncateText(ctx, metaStr, w - metaPadX * 2 - badgeW - 20), x + metaPadX, metaY);
 
-    // Línea central: Equipo A — Score/VS — Equipo B
-    const centerY = cardY + (compact ? cardH * 0.62 : cardH * 0.6);
-    const centerBoxW = res.jugado ? (compact ? 156 : 186) : compact ? 96 : 112;
-    const centerBoxH = compact ? 48 : 62;
+    // Fila central con mayor contraste y tamaño
+    const centerY = cardY + (compact ? cardH * 0.64 : cardH * 0.62);
+    const centerBoxW = res.jugado ? (compact ? 168 : 204) : compact ? 92 : 108;
+    const centerBoxH = compact ? 50 : 66;
     const centerBoxX = x + (w - centerBoxW) / 2;
     const centerBoxY = centerY - centerBoxH / 2;
 
-    ctx.fillStyle = res.jugado ? PALETTE.BG : PALETTE.ELEVATED;
-    ctx.fillRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
-    ctx.strokeStyle = isLive ? PALETTE.FLUOR : PALETTE.GRID;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
     if (res.jugado) {
-      ctx.font = `900 ${compact ? 32 : 40}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = PALETTE.BG;
+      ctx.fillRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
+      ctx.strokeStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `900 ${compact ? 36 : 44}px ${FONT_DISPLAY}`;
       ctx.fillStyle = isLive ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
       ctx.fillText(`${res.golesA} - ${res.golesB}`, x + w / 2, centerY + 1);
     } else {
-      ctx.font = `800 ${compact ? 20 : 24}px ${FONT_MONO}`;
       ctx.fillStyle = PALETTE.FLUOR;
+      ctx.fillRect(centerBoxX, centerBoxY, centerBoxW, centerBoxH);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `900 ${compact ? 24 : 28}px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.ON_FLUOR;
       ctx.fillText("VS", x + w / 2, centerY + 1);
     }
 
     const teamMaxW = centerBoxX - (x + metaPadX) - 24;
     const nameA = (p.equipoA || "EQUIPO A").toUpperCase();
     const nameB = (p.equipoB || "EQUIPO B").toUpperCase();
-    const baseSize = compact ? 26 : 34;
+    const baseSize = compact ? 30 : 40;
 
     const winA = res.jugado && res.ganadorId === p.equipoAId;
     const winB = res.jugado && res.ganadorId === p.equipoBId;
@@ -697,7 +886,7 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
       nameA,
       teamMaxW,
       baseSize,
-      18,
+      20,
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
     ctx.font = `900 ${sizeA}px ${FONT_DISPLAY}`;
@@ -711,7 +900,7 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
       nameB,
       teamMaxW,
       baseSize,
-      18,
+      20,
       (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
     );
     ctx.font = `900 ${sizeB}px ${FONT_DISPLAY}`;
@@ -731,6 +920,417 @@ function drawMatchdayBody(ctx, x, y, w, bottomLimit, isFeed, { matchdayData }) {
   }
 }
 
+function drawMatchCruceBody(ctx, x, y, w, bottomLimit, isFeed, { matchCruce }) {
+  const availH = Math.max(240, bottomLimit - y);
+  if (!matchCruce) {
+    drawEmptyPanel(
+      ctx,
+      x,
+      y,
+      w,
+      Math.min(420, availH),
+      "SIN CRUCE SELECCIONADO",
+      "ELEGÍ UNA JORNADA CON PARTIDOS",
+    );
+    return;
+  }
+
+  const p = matchCruce;
+  const badge = estadoBadgePartido(p);
+  const res = p.resultado || {
+    jugado: false,
+    golesA: 0,
+    golesB: 0,
+    empate: false,
+    ganadorId: null,
+  };
+
+  // Barra superior de info del cruce (sin fechas)
+  const metaH = isFeed ? 60 : 72;
+  ctx.fillStyle = PALETTE.SURFACE;
+  ctx.fillRect(x, y, w, metaH);
+  ctx.strokeStyle = PALETTE.GRID;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, metaH);
+
+  const infoParts = [
+    `PARTIDO ${String(p.numeroPartido || 1).padStart(2, "0")}`,
+    p.hora ? `${p.hora} HS` : "",
+    p.etapa,
+    p.lugar,
+  ].filter(Boolean);
+
+  ctx.font = `800 ${isFeed ? 18 : 20}px ${FONT_MONO}`;
+  const badgeW = Math.max(126, ctx.measureText(badge.label).width + 30);
+  const badgeH = metaH - 22;
+  const badgeX = x + w - 16 - badgeW;
+  const badgeY = y + 11;
+  ctx.fillStyle = badge.bg;
+  ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+  ctx.strokeStyle = badge.color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+  ctx.fillStyle = badge.color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(badge.label, badgeX + badgeW / 2, badgeY + badgeH / 2);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.fillText(
+    truncateText(ctx, infoParts.join(" · ").toUpperCase(), w - badgeW - 56),
+    x + 24,
+    y + metaH / 2,
+  );
+
+  // Bloques Equipo A / VS o Marcador / Equipo B
+  const bodyTop = y + metaH + (isFeed ? 22 : 30);
+  const bodyH = bottomLimit - bodyTop;
+  const centerH = isFeed ? 96 : 118;
+  const gap = isFeed ? 18 : 24;
+  const teamCardH = Math.min(isFeed ? 260 : 380, Math.floor((bodyH - centerH - gap * 2) / 2));
+
+  const drawTeamPanel = (teamNameStr, teamTag, accentColor, scoreVal, isWinner, topY) => {
+    ctx.fillStyle = PALETTE.ELEVATED;
+    ctx.fillRect(x, topY, w, teamCardH);
+    ctx.strokeStyle = isWinner ? PALETTE.FLUOR : PALETTE.GRID;
+    ctx.lineWidth = isWinner ? 3 : 2;
+    ctx.strokeRect(x, topY, w, teamCardH);
+
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(x, topY, 12, teamCardH);
+
+    const innerX = x + 38;
+    const innerW = w - (res.jugado ? 240 : 72);
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = `800 18px ${FONT_MONO}`;
+    ctx.fillStyle = accentColor;
+    ctx.fillText(teamTag, innerX, topY + (isFeed ? 24 : 32));
+
+    const upperName = (teamNameStr || "").toUpperCase();
+    const nameSize = fitFontSize(
+      ctx,
+      upperName,
+      innerW,
+      isFeed ? 62 : 76,
+      32,
+      (sz) => `900 ${sz}px ${FONT_DISPLAY}`,
+    );
+    ctx.font = `900 ${nameSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = isWinner ? PALETTE.FLUOR : PALETTE.TEXT;
+    ctx.textBaseline = "middle";
+    ctx.fillText(truncateText(ctx, upperName, innerW), innerX, topY + teamCardH * 0.58);
+
+    if (res.jugado) {
+      ctx.font = `900 ${isFeed ? 92 : 112}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = isWinner ? PALETTE.FLUOR : res.empate ? PALETTE.GOLD : PALETTE.TEXT;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(scoreVal), x + w - 34, topY + teamCardH / 2);
+    }
+  };
+
+  drawTeamPanel(
+    p.equipoA,
+    "LOCAL // EQUIPO A",
+    PALETTE.TEAM_A,
+    res.golesA,
+    res.jugado && res.ganadorId === p.equipoAId,
+    bodyTop,
+  );
+
+  const centerY = bodyTop + teamCardH + gap;
+  const centerText = res.jugado ? `${res.golesA} — ${res.golesB}` : "VS";
+  const boxW = res.jugado ? 280 : 180;
+  const boxX = x + (w - boxW) / 2;
+
+  ctx.fillStyle = PALETTE.GRID;
+  ctx.fillRect(x, centerY + centerH / 2 - 1, w, 2);
+
+  ctx.fillStyle = res.jugado ? PALETTE.BG : PALETTE.FLUOR;
+  ctx.fillRect(boxX, centerY, boxW, centerH);
+  if (res.jugado) {
+    ctx.strokeStyle = res.empate ? PALETTE.GOLD : PALETTE.FLUOR;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(boxX, centerY, boxW, centerH);
+  }
+  ctx.font = `900 ${res.jugado ? 52 : 44}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = res.jugado ? (res.empate ? PALETTE.GOLD : PALETTE.FLUOR) : PALETTE.ON_FLUOR;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(centerText, x + w / 2, centerY + centerH / 2 + 2);
+
+  drawTeamPanel(
+    p.equipoB,
+    "VISITANTE // EQUIPO B",
+    PALETTE.TEAM_B,
+    res.golesB,
+    res.jugado && res.ganadorId === p.equipoBId,
+    centerY + centerH + gap,
+  );
+}
+
+function drawEnVivoBody(ctx, x, y, w, bottomLimit, isFeed, { enVivoData }) {
+  const availH = Math.max(240, bottomLimit - y);
+  if (!enVivoData?.match) {
+    drawEmptyPanel(
+      ctx,
+      x,
+      y,
+      w,
+      Math.min(420, availH),
+      "SIN PARTIDOS EN CURSO",
+      "CUANDO INICIES UN PARTIDO EN PLANILLA APARECE ACÁ",
+    );
+    return;
+  }
+
+  // Barra EN VIVO
+  const liveBarH = isFeed ? 54 : 64;
+  ctx.fillStyle = "rgba(255, 77, 77, 0.14)";
+  ctx.fillRect(x, y, w, liveBarH);
+  ctx.strokeStyle = PALETTE.DANGER;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, liveBarH);
+
+  ctx.fillStyle = PALETTE.DANGER;
+  ctx.beginPath();
+  ctx.arc(x + 28, y + liveBarH / 2, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  const liveInfo = [
+    "EN VIVO AHORA",
+    enVivoData.periodoTexto,
+    enVivoData.hora ? `${enVivoData.hora} HS` : "",
+    enVivoData.lugar,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .toUpperCase();
+
+  ctx.font = `800 ${isFeed ? 18 : 20}px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(truncateText(ctx, liveInfo, w - 64), x + 48, y + liveBarH / 2);
+
+  // Marcador gigante
+  const boardY = y + liveBarH + (isFeed ? 18 : 24);
+  const boardH = isFeed ? 270 : 340;
+  ctx.fillStyle = PALETTE.ELEVATED;
+  ctx.fillRect(x, boardY, w, boardH);
+  ctx.strokeStyle = PALETTE.FLUOR;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, boardY, w, boardH);
+
+  const halfW = (w - 40) / 2;
+  const drawSide = (teamStr, scoreVal, accent, sideX, align) => {
+    ctx.textAlign = align;
+    ctx.textBaseline = "top";
+    const upper = (teamStr || "").toUpperCase();
+    const sz = fitFontSize(
+      ctx,
+      upper,
+      halfW - 24,
+      isFeed ? 34 : 42,
+      20,
+      (s) => `900 ${s}px ${FONT_DISPLAY}`,
+    );
+    ctx.font = `900 ${sz}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = accent;
+    const tx = align === "left" ? sideX + 26 : sideX + halfW - 26;
+    ctx.fillText(truncateText(ctx, upper, halfW - 24), tx, boardY + (isFeed ? 28 : 36));
+
+    ctx.font = `900 ${isFeed ? 120 : 152}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = PALETTE.TEXT;
+    ctx.textBaseline = "bottom";
+    ctx.fillText(String(scoreVal), tx, boardY + boardH - (isFeed ? 22 : 28));
+  };
+
+  drawSide(enVivoData.equipoA, enVivoData.scoreA, PALETTE.TEAM_A, x, "left");
+  drawSide(enVivoData.equipoB, enVivoData.scoreB, PALETTE.TEAM_B, x + halfW + 40, "right");
+
+  ctx.fillStyle = PALETTE.GRID;
+  ctx.fillRect(x + w / 2 - 1, boardY + 28, 2, boardH - 56);
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillRect(x + w / 2 - 22, boardY + boardH / 2 - 22, 44, 44);
+  ctx.font = `900 18px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.ON_FLUOR;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("VS", x + w / 2, boardY + boardH / 2);
+
+  // Figuras parciales del partido en curso
+  const listTop = boardY + boardH + (isFeed ? 24 : 32);
+  const destacados = enVivoData.destacados || [];
+  if (destacados.length === 0) return;
+
+  ctx.font = `800 18px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText("GOLEADORES DEL PARTIDO", x, listTop);
+
+  const itemsY = listTop + 34;
+  const remH = bottomLimit - itemsY;
+  const gap = 12;
+  const itemH = Math.min(
+    isFeed ? 92 : 122,
+    Math.floor((remH - gap * (destacados.length - 1)) / destacados.length),
+  );
+
+  destacados.forEach((d, idx) => {
+    const cy = itemsY + idx * (itemH + gap);
+    ctx.fillStyle = PALETTE.SURFACE;
+    ctx.fillRect(x, cy, w, itemH);
+    ctx.strokeStyle = idx === 0 ? PALETTE.GOLD : PALETTE.GRID;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, cy, w, itemH);
+
+    const nombre = verNombre(d.player?.nombre || "").toUpperCase();
+    const equipo = (d.team?.nombre || "").toUpperCase();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = `900 ${isFeed ? 28 : 34}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = PALETTE.TEXT;
+    ctx.fillText(truncateText(ctx, nombre, w - 260), x + 24, cy + itemH * 0.36);
+
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.fillStyle = PALETTE.MUTED;
+    ctx.fillText(
+      truncateText(
+        ctx,
+        `${equipo} · ${d.detalle.asistencias} AS · ${d.detalle.rebotes} REB · VAL ${d.detalle.valoracion > 0 ? `+${d.detalle.valoracion}` : d.detalle.valoracion}`,
+        w - 260,
+      ),
+      x + 24,
+      cy + itemH * 0.72,
+    );
+
+    ctx.textAlign = "right";
+    ctx.font = `900 ${isFeed ? 44 : 54}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.TEXT;
+    ctx.fillText(`${d.detalle.puntos}`, x + w - 24, cy + itemH * 0.44);
+    ctx.font = `800 14px ${FONT_MONO}`;
+    ctx.fillStyle = PALETTE.MUTED;
+    ctx.fillText("GOLES", x + w - 24, cy + itemH * 0.78);
+  });
+}
+
+function drawPromoBody(ctx, x, y, w, bottomLimit, isFeed, { promoFeatures = [], qrUrl }) {
+  const features = promoFeatures.slice(0, isFeed ? 5 : 6);
+  const qrBlockH = isFeed ? 228 : 290;
+  const qrGap = isFeed ? 22 : 30;
+  const listAvailH = Math.max(200, bottomLimit - y - qrBlockH - qrGap);
+
+  if (features.length === 0) {
+    drawEmptyPanel(
+      ctx,
+      x,
+      y,
+      w,
+      listAvailH,
+      "SELECCIONÁ FUNCIONALIDADES",
+      "MARCÁ AL MENOS UNA OPCIÓN EN EL PANEL PARA MOSTRARLA ACÁ",
+    );
+  } else {
+    const gap = isFeed ? 12 : 16;
+    const cardH = Math.min(
+      isFeed ? 122 : 148,
+      Math.floor((listAvailH - gap * (features.length - 1)) / features.length),
+    );
+    const compact = cardH < 102;
+
+    features.forEach((f, idx) => {
+      const cy = y + idx * (cardH + gap);
+      ctx.fillStyle = PALETTE.SURFACE;
+      ctx.fillRect(x, cy, w, cardH);
+      ctx.strokeStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.GRID;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, cy, w, cardH);
+
+      const badgeW = 72;
+      ctx.fillStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.ELEVATED;
+      ctx.fillRect(x, cy, badgeW, cardH);
+      ctx.font = `900 24px ${FONT_MONO}`;
+      ctx.fillStyle = idx === 0 ? PALETTE.ON_FLUOR : PALETTE.FLUOR;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(idx + 1).padStart(2, "0"), x + badgeW / 2, cy + cardH / 2);
+
+      const tx = x + badgeW + 24;
+      const tw = w - badgeW - 44;
+      ctx.textAlign = "left";
+      ctx.textBaseline = compact ? "middle" : "top";
+      ctx.font = `900 ${compact ? 24 : 28}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = PALETTE.TEXT;
+      ctx.fillText(
+        truncateText(ctx, f.titulo, tw),
+        tx,
+        compact ? cy + cardH * 0.36 : cy + (cardH < 120 ? 18 : 26),
+      );
+
+      ctx.font = `600 ${compact ? 15 : 18}px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.MUTED;
+      ctx.textBaseline = compact ? "middle" : "top";
+      ctx.fillText(
+        truncateText(ctx, f.detalle.toUpperCase(), tw),
+        tx,
+        compact ? cy + cardH * 0.72 : cy + (cardH < 120 ? 54 : 66),
+      );
+    });
+  }
+
+  // Bloque QR protagonista directo a la pantalla de inicio (siempre visible en 9:16 y 4:5)
+  const qrY = bottomLimit - qrBlockH;
+  ctx.fillStyle = PALETTE.ELEVATED;
+  ctx.fillRect(x, qrY, w, qrBlockH);
+  ctx.strokeStyle = PALETTE.FLUOR;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x, qrY, w, qrBlockH);
+
+  const qrPad = isFeed ? 20 : 26;
+  const qrSize = qrBlockH - qrPad * 2;
+  drawQrMatrix(ctx, qrUrl, x + qrPad, qrY + qrPad, qrSize);
+
+  const infoX = x + qrPad + qrSize + 28;
+  const infoW = w - (qrSize + qrPad * 2 + 44);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `800 18px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillText("ESCANEÁ EL CÓDIGO QR", infoX, qrY + (isFeed ? 28 : 38));
+
+  ctx.font = `900 ${isFeed ? 38 : 44}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = PALETTE.TEXT;
+  ctx.fillText("ENTRÁ A LA APP", infoX, qrY + (isFeed ? 58 : 70));
+
+  ctx.font = `600 ${isFeed ? 17 : 19}px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.MUTED;
+  ctx.fillText(
+    truncateText(ctx, "DIRECTO A LA PANTALLA DE INICIO", infoW),
+    infoX,
+    qrY + (isFeed ? 112 : 132),
+  );
+
+  const urlTagY = qrY + qrBlockH - (isFeed ? 58 : 70);
+  ctx.fillStyle = PALETTE.FLUOR;
+  ctx.fillRect(infoX, urlTagY, Math.min(infoW, 430), 40);
+  ctx.font = `800 18px ${FONT_MONO}`;
+  ctx.fillStyle = PALETTE.ON_FLUOR;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const hostTxt = qrUrl.replace(/^https?:\/\//i, "").toUpperCase();
+  ctx.fillText(
+    truncateText(ctx, hostTxt, Math.min(infoW, 430) - 20),
+    infoX + Math.min(infoW, 430) / 2,
+    urlTagY + 20,
+  );
+}
+
 export function renderFlyerToCanvas(canvas, config) {
   if (!canvas || !config) return;
   const formatInfo = FLYER_FORMATS[config.formato] || FLYER_FORMATS.stories;
@@ -744,15 +1344,41 @@ export function renderFlyerToCanvas(canvas, config) {
   const isFeed = formatInfo.id === "feed";
   const padX = 76;
   const contentW = w - padX * 2;
+  const qrUrl = config.qrUrl || urlPublicaApp() || APP_PUBLIC_URL;
 
   drawBackground(ctx, w, h);
   const bodyTop = drawHeader(ctx, w, padX, isFeed, config.textos);
-  const bodyBottom = drawFooter(ctx, w, h, padX, isFeed, config.textos, formatInfo);
+  let bodyBottom = drawFooter(ctx, w, h, padX, isFeed, config.textos);
+
+  // En 9:16 todas las plantillas llevan QR abajo; en Promo App va siempre en ambos formatos
+  if (config.tipo !== "promo" && !isFeed) {
+    const qrSub =
+      config.tipo === "en_vivo"
+        ? "SEGUÍ EL MINUTO A MINUTO"
+        : config.tipo === "mvp"
+          ? "MIRÁ TODAS LAS ESTADÍSTICAS"
+          : "SEGUÍ LA LIGA EN ESTADISTIK";
+    bodyBottom = drawQrStrip(
+      ctx,
+      padX,
+      bodyBottom,
+      contentW,
+      qrUrl,
+      "ESCANEÁ PARA ABRIR LA APP",
+      qrSub,
+    );
+  }
 
   if (config.tipo === "mvp") {
     drawMvpBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, config);
   } else if (config.tipo === "matchday") {
     drawMatchdayBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, config);
+  } else if (config.tipo === "matchday_cruce") {
+    drawMatchCruceBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, config);
+  } else if (config.tipo === "en_vivo") {
+    drawEnVivoBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, config);
+  } else if (config.tipo === "promo") {
+    drawPromoBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, { ...config, qrUrl });
   } else {
     drawTopsBody(ctx, padX, bodyTop, contentW, bodyBottom, isFeed, config);
   }

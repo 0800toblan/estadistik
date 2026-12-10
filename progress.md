@@ -90,12 +90,13 @@ El backlog completo está en `feature_list.json`.
   ancho de la pantalla y el botón CAMBIO quedaba fuera. Ahora los contenedores pueden achicarse (`min-width: 0`) y
   el resumen de stats envuelve en varias líneas; el encabezado del panel también envuelve en pantallas angostas.
   Medido a 320, 390 y 1440 px: el último botón queda siempre dentro del viewport.
-- Generador de flyers PNG (feat-036, hecha en rama local `feature/generador-flyers`, sin PR): lógica pura en
-  `src/lib/flyers.js` (10 tests en `src/lib/flyers.test.js`), renderizador Canvas 2D en `src/lib/flyerCanvas.js`
-  (Stories `1080×1920` y Feed `1080×1350`) para plantillas Tops, MVP y Matchday con textos editables y descarga/compartir
-  PNG. Vista `FlyersView.jsx` integrada como pestaña en `TopNav.jsx`, banda `FLYER STUDIO` + `[05] FLYERS` en
-  `HomeView.jsx` y acceso rápido en `StatsView.jsx`. Verificado en Chrome headless a `1440×900` y `390×844` sin
-  desborde horizontal ni errores de consola.
+- Generador de flyers PNG (feat-036, hecha en rama local `feature/generador-flyers`, sin PR): acceso restringido a
+  usuarios habilitados (`canEdit`) en `TopNav.jsx`, `HomeView.jsx`, `StatsView.jsx` y `App.jsx`. Generador QR puro
+  ISO/IEC 18004 en `src/lib/qrCode.js` (4 tests), lógica pura en `src/lib/flyers.js` (11 tests, guiado por jornadas y
+  partidos sin fechas, límites de caracteres), Canvas 2D en `src/lib/flyerCanvas.js` (QR en 9:16 y siempre en Promo
+  App, footer limpio sin formato/extensión, Tops sin sexo con Top 3 ampliado y Top Valoración con positivas destacadas,
+  MVP por partido solo finalizados, Matchday completo y por cruce lado a lado, En vivo y Promo App). Verificado en
+  Chrome headless (anónimo vs autenticado, `390×844` y `1440×900` sin overflow ni errores de consola).
 
 ### Próximo (What's Next)
 

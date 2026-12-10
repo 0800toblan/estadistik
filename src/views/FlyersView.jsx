@@ -1,5 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Award, CalendarDays, Download, RotateCcw, Share2, Sparkles, Trophy } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Award,
+  CalendarDays,
+  Check,
+  Download,
+  QrCode,
+  Radio,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import BackBar from "../components/BackBar";
 import {
   ACCENT_LINE,
@@ -20,16 +31,22 @@ import {
 } from "../lib/constants";
 import { descargarFlyerPNG, exportarFlyerBlob, renderFlyerToCanvas } from "../lib/flyerCanvas";
 import {
+  DEFAULT_PROMO_FEATURES,
   FLYER_FORMATS,
   FLYER_TEMPLATES,
+  FLYER_TEXT_LIMITS,
+  PROMO_FEATURES,
   TOP_CATEGORIES,
   calcularTopEstadisticas,
+  datosFlyerEnVivo,
   datosFlyerMatchday,
   datosFlyerMvp,
   defaultsTextoFlyer,
   nombreArchivoFlyer,
+  partidosOrdenadosPorJornada,
+  recortarTextoFlyer,
+  urlPublicaApp,
 } from "../lib/flyers";
-import { fmtFecha } from "../lib/formatters";
 import { matchesOf, teamName } from "../lib/helpers";
 import { agruparJornadas } from "../lib/jornadas";
 
@@ -39,7 +56,195 @@ const TEMPLATE_ICONS = {
   tops: Trophy,
   mvp: Award,
   matchday: CalendarDays,
+  en_vivo: Radio,
+  promo: QrCode,
 };
+
+function MatchCruceCard({
+  matchCruce,
+  matchdayData,
+  formato,
+  formatoInfo,
+  ligaNombre,
+  overrides,
+  qrUrl,
+  puedeCompartir,
+  setToast,
+  registerCanvas,
+}) {
+  const canvasRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+
+  const defaults = useMemo(
+    () =>
+      defaultsTextoFlyer({
+        tipo: "matchday_cruce",
+        ligaNombre,
+        matchdayData,
+        matchCruce,
+      }),
+    [ligaNombre, matchdayData, matchCruce],
+  );
+
+  const textos = useMemo(
+    () => ({
+      titulo: recortarTextoFlyer(overrides.titulo ?? defaults.titulo, FLYER_TEXT_LIMITS.titulo),
+      subtitulo: recortarTextoFlyer(
+        overrides.subtitulo ?? defaults.subtitulo,
+        FLYER_TEXT_LIMITS.subtitulo,
+      ),
+      etiqueta: recortarTextoFlyer(
+        overrides.etiqueta ?? defaults.etiqueta,
+        FLYER_TEXT_LIMITS.etiqueta,
+      ),
+      pie: recortarTextoFlyer(overrides.pie ?? defaults.pie, FLYER_TEXT_LIMITS.pie),
+    }),
+    [overrides, defaults],
+  );
+
+  const renderConfig = useMemo(
+    () => ({
+      tipo: "matchday_cruce",
+      formato,
+      textos,
+      matchdayData,
+      matchCruce,
+      qrUrl,
+    }),
+    [formato, textos, matchdayData, matchCruce, qrUrl],
+  );
+
+  useEffect(() => {
+    registerCanvas?.(matchCruce.id, { canvasRef, textos, matchCruce });
+    return () => registerCanvas?.(matchCruce.id, null);
+  }, [matchCruce, textos, registerCanvas]);
+
+  useEffect(() => {
+    let cancelado = false;
+    const dibujar = () => {
+      if (cancelado || !canvasRef.current) return;
+      renderFlyerToCanvas(canvasRef.current, renderConfig);
+    };
+    dibujar();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(dibujar).catch(() => {});
+    }
+    return () => {
+      cancelado = true;
+    };
+  }, [renderConfig]);
+
+  const descargar = async () => {
+    if (!canvasRef.current || busy) return;
+    setBusy(true);
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      renderFlyerToCanvas(canvasRef.current, renderConfig);
+      const archivo = nombreArchivoFlyer({
+        tipo: "matchday_cruce",
+        formato,
+        ligaNombre,
+        etiqueta: textos.etiqueta,
+        extra: `p${matchCruce.numeroPartido}-${matchCruce.equipoA}-vs-${matchCruce.equipoB}`,
+      });
+      await descargarFlyerPNG(canvasRef.current, archivo);
+      setToast?.(`Flyer cruce ${matchCruce.numeroPartido} descargado.`);
+    } catch (e) {
+      setToast?.(e?.message || "No se pudo descargar el flyer.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const compartir = async () => {
+    if (!canvasRef.current || busy || !puedeCompartir) return;
+    setBusy(true);
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      renderFlyerToCanvas(canvasRef.current, renderConfig);
+      const blob = await exportarFlyerBlob(canvasRef.current);
+      const archivo = nombreArchivoFlyer({
+        tipo: "matchday_cruce",
+        formato,
+        ligaNombre,
+        etiqueta: textos.etiqueta,
+        extra: `p${matchCruce.numeroPartido}`,
+      });
+      const file = new File([blob], archivo, { type: "image/png" });
+      if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
+        await descargarFlyerPNG(canvasRef.current, archivo);
+        setToast?.("Tu navegador no admite compartir imágenes: se descargó el PNG.");
+      } else {
+        await navigator.share({
+          title: `${matchCruce.equipoA} vs ${matchCruce.equipoB}`,
+          files: [file],
+        });
+      }
+    } catch (e) {
+      if (e?.name !== "AbortError") setToast?.("No se pudo compartir el flyer.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="flex w-[270px] shrink-0 flex-col gap-2.5 p-3 sm:w-[300px]"
+      style={{
+        background: INK,
+        border: `1px solid ${LINE}`,
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="font-mono-tech truncate text-[11px] font-extrabold uppercase"
+          style={{ color: ACCENT_TEXT }}
+        >
+          PARTIDO {String(matchCruce.numeroPartido || 1).padStart(2, "0")}
+        </span>
+        <span className="font-mono-tech text-[10px]" style={{ color: MUTED }}>
+          {formatoInfo.width}×{formatoInfo.height}
+        </span>
+      </div>
+
+      <p className="font-display truncate text-sm font-black uppercase" style={{ color: TEXT }}>
+        {matchCruce.equipoA} vs {matchCruce.equipoB}
+      </p>
+
+      <canvas
+        ref={canvasRef}
+        aria-label={`Flyer cruce ${matchCruce.equipoA} vs ${matchCruce.equipoB}`}
+        className="block h-auto w-full"
+        style={{ border: `1px solid ${LINE}` }}
+      />
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={descargar}
+          disabled={busy}
+          className="flex min-h-11 flex-1 items-center justify-center gap-1.5 text-[11px]"
+          style={btnPrimary}
+        >
+          <Download size={14} />
+          <span>{busy ? "..." : "PNG"}</span>
+        </button>
+        {puedeCompartir && (
+          <button
+            type="button"
+            onClick={compartir}
+            disabled={busy}
+            aria-label={`Compartir ${matchCruce.equipoA} vs ${matchCruce.equipoB}`}
+            className="flex min-h-11 items-center justify-center px-3"
+            style={btnGhost}
+          >
+            <Share2 size={14} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function FlyersView({
   db,
@@ -58,28 +263,35 @@ export default function FlyersView({
   const [sexo, setSexo] = useState("todos");
   const [jornadaTops, setJornadaTops] = useState("todas");
   const [limite, setLimite] = useState(5);
-  const [incluirEnCurso, setIncluirEnCurso] = useState(false);
 
   const [mvpModo, setMvpModo] = useState("jornada");
   const [mvpJornada, setMvpJornada] = useState("");
   const [mvpMatchId, setMvpMatchId] = useState("");
 
   const [matchdayJornada, setMatchdayJornada] = useState("");
+  const [matchdayModo, setMatchdayModo] = useState("jornada"); // "jornada" | "cruces"
+  const [enVivoMatchId, setEnVivoMatchId] = useState("");
+  const [promoIds, setPromoIds] = useState(DEFAULT_PROMO_FEATURES);
+
   const [overrides, setOverrides] = useState(EMPTY_OVERRIDES);
   const [exportando, setExportando] = useState(false);
 
   const canvasRef = useRef(null);
+  const crucesRegistryRef = useRef(new Map());
+
+  const registerCruceCanvas = useCallback((id, entry) => {
+    if (entry) crucesRegistryRef.current.set(id, entry);
+    else crucesRegistryRef.current.delete(id);
+  }, []);
 
   const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId]);
   const jornadas = useMemo(() => agruparJornadas(partidosLiga), [partidosLiga]);
-  const partidosJugados = useMemo(
+  const partidosFinalizadosPorJornada = useMemo(
     () =>
-      partidosLiga
-        .filter((m) => m.estado === "finalizado" || m.estado === "en_curso")
-        .sort((a, b) =>
-          `${b.fecha || ""}${b.hora || ""}`.localeCompare(`${a.fecha || ""}${a.hora || ""}`),
-        ),
-    [partidosLiga],
+      partidosOrdenadosPorJornada(db, ligaId)
+        .filter(({ match }) => match.estado === "finalizado")
+        .reverse(),
+    [db, ligaId],
   );
 
   const tops = useMemo(
@@ -89,9 +301,8 @@ export default function FlyersView({
         sexo,
         jornada: jornadaTops,
         limite,
-        incluirEnCurso,
       }),
-    [db, ligaId, categoria, sexo, jornadaTops, limite, incluirEnCurso],
+    [db, ligaId, categoria, sexo, jornadaTops, limite],
   );
 
   const mvpData = useMemo(
@@ -112,26 +323,64 @@ export default function FlyersView({
     [db, ligaId, matchdayJornada],
   );
 
+  const enVivoData = useMemo(
+    () =>
+      datosFlyerEnVivo(db, ligaId, {
+        matchId: enVivoMatchId || null,
+      }),
+    [db, ligaId, enVivoMatchId],
+  );
+
+  const promoFeaturesSeleccionadas = useMemo(
+    () => PROMO_FEATURES.filter((f) => promoIds.includes(f.id)),
+    [promoIds],
+  );
+
+  const esModoCruces = tipo === "matchday" && matchdayModo === "cruces";
+  const tipoParaDefaults = esModoCruces ? "matchday_cruce" : tipo;
+  const primerCruce = matchdayData?.partidos?.[0] || null;
+
   const textosDefault = useMemo(
     () =>
       defaultsTextoFlyer({
-        tipo,
+        tipo: tipoParaDefaults,
         ligaNombre: liga?.nombre,
         categoria,
         sexo,
         jornada: jornadaTops,
         mvpData,
         matchdayData,
+        matchCruce: primerCruce,
+        enVivoData,
       }),
-    [tipo, liga?.nombre, categoria, sexo, jornadaTops, mvpData, matchdayData],
+    [
+      tipoParaDefaults,
+      liga?.nombre,
+      categoria,
+      sexo,
+      jornadaTops,
+      mvpData,
+      matchdayData,
+      primerCruce,
+      enVivoData,
+    ],
   );
 
   const textos = useMemo(
     () => ({
-      titulo: overrides.titulo ?? textosDefault.titulo,
-      subtitulo: overrides.subtitulo ?? textosDefault.subtitulo,
-      etiqueta: overrides.etiqueta ?? textosDefault.etiqueta,
-      pie: overrides.pie ?? textosDefault.pie,
+      titulo: recortarTextoFlyer(
+        overrides.titulo ?? textosDefault.titulo,
+        FLYER_TEXT_LIMITS.titulo,
+      ),
+      subtitulo: recortarTextoFlyer(
+        overrides.subtitulo ?? textosDefault.subtitulo,
+        FLYER_TEXT_LIMITS.subtitulo,
+      ),
+      etiqueta: recortarTextoFlyer(
+        overrides.etiqueta ?? textosDefault.etiqueta,
+        FLYER_TEXT_LIMITS.etiqueta,
+      ),
+      pie: recortarTextoFlyer(overrides.pie ?? textosDefault.pie, FLYER_TEXT_LIMITS.pie),
     }),
     [overrides, textosDefault],
   );
@@ -139,6 +388,7 @@ export default function FlyersView({
   const tieneOverrides = Object.values(overrides).some((v) => v !== null);
   const formatoInfo = FLYER_FORMATS[formato] || FLYER_FORMATS.stories;
   const categoriaInfo = TOP_CATEGORIES[categoria] || TOP_CATEGORIES.puntos;
+  const qrUrl = useMemo(() => urlPublicaApp(), []);
 
   const renderConfig = useMemo(
     () => ({
@@ -149,11 +399,26 @@ export default function FlyersView({
       categoriaInfo,
       mvpData,
       matchdayData,
+      enVivoData,
+      promoFeatures: promoFeaturesSeleccionadas,
+      qrUrl,
     }),
-    [tipo, formato, textos, tops, categoriaInfo, mvpData, matchdayData],
+    [
+      tipo,
+      formato,
+      textos,
+      tops,
+      categoriaInfo,
+      mvpData,
+      matchdayData,
+      enVivoData,
+      promoFeaturesSeleccionadas,
+      qrUrl,
+    ],
   );
 
   useEffect(() => {
+    if (esModoCruces) return;
     let cancelado = false;
     const dibujar = () => {
       if (cancelado || !canvasRef.current) return;
@@ -166,7 +431,7 @@ export default function FlyersView({
     return () => {
       cancelado = true;
     };
-  }, [renderConfig]);
+  }, [renderConfig, esModoCruces]);
 
   const cambiarTipo = (nuevoTipo) => {
     setTipo(nuevoTipo);
@@ -174,7 +439,25 @@ export default function FlyersView({
   };
 
   const cambiarOverride = (campo, valor) => {
-    setOverrides((prev) => ({ ...prev, [campo]: valor }));
+    const max = FLYER_TEXT_LIMITS[campo];
+    setOverrides((prev) => ({ ...prev, [campo]: recortarTextoFlyer(valor, max) }));
+  };
+
+  const togglePromoFeature = (id) => {
+    setPromoIds((prev) => {
+      if (prev.includes(id)) {
+        if (prev.length <= 1) {
+          setToast?.("Dejá al menos una funcionalidad seleccionada.");
+          return prev;
+        }
+        return prev.filter((x) => x !== id);
+      }
+      if (prev.length >= 6) {
+        setToast?.("Podés mostrar hasta 6 funcionalidades en el flyer.");
+        return prev;
+      }
+      return [...prev, id];
+    });
   };
 
   const puedeCompartir = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -195,6 +478,34 @@ export default function FlyersView({
       setToast?.(`Flyer PNG descargado (${formatoInfo.width}×${formatoInfo.height}).`);
     } catch (e) {
       setToast?.(e?.message || "No se pudo exportar el flyer.");
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const handleDescargarTodosCruces = async () => {
+    if (exportando || matchdayData.partidos.length === 0) return;
+    setExportando(true);
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      let count = 0;
+      for (const p of matchdayData.partidos) {
+        const entry = crucesRegistryRef.current.get(p.id);
+        const canvas = entry?.canvasRef?.current;
+        if (!canvas) continue;
+        const archivo = nombreArchivoFlyer({
+          tipo: "matchday_cruce",
+          formato,
+          ligaNombre: liga?.nombre,
+          etiqueta: entry.textos.etiqueta,
+          extra: `p${p.numeroPartido}-${p.equipoA}-vs-${p.equipoB}`,
+        });
+        await descargarFlyerPNG(canvas, archivo);
+        count += 1;
+      }
+      setToast?.(`${count} flyer(s) de cruce descargado(s).`);
+    } catch (e) {
+      setToast?.(e?.message || "No se pudieron descargar todos los cruces.");
     } finally {
       setExportando(false);
     }
@@ -251,11 +562,8 @@ export default function FlyersView({
         title={`Flyers · ${liga?.nombre || "Liga"}`}
       />
 
-      {/* Cabecera compacta + selector rápido de plantilla */}
-      <section
-        className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-        style={panelStyle}
-      >
+      {/* Cabecera compacta + selector rápido de 5 plantillas */}
+      <section className="flex flex-col gap-3 p-4" style={panelStyle}>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <Sparkles size={15} color={ACCENT_TEXT} />
@@ -271,7 +579,7 @@ export default function FlyersView({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:shrink-0">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {Object.values(FLYER_TEMPLATES).map((tpl) => {
             const Icon = TEMPLATE_ICONS[tpl.id] || Sparkles;
             const activo = tipo === tpl.id;
@@ -296,7 +604,7 @@ export default function FlyersView({
         </div>
       </section>
 
-      {/* Grilla principal: Preview + Controles */}
+      {/* Grilla principal: Controles + Vista previa */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
         {/* Columna de controles */}
         <div className="order-2 flex flex-col gap-4 lg:order-1">
@@ -326,7 +634,7 @@ export default function FlyersView({
                   >
                     <span className="text-xs font-extrabold uppercase">{fmt.label}</span>
                     <span className="text-[11px]" style={{ color: activo ? TEXT : MUTED }}>
-                      {fmt.width} × {fmt.height} px
+                      {fmt.id === "stories" ? "Incluye QR abajo" : "Sin QR (salvo Promo)"}
                     </span>
                   </button>
                 );
@@ -387,8 +695,8 @@ export default function FlyersView({
                       style={fieldStyle}
                     >
                       <option value="todos">Mixto (todos)</option>
-                      <option value="varon">Varones (♂)</option>
-                      <option value="mujer">Mujeres (♀)</option>
+                      <option value="varon">Rama masculina</option>
+                      <option value="mujer">Rama femenina</option>
                     </select>
                   </label>
                 </div>
@@ -414,7 +722,6 @@ export default function FlyersView({
                       {jornadas.map((j) => (
                         <option key={j.numero} value={String(j.numero)}>
                           Jornada {String(j.numero).padStart(2, "0")}
-                          {j.fecha ? ` (${fmtFecha(j.fecha)})` : ""}
                         </option>
                       ))}
                     </select>
@@ -450,16 +757,6 @@ export default function FlyersView({
                     </div>
                   </div>
                 </div>
-
-                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={incluirEnCurso}
-                    onChange={(e) => setIncluirEnCurso(e.target.checked)}
-                    className="h-5 w-5 accent-[#CCFF00]"
-                  />
-                  <span style={{ color: MUTED }}>Incluir partidos en curso (en vivo)</span>
-                </label>
               </>
             )}
 
@@ -514,7 +811,6 @@ export default function FlyersView({
                       {jornadas.map((j) => (
                         <option key={j.numero} value={String(j.numero)}>
                           Jornada {String(j.numero).padStart(2, "0")}
-                          {j.fecha ? ` · ${fmtFecha(j.fecha)}` : ""}
                         </option>
                       ))}
                     </select>
@@ -525,7 +821,7 @@ export default function FlyersView({
                       className="font-mono-tech text-[11px] font-bold uppercase"
                       style={{ color: MUTED }}
                     >
-                      Partido
+                      Partido finalizado
                     </span>
                     <select
                       value={mvpMatchId}
@@ -536,11 +832,11 @@ export default function FlyersView({
                       className="min-h-11 w-full px-3 text-base outline-none"
                       style={fieldStyle}
                     >
-                      <option value="">Último partido jugado</option>
-                      {partidosJugados.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {fmtFecha(m.fecha)} · {teamName(db, m.equipo_a_id)} vs{" "}
-                          {teamName(db, m.equipo_b_id)}
+                      <option value="">Último partido finalizado</option>
+                      {partidosFinalizadosPorJornada.map(({ match, jornadaNumero }) => (
+                        <option key={match.id} value={match.id}>
+                          J{String(jornadaNumero).padStart(2, "0")} ·{" "}
+                          {teamName(db, match.equipo_a_id)} vs {teamName(db, match.equipo_b_id)}
                         </option>
                       ))}
                     </select>
@@ -550,35 +846,144 @@ export default function FlyersView({
             )}
 
             {tipo === "matchday" && (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "jornada", label: "Jornada completa" },
+                    { id: "cruces", label: "Por cruce (c/u)" },
+                  ].map((opt) => {
+                    const act = matchdayModo === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setMatchdayModo(opt.id);
+                          setOverrides(EMPTY_OVERRIDES);
+                        }}
+                        className="font-mono-tech min-h-11 text-xs font-extrabold uppercase"
+                        style={{
+                          background: act ? FLUOR : INK,
+                          color: act ? ON_FLUOR : TEXT,
+                          border: `1px solid ${act ? FLUOR : LINE}`,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label className="flex flex-col gap-1.5">
+                  <span
+                    className="font-mono-tech text-[11px] font-bold uppercase"
+                    style={{ color: MUTED }}
+                  >
+                    Jornada a publicar
+                  </span>
+                  <select
+                    value={matchdayJornada}
+                    onChange={(e) => {
+                      setMatchdayJornada(e.target.value);
+                      setOverrides(EMPTY_OVERRIDES);
+                    }}
+                    className="min-h-11 w-full px-3 text-base outline-none"
+                    style={fieldStyle}
+                  >
+                    <option value="">Automática (jornada actual / próxima)</option>
+                    {jornadas.map((j) => (
+                      <option key={j.numero} value={String(j.numero)}>
+                        Jornada {String(j.numero).padStart(2, "0")} ({j.partidos.length} partidos)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+
+            {tipo === "en_vivo" && (
               <label className="flex flex-col gap-1.5">
                 <span
                   className="font-mono-tech text-[11px] font-bold uppercase"
                   style={{ color: MUTED }}
                 >
-                  Jornada a publicar
+                  Partido en curso
                 </span>
-                <select
-                  value={matchdayJornada}
-                  onChange={(e) => {
-                    setMatchdayJornada(e.target.value);
-                    setOverrides(EMPTY_OVERRIDES);
-                  }}
-                  className="min-h-11 w-full px-3 text-base outline-none"
-                  style={fieldStyle}
-                >
-                  <option value="">Automática (jornada actual / próxima)</option>
-                  {jornadas.map((j) => (
-                    <option key={j.numero} value={String(j.numero)}>
-                      Jornada {String(j.numero).padStart(2, "0")}
-                      {j.fecha ? ` · ${fmtFecha(j.fecha)}` : ""} ({j.partidos.length} partidos)
-                    </option>
-                  ))}
-                </select>
+                {enVivoData.partidosEnCurso.length === 0 ? (
+                  <p
+                    className="font-mono-tech px-3 py-2.5 text-xs"
+                    style={{ border: `1px solid ${LINE}`, background: INK, color: MUTED }}
+                  >
+                    No hay partidos en curso en este momento. Iniciá uno en planilla para armar el
+                    flyer en vivo.
+                  </p>
+                ) : (
+                  <select
+                    value={enVivoMatchId}
+                    onChange={(e) => {
+                      setEnVivoMatchId(e.target.value);
+                      setOverrides(EMPTY_OVERRIDES);
+                    }}
+                    className="min-h-11 w-full px-3 text-base outline-none"
+                    style={fieldStyle}
+                  >
+                    {enVivoData.partidosEnCurso.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        J{String(p.jornadaNumero).padStart(2, "0")} · {p.equipoA} vs {p.equipoB}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </label>
+            )}
+
+            {tipo === "promo" && (
+              <div className="flex flex-col gap-2">
+                <span
+                  className="font-mono-tech text-[11px] font-bold uppercase"
+                  style={{ color: MUTED }}
+                >
+                  Funcionalidades a destacar ({promoIds.length}/6)
+                </span>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {PROMO_FEATURES.map((f) => {
+                    const activo = promoIds.includes(f.id);
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => togglePromoFeature(f.id)}
+                        className="flex min-h-11 items-center gap-2 px-3 py-2 text-left"
+                        style={{
+                          background: activo ? ACCENT_SOFT : INK,
+                          border: `1px solid ${activo ? ACCENT_LINE : LINE}`,
+                          color: activo ? TEXT : MUTED,
+                          cursor: "pointer",
+                        }}
+                      >
+                        <span
+                          className="flex h-5 w-5 shrink-0 items-center justify-center"
+                          style={{
+                            background: activo ? FLUOR : SURFACE,
+                            color: ON_FLUOR,
+                            border: `1px solid ${activo ? FLUOR : LINE}`,
+                          }}
+                        >
+                          {activo && <Check size={13} strokeWidth={3} />}
+                        </span>
+                        <span className="font-mono-tech text-xs font-bold uppercase">
+                          {f.titulo}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
 
-          {/* Textos editables */}
+          {/* Textos editables con límite estricto de caracteres */}
           <div className="flex flex-col gap-3 p-4" style={panelStyle}>
             <div className="flex items-center justify-between gap-2">
               <p
@@ -605,108 +1010,117 @@ export default function FlyersView({
               )}
             </div>
 
-            <label className="flex flex-col gap-1">
-              <span
-                className="font-mono-tech text-[11px] font-bold uppercase"
-                style={{ color: MUTED }}
-              >
-                Título principal
-              </span>
-              <input
-                type="text"
-                value={textos.titulo}
-                onChange={(e) => cambiarOverride("titulo", e.target.value)}
-                maxLength={42}
-                className="min-h-11 w-full px-3 text-base outline-none"
-                style={fieldStyle}
-              />
-            </label>
-
-            <label className="flex flex-col gap-1">
-              <span
-                className="font-mono-tech text-[11px] font-bold uppercase"
-                style={{ color: MUTED }}
-              >
-                Subtítulo
-              </span>
-              <input
-                type="text"
-                value={textos.subtitulo}
-                onChange={(e) => cambiarOverride("subtitulo", e.target.value)}
-                maxLength={64}
-                className="min-h-11 w-full px-3 text-base outline-none"
-                style={fieldStyle}
-              />
-            </label>
+            {[
+              { key: "titulo", label: "Título principal" },
+              { key: "subtitulo", label: "Subtítulo" },
+            ].map((item) => (
+              <label key={item.key} className="flex flex-col gap-1">
+                <span className="flex items-center justify-between gap-2">
+                  <span
+                    className="font-mono-tech text-[11px] font-bold uppercase"
+                    style={{ color: MUTED }}
+                  >
+                    {item.label}
+                  </span>
+                  <span
+                    className="font-mono-tech text-[10px] tabular-nums"
+                    style={{ color: FAINT }}
+                  >
+                    {textos[item.key].length}/{FLYER_TEXT_LIMITS[item.key]}
+                  </span>
+                </span>
+                <input
+                  type="text"
+                  value={textos[item.key]}
+                  onChange={(e) => cambiarOverride(item.key, e.target.value)}
+                  maxLength={FLYER_TEXT_LIMITS[item.key]}
+                  className="min-h-11 w-full px-3 text-base outline-none"
+                  style={fieldStyle}
+                />
+              </label>
+            ))}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1">
-                <span
-                  className="font-mono-tech text-[11px] font-bold uppercase"
-                  style={{ color: MUTED }}
-                >
-                  Etiqueta / Jornada
-                </span>
-                <input
-                  type="text"
-                  value={textos.etiqueta}
-                  onChange={(e) => cambiarOverride("etiqueta", e.target.value)}
-                  maxLength={24}
-                  className="min-h-11 w-full px-3 text-base outline-none"
-                  style={fieldStyle}
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span
-                  className="font-mono-tech text-[11px] font-bold uppercase"
-                  style={{ color: MUTED }}
-                >
-                  Pie / Sponsor
-                </span>
-                <input
-                  type="text"
-                  value={textos.pie}
-                  onChange={(e) => cambiarOverride("pie", e.target.value)}
-                  maxLength={48}
-                  className="min-h-11 w-full px-3 text-base outline-none"
-                  style={fieldStyle}
-                />
-              </label>
+              {[
+                { key: "etiqueta", label: "Etiqueta / Jornada" },
+                { key: "pie", label: "Pie / Sponsor" },
+              ].map((item) => (
+                <label key={item.key} className="flex flex-col gap-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span
+                      className="font-mono-tech text-[11px] font-bold uppercase"
+                      style={{ color: MUTED }}
+                    >
+                      {item.label}
+                    </span>
+                    <span
+                      className="font-mono-tech text-[10px] tabular-nums"
+                      style={{ color: FAINT }}
+                    >
+                      {textos[item.key].length}/{FLYER_TEXT_LIMITS[item.key]}
+                    </span>
+                  </span>
+                  <input
+                    type="text"
+                    value={textos[item.key]}
+                    onChange={(e) => cambiarOverride(item.key, e.target.value)}
+                    maxLength={FLYER_TEXT_LIMITS[item.key]}
+                    className="min-h-11 w-full px-3 text-base outline-none"
+                    style={fieldStyle}
+                  />
+                </label>
+              ))}
             </div>
           </div>
 
           {/* Botones de exportación */}
-          <div className="flex flex-col gap-2 sm:flex-row">
+          {esModoCruces ? (
             <button
               type="button"
-              onClick={handleDescargar}
-              disabled={exportando}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2"
+              onClick={handleDescargarTodosCruces}
+              disabled={exportando || matchdayData.partidos.length === 0}
+              className="flex min-h-12 w-full items-center justify-center gap-2"
               style={btnPrimary}
             >
               <Download size={16} />
-              <span>{exportando ? "GENERANDO..." : "DESCARGAR PNG HD"}</span>
+              <span>
+                {exportando
+                  ? "GENERANDO..."
+                  : `DESCARGAR TODOS LOS CRUCES (${matchdayData.partidos.length})`}
+              </span>
             </button>
-
-            {puedeCompartir && (
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
-                onClick={handleCompartir}
+                onClick={handleDescargar}
                 disabled={exportando}
-                className="flex min-h-12 items-center justify-center gap-2 sm:px-5"
-                style={btnGhost}
+                className="flex min-h-12 flex-1 items-center justify-center gap-2"
+                style={btnPrimary}
               >
-                <Share2 size={16} />
-                <span>COMPARTIR</span>
+                <Download size={16} />
+                <span>{exportando ? "GENERANDO..." : "DESCARGAR PNG HD"}</span>
               </button>
-            )}
-          </div>
+
+              {puedeCompartir && (
+                <button
+                  type="button"
+                  onClick={handleCompartir}
+                  disabled={exportando}
+                  className="flex min-h-12 items-center justify-center gap-2 sm:px-5"
+                  style={btnGhost}
+                >
+                  <Share2 size={16} />
+                  <span>COMPARTIR</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Columna de vista previa en vivo */}
+        {/* Columna de vista previa */}
         <div
-          className="order-1 flex flex-col items-center gap-3 p-4 lg:sticky lg:top-20 lg:order-2"
+          className="order-1 flex min-w-0 flex-col gap-3 p-4 lg:sticky lg:top-20 lg:order-2"
           style={panelStyle}
         >
           <div className="flex w-full items-center justify-between gap-2">
@@ -714,7 +1128,9 @@ export default function FlyersView({
               className="font-mono-tech text-[11px] font-bold uppercase"
               style={{ color: MUTED }}
             >
-              VISTA PREVIA EN VIVO
+              {esModoCruces
+                ? `CRUCES DE LA JORNADA (${matchdayData.partidos.length})`
+                : "VISTA PREVIA EN VIVO"}
             </span>
             <span
               className="font-mono-tech px-2 py-0.5 text-[11px] font-bold tabular-nums"
@@ -724,30 +1140,66 @@ export default function FlyersView({
                 color: ACCENT_TEXT,
               }}
             >
-              {formatoInfo.width} × {formatoInfo.height} · {formatoInfo.short}
+              {formatoInfo.width} × {formatoInfo.height}
             </span>
           </div>
 
-          <div
-            className="flex w-full justify-center p-2 sm:p-4"
-            style={{
-              background: INK,
-              border: `1px solid ${LINE}`,
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              aria-label={`Vista previa del flyer ${FLYER_TEMPLATES[tipo]?.label}`}
-              className="block h-auto w-full"
+          {esModoCruces ? (
+            matchdayData.partidos.length === 0 ? (
+              <div
+                className="p-8 text-center"
+                style={{ background: INK, border: `1px solid ${LINE}` }}
+              >
+                <p className="font-display text-lg font-black uppercase" style={{ color: TEXT }}>
+                  Sin cruces en la jornada
+                </p>
+                <p className="mt-1 text-xs" style={{ color: MUTED }}>
+                  Elegí una jornada con partidos cargados.
+                </p>
+              </div>
+            ) : (
+              <div className="flex w-full min-w-0 flex-nowrap gap-4 overflow-x-auto pb-2">
+                {matchdayData.partidos.map((p) => (
+                  <MatchCruceCard
+                    key={p.id}
+                    matchCruce={p}
+                    matchdayData={matchdayData}
+                    formato={formato}
+                    formatoInfo={formatoInfo}
+                    ligaNombre={liga?.nombre}
+                    overrides={overrides}
+                    qrUrl={qrUrl}
+                    puedeCompartir={puedeCompartir}
+                    setToast={setToast}
+                    registerCanvas={registerCruceCanvas}
+                  />
+                ))}
+              </div>
+            )
+          ) : (
+            <div
+              className="flex w-full justify-center p-2 sm:p-4"
               style={{
-                maxWidth: formato === "stories" ? 360 : 420,
+                background: INK,
                 border: `1px solid ${LINE}`,
               }}
-            />
-          </div>
+            >
+              <canvas
+                ref={canvasRef}
+                aria-label={`Vista previa del flyer ${FLYER_TEMPLATES[tipo]?.label}`}
+                className="block h-auto w-full"
+                style={{
+                  maxWidth: formato === "stories" ? 360 : 420,
+                  border: `1px solid ${LINE}`,
+                }}
+              />
+            </div>
+          )}
 
           <p className="font-mono-tech text-center text-[11px]" style={{ color: FAINT }}>
-            Estética oficial Estadistik (Asfalto + Flúor + Dorado). Se exporta en alta resolución.
+            {formato === "stories" || tipo === "promo"
+              ? `QR integrado hacia ${qrUrl.replace(/^https?:\/\//i, "")}`
+              : "Formato Feed 4:5 limpio sin QR."}
           </p>
         </div>
       </div>

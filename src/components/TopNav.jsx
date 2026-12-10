@@ -64,7 +64,7 @@ export default function TopNav({
     { name: "users", label: "Usuarios", icon: KeyRound },
   ];
   const visible = items.filter((it) => {
-    if (it.name === "new") return canEdit;
+    if (it.name === "new" || it.name === "flyers") return canEdit;
     if (it.name === "users") return isAdmin;
     return true;
   });

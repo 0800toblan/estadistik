@@ -610,7 +610,17 @@ export default function App({
             efectividad={efectividad}
           />
         )}
-        {view.name === "flyers" && <FlyersView {...ctx} initialPreset={view.preset || "tops"} />}
+        {view.name === "flyers" &&
+          (canEdit ? (
+            <FlyersView {...ctx} initialPreset={view.preset || "tops"} />
+          ) : (
+            <HomeView
+              {...ctx}
+              user={ctx.canEdit}
+              onOpenLogin={onLogin}
+              onOpenAdmin={() => setView({ name: "users" })}
+            />
+          ))}
         {view.name === "standings" && (
           <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />
         )}

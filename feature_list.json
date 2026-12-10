@@ -282,11 +282,11 @@
     },
     {
       "id": "feat-036",
-      "name": "Generador de flyers (Tops, MVP, Matchday)",
-      "description": "Nueva vista y módulo puro para armar flyers descargables en PNG (Stories 1080x1920 y Feed 1080x1350) con estética Estadistik (Oscuro Asfalto + Flúor + Dorado) y textos editables, cubriendo plantillas de Tops estadísticos, MVP de jornada/partido y Matchday. Accesible desde la pestaña Flyers y desde Inicio.",
+      "name": "Generador de flyers (Tops, MVP, Matchday, En vivo, Promo App)",
+      "description": "Vista Flyers (solo usuarios habilitados canEdit) y motor Canvas 2D + QR ISO/IEC 18004 puro para exportar flyers PNG (Stories 1080x1920 con QR y Feed 1080x1350) con textos editables con límite de caracteres y guiados por jornadas/partidos sin fechas: Tops (sin sexo, Top 3 ampliado, Top Valoración con positivas destacadas), MVP (por jornada o último partido finalizado sin reabiertos), Matchday (jornada completa o cruces individuales lado a lado), En vivo y Promo App con funcionalidades configurables.",
       "dependencies": [],
       "status": "done",
-      "evidence": "Rama feature/generador-flyers (sin PR, por pedido del usuario). Nuevos src/lib/flyers.js (10 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js (renderizado Canvas 2D 1080x1920 y 1080x1350 para Tops, MVP y Matchday) y src/views/FlyersView.jsx. Integrado como pestaña en TopNav.jsx, banda FLYER STUDIO + FlipLink [05] FLYERS en HomeView.jsx y acceso rápido en StatsView.jsx. Probado en Chrome headless sobre vite preview con datos mock: Home 1440x900 (scrollWidth 1425<=1440) y 390x844 (scrollWidth 390<=390), FlyersView 1440x900 y 390x844 sin errores de consola y PNGs renderizados para Tops, MVP y Matchday. format:check OK, lint 0 errores, 136 tests OK, build OK."
+      "evidence": "Rama feature/generador-flyers (sin PR, por pedido del usuario). Nuevos src/lib/qrCode.js (4 tests en src/lib/qrCode.test.js: BCH, Reed-Solomon GF256 y matriz V1-V8), src/lib/flyers.js (11 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js y src/views/FlyersView.jsx. Acceso oculto para público y habilitado solo con canEdit en TopNav.jsx, HomeView.jsx, StatsView.jsx y App.jsx. Verificado en Chrome headless sobre vite preview: anónimo no ve Flyers (anonHasFlyers=false), autenticado sí (authHasFlyers=true), 3 cruces lado a lado sin overflow en 390x844 (scrollWidth 390), 0 errores de consola y PNGs validados visualmente. format:check OK, lint 0 errores (14 warnings preexistentes), 141 tests OK, build OK."
     }
   ]
 }
