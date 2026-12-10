@@ -2533,7 +2533,7 @@ export default function MatchView({
         </div>
       ) : (
         <>
-          {canEdit && enCurso && (
+          {!fullscreen && canEdit && enCurso && (
             <p
               className="live-tip font-mono-tech"
               style={{ marginBottom: 12, fontSize: 11, color: MUTED }}
@@ -3624,7 +3624,7 @@ function LiveTeamPanel({
         <div className="court-workspace-grid">
           {/* PANEL PLANTEL (Desktop izquierda / Mobile debajo de cancha) */}
           <aside
-            className="order-2 min-[960px]:order-1"
+            className={fullscreen ? "order-2" : "order-2 min-[960px]:order-1"}
             style={{
               border: `1px solid ${LINE}`,
               background: SURFACE,
@@ -3665,7 +3665,9 @@ function LiveTeamPanel({
                   <span>
                     PLANTEL ({enCancha.length}/{EN_CANCHA})
                   </span>
-                  {rosterOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  <span className="live-roster-chevron inline-flex">
+                    {rosterOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </span>
                 </button>
               ) : (
                 <span
@@ -3732,33 +3734,76 @@ function LiveTeamPanel({
               </div>
             )}
 
-            {!fullscreen && (
-              <div
-                style={{
-                  padding: 10,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 12,
-                  maxHeight: 460,
-                  overflowY: "auto",
-                  flex: 1,
-                }}
-              >
-                {readOnly ? (
-                  <>
-                    {info.filter((x) => x.s.en_cancha || x.jugo).length === 0 ? (
-                      <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
-                        Sin participación registrada.
-                      </p>
-                    ) : (
-                      info.filter((x) => x.s.en_cancha || x.jugo).map((x) => renderRosterRow(x))
-                    )}
-                  </>
-                ) : (
-                  <>
+            <div
+              className="live-roster-inline"
+              style={{
+                padding: 10,
+                display: "flex",
+                flexDirection: "column",
+                gap: 12,
+                maxHeight: 460,
+                overflowY: "auto",
+                flex: 1,
+              }}
+            >
+              {readOnly ? (
+                <>
+                  {info.filter((x) => x.s.en_cancha || x.jugo).length === 0 ? (
+                    <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                      Sin participación registrada.
+                    </p>
+                  ) : (
+                    info.filter((x) => x.s.en_cancha || x.jugo).map((x) => renderRosterRow(x))
+                  )}
+                </>
+              ) : (
+                <>
+                  <div
+                    className={mobileGenderTab === "varon" ? "block" : "hidden min-[960px]:block"}
+                  >
                     <div
-                      className={mobileGenderTab === "varon" ? "block" : "hidden min-[960px]:block"}
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: SEXO.varon.color,
+                        marginBottom: 6,
+                      }}
                     >
+                      <span>VARONES ♂</span>
+                      <span style={{ color: MUTED }}>{varones.length}</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {varones.map(renderRosterRow)}
+                    </div>
+                  </div>
+
+                  <div
+                    className={mobileGenderTab === "mujer" ? "block" : "hidden min-[960px]:block"}
+                  >
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: SEXO.mujer.color,
+                        marginBottom: 6,
+                      }}
+                    >
+                      <span>MUJERES ♀</span>
+                      <span style={{ color: MUTED }}>{mujeres.length}</span>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      {mujeres.map(renderRosterRow)}
+                    </div>
+                  </div>
+
+                  {sinGenero.length > 0 && (
+                    <div>
                       <div
                         className="font-mono-tech"
                         style={{
@@ -3766,70 +3811,26 @@ function LiveTeamPanel({
                           justifyContent: "space-between",
                           fontSize: 11,
                           fontWeight: 800,
-                          color: SEXO.varon.color,
+                          color: GOLD,
                           marginBottom: 6,
                         }}
                       >
-                        <span>VARONES ♂</span>
-                        <span style={{ color: MUTED }}>{varones.length}</span>
+                        <span>SIN GÉNERO ASIGNADO</span>
+                        <span style={{ color: MUTED }}>{sinGenero.length}</span>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {varones.map(renderRosterRow)}
+                        {sinGenero.map(renderRosterRow)}
                       </div>
                     </div>
-
-                    <div
-                      className={mobileGenderTab === "mujer" ? "block" : "hidden min-[960px]:block"}
-                    >
-                      <div
-                        className="font-mono-tech"
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          fontSize: 11,
-                          fontWeight: 800,
-                          color: SEXO.mujer.color,
-                          marginBottom: 6,
-                        }}
-                      >
-                        <span>MUJERES ♀</span>
-                        <span style={{ color: MUTED }}>{mujeres.length}</span>
-                      </div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {mujeres.map(renderRosterRow)}
-                      </div>
-                    </div>
-
-                    {sinGenero.length > 0 && (
-                      <div>
-                        <div
-                          className="font-mono-tech"
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            fontSize: 11,
-                            fontWeight: 800,
-                            color: GOLD,
-                            marginBottom: 6,
-                          }}
-                        >
-                          <span>SIN GÉNERO ASIGNADO</span>
-                          <span style={{ color: MUTED }}>{sinGenero.length}</span>
-                        </div>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                          {sinGenero.map(renderRosterRow)}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+                  )}
+                </>
+              )}
+            </div>
           </aside>
 
           {/* PANEL CANCHA ISOMÉTRICA 40x20m */}
           <div
-            className="order-1 min-[960px]:order-2"
+            className={fullscreen ? "order-1" : "order-1 min-[960px]:order-2"}
             style={{
               border: `1px solid ${LINE}`,
               background: SURFACE,
@@ -4132,7 +4133,7 @@ function LiveTeamPanel({
                     </span>
                   </>
                 ) : (
-                  "[SELECCIONÁ UN JUGADOR EN CANCHA]"
+                  "[SELECCIONÁ JUGADOR]"
                 )}
               </p>
             </div>
@@ -4318,9 +4319,10 @@ function LiveTeamPanel({
                             <span
                               style={{
                                 display: "block",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
+                                whiteSpace: "normal",
+                                lineHeight: 1.25,
+                                fontSize: 10,
+                                wordBreak: "break-word",
                               }}
                             >
                               {ev.detalle}
@@ -4401,9 +4403,10 @@ function LiveTeamPanel({
                             <span
                               style={{
                                 display: "block",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
+                                whiteSpace: "normal",
+                                lineHeight: 1.25,
+                                fontSize: 10,
+                                wordBreak: "break-word",
                               }}
                             >
                               {ev.detalle}
