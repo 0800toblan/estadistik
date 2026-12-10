@@ -1088,22 +1088,37 @@ function drawEnVivoBody(ctx, x, y, w, bottomLimit, isFeed, { enVivoData }) {
     return;
   }
 
-  // Barra EN VIVO
-  const liveBarH = isFeed ? 54 : 64;
-  ctx.fillStyle = "rgba(255, 77, 77, 0.14)";
+  // 1) Cinta superior de transmisión (● EN VIVO + período + sede/hora)
+  const liveBarH = isFeed ? 56 : 64;
+  ctx.fillStyle = PALETTE.ELEVATED;
   ctx.fillRect(x, y, w, liveBarH);
   ctx.strokeStyle = PALETTE.DANGER;
   ctx.lineWidth = 2;
   ctx.strokeRect(x, y, w, liveBarH);
 
+  const pillW = isFeed ? 174 : 190;
   ctx.fillStyle = PALETTE.DANGER;
+  ctx.fillRect(x, y, pillW, liveBarH);
+
+  // Halo + punto vivo
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
   ctx.beginPath();
-  ctx.arc(x + 28, y + liveBarH / 2, 8, 0, Math.PI * 2);
+  ctx.arc(x + 28, y + liveBarH / 2, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(x + 28, y + liveBarH / 2, 6, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.font = `900 ${isFeed ? 18 : 20}px ${FONT_MONO}`;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("EN VIVO", x + 48, y + liveBarH / 2 + 1);
+
   const liveInfo = [
-    "EN VIVO AHORA",
     enVivoData.periodoTexto,
+    enVivoData.etapa,
     enVivoData.hora ? `${enVivoData.hora} HS` : "",
     enVivoData.lugar,
   ]
@@ -1111,112 +1126,248 @@ function drawEnVivoBody(ctx, x, y, w, bottomLimit, isFeed, { enVivoData }) {
     .join(" · ")
     .toUpperCase();
 
-  ctx.font = `800 ${isFeed ? 18 : 20}px ${FONT_MONO}`;
+  ctx.font = `800 ${isFeed ? 17 : 19}px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.TEXT;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(truncateText(ctx, liveInfo, w - 64), x + 48, y + liveBarH / 2);
+  ctx.fillText(
+    truncateText(ctx, liveInfo || "MINUTO A MINUTO", w - pillW - 36),
+    x + pillW + 20,
+    y + liveBarH / 2 + 1,
+  );
 
-  // Marcador gigante
-  const boardY = y + liveBarH + (isFeed ? 18 : 24);
-  const boardH = isFeed ? 270 : 340;
-  ctx.fillStyle = PALETTE.ELEVATED;
-  ctx.fillRect(x, boardY, w, boardH);
+  // 2) Arena central protagonista del enfrentamiento
+  const destacados = (enVivoData.destacados || []).slice(0, 3);
+  const hasDestacados = destacados.length > 0;
+  const destTotalH = hasDestacados ? (isFeed ? 154 : 188) : 0;
+  const destGap = hasDestacados ? (isFeed ? 18 : 24) : 0;
+  const arenaY = y + liveBarH + (isFeed ? 16 : 22);
+  const arenaH = Math.max(360, bottomLimit - arenaY - destTotalH - destGap);
+
+  ctx.save();
+  ctx.fillStyle = PALETTE.SURFACE;
+  ctx.fillRect(x, arenaY, w, arenaH);
+
+  // Resplandores opuestos Equipo A (cian) y Equipo B (dorado) + luz central flúor
+  const glowA = ctx.createRadialGradient(x + 90, arenaY + 90, 20, x + 90, arenaY + 90, w * 0.72);
+  glowA.addColorStop(0, "rgba(56, 189, 248, 0.16)");
+  glowA.addColorStop(1, "rgba(17, 19, 23, 0)");
+  ctx.fillStyle = glowA;
+  ctx.fillRect(x, arenaY, w, arenaH);
+
+  const glowB = ctx.createRadialGradient(
+    x + w - 90,
+    arenaY + arenaH - 90,
+    20,
+    x + w - 90,
+    arenaY + arenaH - 90,
+    w * 0.72,
+  );
+  glowB.addColorStop(0, "rgba(227, 166, 62, 0.16)");
+  glowB.addColorStop(1, "rgba(17, 19, 23, 0)");
+  ctx.fillStyle = glowB;
+  ctx.fillRect(x, arenaY, w, arenaH);
+
+  // Marca de agua diagonal de estadio "LIVE"
+  ctx.beginPath();
+  ctx.rect(x, arenaY, w, arenaH);
+  ctx.clip();
+  ctx.save();
+  ctx.translate(x + w / 2, arenaY + arenaH / 2);
+  ctx.rotate(-0.14);
+  ctx.font = `900 ${isFeed ? 220 : 280}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.025)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("LIVE", 0, 0);
+  ctx.restore();
+  ctx.restore();
+
   ctx.strokeStyle = PALETTE.FLUOR;
   ctx.lineWidth = 3;
-  ctx.strokeRect(x, boardY, w, boardH);
+  ctx.strokeRect(x, arenaY, w, arenaH);
 
-  const halfW = (w - 40) / 2;
-  const drawSide = (teamStr, scoreVal, accent, sideX, align) => {
-    ctx.textAlign = align;
+  // Esquinas interiores de estadio
+  drawCornerBrackets(ctx, x + 16, arenaY + 16, w - 32, arenaH - 32, 18, PALETTE.GRID);
+
+  const scoreA = Number(enVivoData.scoreA) || 0;
+  const scoreB = Number(enVivoData.scoreB) || 0;
+  const leadA = scoreA > scoreB;
+  const leadB = scoreB > scoreA;
+  const empate = scoreA === scoreB;
+
+  const clashH = isFeed ? 78 : 94;
+  const teamZoneH = Math.floor((arenaH - clashH) / 2);
+
+  const drawArenaTeam = (teamNameStr, tagStr, accentColor, scoreVal, isLead, topY, alignBottom) => {
+    const padInner = 34;
+    const barW = 14;
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(x, topY, barW, teamZoneH);
+
+    // Resalte sutil de quien va arriba en el marcador
+    if (isLead) {
+      const leadGrad = ctx.createLinearGradient(x, topY, x + w, topY);
+      leadGrad.addColorStop(0, "rgba(204, 255, 0, 0.08)");
+      leadGrad.addColorStop(1, "rgba(204, 255, 0, 0)");
+      ctx.fillStyle = leadGrad;
+      ctx.fillRect(x + barW, topY, w - barW, teamZoneH);
+    }
+
+    const scoreColW = 220;
+    const nameX = x + padInner + 8;
+    const nameMaxW = w - padInner - scoreColW - 36;
+    const upper = (teamNameStr || "").toUpperCase();
+
+    const tagY = alignBottom ? topY + 26 : topY + 30;
+    ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    const upper = (teamStr || "").toUpperCase();
-    const sz = fitFontSize(
+    ctx.font = `800 ${isFeed ? 16 : 18}px ${FONT_MONO}`;
+    ctx.fillStyle = accentColor;
+    ctx.fillText(tagStr, nameX, tagY);
+
+    if (isLead) {
+      const tagW = ctx.measureText(tagStr).width;
+      ctx.fillStyle = PALETTE.FLUOR;
+      ctx.fillRect(nameX + tagW + 16, tagY - 2, 118, 24);
+      ctx.font = `900 13px ${FONT_MONO}`;
+      ctx.fillStyle = PALETTE.ON_FLUOR;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("ARRIBA", nameX + tagW + 16 + 59, tagY + 10);
+    }
+
+    const nameSize = fitFontSize(
       ctx,
       upper,
-      halfW - 24,
-      isFeed ? 34 : 42,
-      20,
+      nameMaxW,
+      isFeed ? 64 : 78,
+      30,
       (s) => `900 ${s}px ${FONT_DISPLAY}`,
     );
-    ctx.font = `900 ${sz}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = accent;
-    const tx = align === "left" ? sideX + 26 : sideX + halfW - 26;
-    ctx.fillText(truncateText(ctx, upper, halfW - 24), tx, boardY + (isFeed ? 28 : 36));
+    ctx.font = `900 ${nameSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = isLead ? PALETTE.FLUOR : empate ? PALETTE.DRAW : PALETTE.TEXT;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(truncateText(ctx, upper, nameMaxW), nameX, topY + teamZoneH * 0.58);
 
-    ctx.font = `900 ${isFeed ? 120 : 152}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = PALETTE.TEXT;
-    ctx.textBaseline = "bottom";
-    ctx.fillText(String(scoreVal), tx, boardY + boardH - (isFeed ? 22 : 28));
+    // Marcador enorme a la derecha
+    const scoreSize = isFeed ? 128 : 162;
+    ctx.font = `900 ${scoreSize}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = isLead ? PALETTE.FLUOR : empate ? PALETTE.DRAW : PALETTE.TEXT;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(scoreVal), x + w - 34, topY + teamZoneH * 0.54);
   };
 
-  drawSide(enVivoData.equipoA, enVivoData.scoreA, PALETTE.TEAM_A, x, "left");
-  drawSide(enVivoData.equipoB, enVivoData.scoreB, PALETTE.TEAM_B, x + halfW + 40, "right");
+  drawArenaTeam(
+    enVivoData.equipoA,
+    "LOCAL // EQUIPO A",
+    PALETTE.TEAM_A,
+    scoreA,
+    leadA,
+    arenaY,
+    false,
+  );
 
-  ctx.fillStyle = PALETTE.GRID;
-  ctx.fillRect(x + w / 2 - 1, boardY + 28, 2, boardH - 56);
-  ctx.fillStyle = PALETTE.FLUOR;
-  ctx.fillRect(x + w / 2 - 22, boardY + boardH / 2 - 22, 44, 44);
-  ctx.font = `900 18px ${FONT_MONO}`;
+  // Separador central de show con barra proporcional de dominio + emblema VS / EMPATE
+  const clashY = arenaY + teamZoneH;
+  const totalPts = scoreA + scoreB;
+  const ratioA = totalPts > 0 ? Math.max(0.15, Math.min(0.85, scoreA / totalPts)) : 0.5;
+  const barX = x + 28;
+  const barW = w - 56;
+  const barY = clashY + clashH / 2 - 4;
+
+  ctx.fillStyle = PALETTE.TEAM_A;
+  ctx.fillRect(barX, barY, Math.round(barW * ratioA), 8);
+  ctx.fillStyle = PALETTE.TEAM_B;
+  ctx.fillRect(barX + Math.round(barW * ratioA), barY, barW - Math.round(barW * ratioA), 8);
+
+  const centerBadgeText = empate && totalPts > 0 ? "EMPATE" : "VS";
+  const centerBadgeW = centerBadgeText === "EMPATE" ? 176 : 124;
+  const centerBadgeH = isFeed ? 54 : 62;
+  const centerBadgeX = x + (w - centerBadgeW) / 2;
+  const centerBadgeY = clashY + (clashH - centerBadgeH) / 2;
+
+  ctx.fillStyle = centerBadgeText === "EMPATE" ? PALETTE.DRAW : PALETTE.FLUOR;
+  ctx.fillRect(centerBadgeX, centerBadgeY, centerBadgeW, centerBadgeH);
+  ctx.strokeStyle = PALETTE.BG;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(centerBadgeX, centerBadgeY, centerBadgeW, centerBadgeH);
+
+  ctx.font = `900 ${centerBadgeText === "EMPATE" ? 24 : 30}px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.ON_FLUOR;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("VS", x + w / 2, boardY + boardH / 2);
+  ctx.fillText(centerBadgeText, x + w / 2, clashY + clashH / 2 + 1);
 
-  // Figuras parciales del partido en curso
-  const listTop = boardY + boardH + (isFeed ? 24 : 32);
-  const destacados = enVivoData.destacados || [];
-  if (destacados.length === 0) return;
+  drawArenaTeam(
+    enVivoData.equipoB,
+    "VISITANTE // EQUIPO B",
+    PALETTE.TEAM_B,
+    scoreB,
+    leadB,
+    clashY + clashH,
+    true,
+  );
 
-  ctx.font = `800 18px ${FONT_MONO}`;
+  // 3) Franja compacta de goleadores parciales (3 columnas horizontales)
+  if (!hasDestacados) return;
+  const destTop = arenaY + arenaH + destGap;
+
+  ctx.font = `800 16px ${FONT_MONO}`;
   ctx.fillStyle = PALETTE.FLUOR;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("GOLEADORES DEL PARTIDO", x, listTop);
+  ctx.fillText("FIGURAS EN CANCHA", x, destTop);
 
-  const itemsY = listTop + 34;
-  const remH = bottomLimit - itemsY;
-  const gap = 12;
-  const itemH = Math.min(
-    isFeed ? 92 : 122,
-    Math.floor((remH - gap * (destacados.length - 1)) / destacados.length),
-  );
+  const cardsY = destTop + 28;
+  const cardsH = bottomLimit - cardsY;
+  const colGap = 12;
+  const colW = (w - colGap * (destacados.length - 1)) / destacados.length;
 
   destacados.forEach((d, idx) => {
-    const cy = itemsY + idx * (itemH + gap);
+    const cx = x + idx * (colW + colGap);
     ctx.fillStyle = PALETTE.SURFACE;
-    ctx.fillRect(x, cy, w, itemH);
+    ctx.fillRect(cx, cardsY, colW, cardsH);
     ctx.strokeStyle = idx === 0 ? PALETTE.GOLD : PALETTE.GRID;
     ctx.lineWidth = 2;
-    ctx.strokeRect(x, cy, w, itemH);
+    ctx.strokeRect(cx, cardsY, colW, cardsH);
 
     const nombre = verNombre(d.player?.nombre || "").toUpperCase();
     const equipo = (d.team?.nombre || "").toUpperCase();
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = `900 ${isFeed ? 28 : 34}px ${FONT_DISPLAY}`;
-    ctx.fillStyle = PALETTE.TEXT;
-    ctx.fillText(truncateText(ctx, nombre, w - 260), x + 24, cy + itemH * 0.36);
 
-    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.font = `900 ${isFeed ? 22 : 25}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = PALETTE.TEXT;
+    ctx.fillText(truncateText(ctx, nombre, colW - 84), cx + 16, cardsY + 14);
+
+    ctx.font = `700 14px ${FONT_MONO}`;
     ctx.fillStyle = PALETTE.MUTED;
+    ctx.fillText(truncateText(ctx, equipo, colW - 84), cx + 16, cardsY + (isFeed ? 44 : 48));
+
+    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.fillStyle = PALETTE.FAINT;
     ctx.fillText(
       truncateText(
         ctx,
-        `${equipo} · ${d.detalle.asistencias} AS · ${d.detalle.rebotes} REB · VAL ${d.detalle.valoracion > 0 ? `+${d.detalle.valoracion}` : d.detalle.valoracion}`,
-        w - 260,
+        `${d.detalle.asistencias} AS · ${d.detalle.rebotes} REB · VAL ${d.detalle.valoracion > 0 ? `+${d.detalle.valoracion}` : d.detalle.valoracion}`,
+        colW - 32,
       ),
-      x + 24,
-      cy + itemH * 0.72,
+      cx + 16,
+      cardsY + cardsH - 28,
     );
 
     ctx.textAlign = "right";
-    ctx.font = `900 ${isFeed ? 44 : 54}px ${FONT_DISPLAY}`;
+    ctx.textBaseline = "top";
+    ctx.font = `900 ${isFeed ? 36 : 44}px ${FONT_DISPLAY}`;
     ctx.fillStyle = idx === 0 ? PALETTE.FLUOR : PALETTE.TEXT;
-    ctx.fillText(`${d.detalle.puntos}`, x + w - 24, cy + itemH * 0.44);
-    ctx.font = `800 14px ${FONT_MONO}`;
+    ctx.fillText(String(d.detalle.puntos), cx + colW - 16, cardsY + 12);
+
+    ctx.font = `800 12px ${FONT_MONO}`;
     ctx.fillStyle = PALETTE.MUTED;
-    ctx.fillText("GOLES", x + w - 24, cy + itemH * 0.78);
+    ctx.fillText("PTS", cx + colW - 16, cardsY + (isFeed ? 52 : 60));
   });
 }
 
