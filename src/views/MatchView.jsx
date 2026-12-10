@@ -1104,9 +1104,6 @@ export default function MatchView({
             }
           : st,
       ),
-    }));
-    commit((prev) => ({
-      ...prev,
       matches: prev.matches.map((m) =>
         m.id === matchId
           ? {
@@ -1115,6 +1112,11 @@ export default function MatchView({
               periodo_estado: "finalizado",
               reloj_segundos: segFinal,
               reloj_corriendo: false,
+              timeout_activo: false,
+              timeout_equipo_id: null,
+              timeout_inicio_en: null,
+              timer_etapa: "FIN",
+              timer_restante_seg: 0,
               resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
               resultado_equipo_b: matchScore(prev, matchId, m.equipo_b_id),
             }
@@ -1133,7 +1135,15 @@ export default function MatchView({
     }
     commit((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)),
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              estado: "en_curso",
+              periodo_estado: m.periodo_estado === "finalizado" ? "pausado" : m.periodo_estado,
+            }
+          : m,
+      ),
     }));
   };
 
