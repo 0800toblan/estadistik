@@ -67,4 +67,20 @@ describe("computeLockedBracket", () => {
     expect(r.lockedSlots[2]).toBeNull();
     expect(r.lockedSlots[3]).toBeNull();
   });
+
+  it("usa la cantidad real de partidos programados en formato solo ida", () => {
+    const matches = [fin(1, 1, 2), fin(2, 1, 3), fin(3, 2, 3)];
+    const res = {
+      1: { 1: 4, 2: 1 },
+      2: { 1: 5, 3: 2 },
+      3: { 2: 3, 3: 1 },
+    };
+    const r = computeLockedBracket(teams, matches, scorer(res));
+
+    expect(r.totalRegularMatches).toBe(3);
+    expect(r.allRegularFinished).toBe(true);
+    expect(r.lockedSlots[1]).toMatchObject({ rank: 1, status: "FINALIZADO", pts: 6 });
+    expect(r.lockedSlots[2]).toMatchObject({ rank: 2, status: "FINALIZADO", pts: 3 });
+    expect(r.lockedSlots[3]).toMatchObject({ rank: 3, status: "FINALIZADO", pts: 0 });
+  });
 });

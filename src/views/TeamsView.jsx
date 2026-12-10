@@ -141,7 +141,7 @@ export default function TeamsView({
     <div>
       <BackBar
         onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
-        title={`Equipos · ${liga.nombre}`}
+        title={`Equipos · ${liga?.nombre || "Liga"}`}
       />
 
       <div style={{ marginBottom: 14, display: "flex", flexWrap: "wrap", gap: 6 }}>

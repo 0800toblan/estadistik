@@ -69,16 +69,24 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
     const isoAhora = ahora.toISOString();
 
     const targetSwap = isAdmin && swapMatchId ? db.matches.find((m) => m.id === swapMatchId) : null;
+    const pasoAFinalizado = isAdmin && estado === "finalizado" && match.estado !== "finalizado";
 
     commit((prev) => ({
       ...prev,
-      stats: cambioDeEquipos
-        ? prev.stats.filter((s) => {
-            if (s.partido_id !== match.id) return true;
-            const p = prev.players.find((pl) => pl.id === s.jugador_id);
-            return p && (p.equipo_id === equipoA || p.equipo_id === equipoB);
-          })
-        : prev.stats,
+      stats: (() => {
+        const baseStats = cambioDeEquipos
+          ? prev.stats.filter((s) => {
+              if (s.partido_id !== match.id) return true;
+              const p = prev.players.find((pl) => pl.id === s.jugador_id);
+              return p && (p.equipo_id === equipoA || p.equipo_id === equipoB);
+            })
+          : prev.stats;
+        return pasoAFinalizado
+          ? baseStats.map((st) =>
+              st.partido_id === match.id ? { ...st, en_cancha: false, zona: null } : st,
+            )
+          : baseStats;
+      })(),
       matches: prev.matches.map((m) => {
         if (m.id === match.id) {
           const nuevaFecha = targetSwap ? targetSwap.fecha : fecha;
@@ -121,6 +129,17 @@ export function EditMatchModal({ db, match, commit, onClose, onReopen, isAdmin, 
                 reloj_segundos: 0,
                 reloj_corriendo: false,
                 reloj_actualizado_en: null,
+                timer_etapa: "PREVIA",
+                timer_duracion_seg: 0,
+                timer_restante_seg: 0,
+                timer_etapas_restante: null,
+                timeout_activo: false,
+                timeout_equipo_id: null,
+                timeout_inicio_en: null,
+                timeout_restante_seg: null,
+                timeout_actualizado_en: null,
+                resultado_equipo_a: null,
+                resultado_equipo_b: null,
               };
             }
           }

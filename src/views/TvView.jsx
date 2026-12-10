@@ -18,11 +18,17 @@ import { fmtRelojNeto } from "../lib/formatters";
 import { matchScore, teamName } from "../lib/helpers";
 import { calcularEstadoTimer, esEtapaDeJuego } from "../lib/timer";
 
-function tocarChicharra() {
+function tocarChicharra(audioCtxRef) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+      audioCtxRef.current = new AudioCtx();
+    }
+    const ctx = audioCtxRef.current;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sawtooth";
@@ -38,13 +44,30 @@ function tocarChicharra() {
   }
 }
 
-export default function TvView({ db, matchId, syncMatchRow, syncStatRow, removeStatRow }) {
+export default function TvView({
+  db,
+  matchId,
+  syncMatchRow,
+  syncStatRow,
+  removeStatRow,
+  clearMatchStats,
+}) {
   const match = db.matches.find((m) => m.id === matchId);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [realtimeOk, setRealtimeOk] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const prevRestanteRef = useRef(null);
   const prevTimeoutRef = useRef(null);
+  const audioCtxRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
 
   const timerEstado = calcularEstadoTimer(match, nowMs);
 
@@ -63,14 +86,16 @@ export default function TvView({ db, matchId, syncMatchRow, syncStatRow, removeS
 
   // Sonido automático al llegar a 00:00 en etapa o en tiempo muerto
   useEffect(() => {
-    if (!soundOn || !match) return;
+    if (!match) return;
     const prevR = prevRestanteRef.current;
     const prevT = prevTimeoutRef.current;
-    if (prevR !== null && prevR > 0 && timerEstado.restanteSeg === 0) {
-      tocarChicharra();
-    }
-    if (prevT !== null && prevT > 0 && timerEstado.timeoutRestanteSeg === 0) {
-      tocarChicharra();
+    if (soundOn) {
+      if (prevR !== null && prevR > 0 && timerEstado.restanteSeg === 0) {
+        tocarChicharra(audioCtxRef);
+      }
+      if (prevT !== null && prevT > 0 && timerEstado.timeoutRestanteSeg === 0) {
+        tocarChicharra(audioCtxRef);
+      }
     }
     prevRestanteRef.current = timerEstado.restanteSeg;
     prevTimeoutRef.current = timerEstado.timeoutRestanteSeg;
@@ -89,9 +114,13 @@ export default function TvView({ db, matchId, syncMatchRow, syncStatRow, removeS
     }
     const { data: statsRows } = await supabase.from("stats").select("*").eq("partido_id", matchId);
     if (Array.isArray(statsRows)) {
-      statsRows.forEach((row) => syncStatRow?.(row));
+      if (statsRows.length === 0) {
+        clearMatchStats?.(matchId);
+      } else {
+        statsRows.forEach((row) => syncStatRow?.(row));
+      }
     }
-  }, [matchId, syncMatchRow, syncStatRow]);
+  }, [matchId, syncMatchRow, syncStatRow, clearMatchStats]);
 
   useEffect(() => {
     if (!matchId || typeof supabase?.channel !== "function") return;

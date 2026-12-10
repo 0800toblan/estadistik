@@ -14,6 +14,7 @@ export function createWakeLockController({
 
   let cancelled = false;
   let sentinel = null;
+  let inFlightRequest = null;
 
   const setActive = (val) => {
     if (!cancelled) onActiveChange(val);
@@ -21,30 +22,36 @@ export function createWakeLockController({
 
   const requestLock = async () => {
     if (!supported || cancelled || sentinel) return false;
+    if (inFlightRequest) return inFlightRequest;
     if (doc && doc.visibilityState === "hidden") return false;
-    try {
-      const nextSentinel = await nav.wakeLock.request("screen");
-      if (cancelled) {
-        try {
-          await nextSentinel.release();
-        } catch {
-          // Ignorar errores al liberar
+    inFlightRequest = (async () => {
+      try {
+        const nextSentinel = await nav.wakeLock.request("screen");
+        if (cancelled || sentinel) {
+          try {
+            await nextSentinel.release();
+          } catch {
+            // Ignorar errores al liberar
+          }
+          return Boolean(sentinel && !cancelled);
         }
+        sentinel = nextSentinel;
+        setActive(true);
+        nextSentinel.addEventListener?.("release", () => {
+          if (sentinel === nextSentinel) {
+            sentinel = null;
+            setActive(false);
+          }
+        });
+        return true;
+      } catch {
+        setActive(false);
         return false;
+      } finally {
+        inFlightRequest = null;
       }
-      sentinel = nextSentinel;
-      setActive(true);
-      nextSentinel.addEventListener?.("release", () => {
-        if (sentinel === nextSentinel) {
-          sentinel = null;
-          setActive(false);
-        }
-      });
-      return true;
-    } catch {
-      setActive(false);
-      return false;
-    }
+    })();
+    return inFlightRequest;
   };
 
   const handleVisibilityChange = () => {

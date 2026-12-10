@@ -231,7 +231,7 @@ export default function HomeView({
     }
     let cancelado = false;
     const formatearEvento = (ev) =>
-      `[${periodoCorto(ev.periodo)} ${fmtRelojNeto(segundosDeEvento(ev))}] ${ev.detalle.toUpperCase()}`;
+      `[${periodoCorto(ev.periodo)} ${fmtRelojNeto(segundosDeEvento(ev))}] ${String(ev.detalle || "").toUpperCase()}`;
 
     const fetchUltima = async () => {
       const { data } = await supabase
@@ -241,7 +241,7 @@ export default function HomeView({
         .order("segundo_neto", { ascending: false })
         .order("creado_en", { ascending: false })
         .limit(1);
-      if (!cancelado && data && data.length > 0) {
+      if (!cancelado && data && data.length > 0 && data[0]?.detalle) {
         setUltimaAccionTexto(formatearEvento(data[0]));
       } else if (!cancelado) {
         setUltimaAccionTexto(
@@ -540,6 +540,12 @@ export default function HomeView({
           role="button"
           tabIndex={0}
           onClick={() => setView({ name: "match", matchId: proximoPartido.id })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setView({ name: "match", matchId: proximoPartido.id });
+            }
+          }}
           style={{
             border: `1px solid ${LINE}`,
             background: SURFACE,

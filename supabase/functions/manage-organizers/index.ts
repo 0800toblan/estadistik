@@ -83,13 +83,20 @@ Deno.serve(async (req) => {
         .select("user_id");
       if (orgErr) return internalError("list organizers", orgErr);
 
-      const { data: usersData, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
-        page: 1,
-        perPage: 1000,
-      });
-      if (listErr) return internalError("list users", listErr);
+      const allUsers = [];
+      const perPage = 1000;
+      for (let page = 1; ; page++) {
+        const { data: usersData, error: listErr } = await supabaseAdmin.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+        if (listErr) return internalError("list users", listErr);
+        const batch = usersData?.users ?? [];
+        allUsers.push(...batch);
+        if (batch.length < perPage) break;
+      }
 
-      const usersById = new Map(usersData.users.map((u) => [u.id, u]));
+      const usersById = new Map(allUsers.map((u) => [u.id, u]));
       const organizers = (orgRows ?? []).map((row) => {
         const u = usersById.get(row.user_id);
         return {

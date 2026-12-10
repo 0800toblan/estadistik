@@ -12,12 +12,19 @@ export function useAuth() {
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      if (!data.session) setChecking(false);
-    });
+    let authEventReceived = false;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!mounted || authEventReceived) return;
+        setSession(data.session);
+        if (!data.session) setChecking(false);
+      })
+      .catch(() => {
+        if (mounted) setChecking(false);
+      });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      authEventReceived = true;
       if (mounted) setSession(s);
     });
     return () => {
@@ -26,8 +33,11 @@ export function useAuth() {
     };
   }, []);
 
+  const sessionUserId = session?.user?.id ?? null;
+  const sessionEmail = session?.user?.email ?? null;
+
   useEffect(() => {
-    if (!session) {
+    if (!sessionUserId) {
       setIsOrganizer(false);
       setUserRol("planillero");
       setOrgError("");
@@ -35,14 +45,14 @@ export function useAuth() {
       return;
     }
 
-    const admin = isSuperAdmin(session.user.email);
+    const admin = isSuperAdmin(sessionEmail);
     let cancelled = false;
     setChecking(true);
 
     supabase
       .from("organizers")
       .select("user_id, rol")
-      .eq("user_id", session.user.id)
+      .eq("user_id", sessionUserId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -60,7 +70,7 @@ export function useAuth() {
     return () => {
       cancelled = true;
     };
-  }, [session, tick]);
+  }, [sessionUserId, sessionEmail, tick]);
 
   return {
     session,

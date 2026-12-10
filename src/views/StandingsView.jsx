@@ -40,7 +40,7 @@ export default function StandingsView({
     <div>
       <BackBar
         onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
-        title={`Posiciones · ${liga.nombre}`}
+        title={`Posiciones · ${liga?.nombre || "Liga"}`}
         right={
           <span
             className="font-mono-tech tabular-nums"
