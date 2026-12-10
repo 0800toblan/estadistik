@@ -40,15 +40,17 @@ export function agruparAsistenciasConGoles(eventos = []) {
     const perA = Number(ev.periodo) || 1;
 
     let matchIdx = -1;
+    let bestDiff = Infinity;
     for (let j = 0; j < cloned.length; j++) {
       if (pairedGoalIndexes.has(j)) continue;
       const g = cloned[j];
       if (g.tipo !== "PUNTOS" || g.equipo_id !== ev.equipo_id) continue;
       if ((Number(g.periodo) || 1) !== perA) continue;
       const segG = Number(g.segundo_neto) || 0;
-      if (Math.abs(segA - segG) <= 30) {
+      const diff = Math.abs(segA - segG);
+      if (diff <= 30 && diff < bestDiff) {
+        bestDiff = diff;
         matchIdx = j;
-        if (j > i) break; // En orden descendente, el gol inmediatamente previo es el más cercano
       }
     }
 

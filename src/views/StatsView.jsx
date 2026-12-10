@@ -43,15 +43,18 @@ export default function StatsView({
   const [seasonFilter, setSeasonFilter] = useState("todas");
 
   const cardStyle = { borderRadius: 0, border: `1px solid ${LINE}`, background: SURFACE };
-  const partidosLiga = matchesOf(db, ligaId);
-  const equipos = teamsOf(db, ligaId);
+  const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId, matchesOf]);
+  const equipos = useMemo(() => teamsOf(db, ligaId), [db, ligaId, teamsOf]);
 
   const seasons = useMemo(() => {
     const years = new Set(partidosLiga.map((m) => m.fecha?.slice(0, 4)).filter(Boolean));
     return Array.from(years).sort().reverse();
   }, [partidosLiga]);
 
-  const finalizedMatches = partidosLiga.filter((m) => m.estado === "finalizado");
+  const finalizedMatches = useMemo(
+    () => partidosLiga.filter((m) => m.estado === "finalizado"),
+    [partidosLiga],
+  );
   const mvpsJornada = useMemo(() => mvpsPorJornada(db, ligaId), [db, ligaId]);
 
   const rows = useMemo(() => {
@@ -139,7 +142,7 @@ export default function StatsView({
     ];
     rows.forEach((r) =>
       filas.push([
-        liga.nombre,
+        liga?.nombre || "Liga",
         verNombre(r.player.nombre),
         r.player.numero ?? "",
         teamName(db, r.player.equipo_id),
@@ -190,14 +193,18 @@ export default function StatsView({
         if (playerFilter !== "todos" && p.id !== playerFilter) continue;
         const s = readStat(raw);
         filas.push([
-          liga.nombre,
+          liga?.nombre || "Liga",
           fmtFecha(m.fecha),
           m.hora || "",
           m.lugar || "",
           teamName(db, m.equipo_a_id),
           teamName(db, m.equipo_b_id),
           `${sa}-${sb}`,
-          m.estado === "finalizado" ? "Finalizado" : "En curso",
+          m.estado === "finalizado"
+            ? "Finalizado"
+            : m.estado === "en_curso"
+              ? "En curso"
+              : "Pendiente",
           verNombre(p.nombre),
           s.dorsal ?? p.numero ?? "",
           teamName(db, p.equipo_id),
@@ -219,7 +226,7 @@ export default function StatsView({
     <div>
       <BackBar
         onBack={() => (goBack ? goBack({ name: "home" }) : setView({ name: "home" }))}
-        title={`Estadísticas · ${liga.nombre}`}
+        title={`Estadísticas · ${liga?.nombre || "Liga"}`}
       />
 
       {rows.length > 0 && (

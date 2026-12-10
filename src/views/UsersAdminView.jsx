@@ -96,8 +96,10 @@ export default function UsersAdminView({ db, commit, setView, goBack, setToast, 
 
   const generarClave = () => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnprstuvwxyz23456789";
+    const bytes = new Uint32Array(10);
+    crypto.getRandomValues(bytes);
     let out = "Korf-";
-    for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    for (let i = 0; i < 10; i++) out += chars[bytes[i] % chars.length];
     setPassword(out);
     setShowPass(true);
   };
@@ -263,11 +265,16 @@ export default function UsersAdminView({ db, commit, setView, goBack, setToast, 
     }
   };
 
-  const copiarCredenciales = (cred) => {
+  const copiarCredenciales = async (cred) => {
     const etiqueta = cred.rol === "organizador" ? "Organizador" : "Planillero";
     const texto = `Acceso ESTADISTIK (${etiqueta})\nEmail: ${cred.email}\nContraseña: ${cred.password}`;
-    navigator.clipboard?.writeText(texto);
-    setToast("Credenciales copiadas al portapapeles.");
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Portapapeles no disponible");
+      await navigator.clipboard.writeText(texto);
+      setToast("Credenciales copiadas al portapapeles.");
+    } catch {
+      setToast("No se pudo copiar al portapapeles.");
+    }
   };
 
   return (

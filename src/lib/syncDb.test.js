@@ -187,4 +187,44 @@ describe("saveDiff", () => {
       { op: "delete", table: "leagues", ids: [1] },
     ]);
   });
+
+  it("en partidos existentes solo envía columnas modificadas sin pisar el timer", async () => {
+    const prev = {
+      ...vacio(),
+      matches: [
+        {
+          id: "m1",
+          liga_id: 1,
+          equipo_a_id: 2,
+          equipo_b_id: 3,
+          fecha: "2026-03-09",
+          estado: "en_curso",
+          timer_version: 5,
+          timer_restante_seg: 900,
+          timer_etapas_restante: { FIRST_HALF: 900 },
+          planillero_nombre: null,
+        },
+      ],
+    };
+    const next = {
+      ...prev,
+      matches: [
+        {
+          ...prev.matches[0],
+          timer_etapas_restante: { FIRST_HALF: 900 }, // nueva referencia, mismo valor
+          planillero_nombre: "Juan Pérez",
+        },
+      ],
+    };
+    await saveDiff(prev, next);
+    expect(calls).toEqual([
+      {
+        op: "update",
+        table: "matches",
+        row: { planillero_nombre: "Juan Pérez" },
+        col: "id",
+        id: "m1",
+      },
+    ]);
+  });
 });

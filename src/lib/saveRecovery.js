@@ -10,11 +10,20 @@ const TABLAS = [
 ];
 
 // Compara fila por fila sin depender del orden de las claves.
+const mismoValor = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k) => mismoValor(a[k], b[k]));
+};
+
 const mismaFila = (a, b) => {
   if (!a || !b) return a === b;
   const claves = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const clave of claves) {
-    if (a[clave] !== b[clave]) return false;
+    if (!mismoValor(a[clave], b[clave])) return false;
   }
   return true;
 };

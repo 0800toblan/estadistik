@@ -162,7 +162,7 @@ export default function TournamentView({
   const findCupMatch = (etapa, fallbackRonda, indexInRonda = 0) => {
     const byEtapa = cupMatches.find((m) => m.etapa === etapa);
     if (byEtapa) return byEtapa;
-    const byRonda = cupMatches.filter((m) => Number(m.ronda) === fallbackRonda);
+    const byRonda = cupMatches.filter((m) => Number(m.ronda) === fallbackRonda && !m.etapa);
     return byRonda[indexInRonda] || null;
   };
 
@@ -261,7 +261,7 @@ export default function TournamentView({
                 marginTop: 8,
               }}
             >
-              {liga.nombre}
+              {liga?.nombre || "Liga"}
             </h1>
             <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED, marginTop: 4 }}>
               {teams.length} EQUIPOS · {jornadas.length} JORNADAS · PLAYOFFS DE COPA

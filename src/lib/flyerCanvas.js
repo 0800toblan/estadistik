@@ -1971,11 +1971,14 @@ export async function descargarFlyerPNG(canvas, nombreArchivo = "estadistik-flye
   const blob = await exportarFlyerBlob(canvas);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
-  a.download = nombreArchivo;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    a.href = url;
+    a.download = nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    if (a.parentNode) a.parentNode.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return blob;
 }

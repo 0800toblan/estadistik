@@ -13,12 +13,34 @@ function canFinishAhead(challenger, defender) {
 
 export function computeLockedBracket(teams, regularMatches, getScore) {
   const totalTeams = teams.length;
-  const matchesPerTeam = Math.max(0, (totalTeams - 1) * 2);
-  const totalRegularMatches = (totalTeams * matchesPerTeam) / 2;
+  const fallbackPerTeam = Math.max(0, (totalTeams - 1) * 2);
+  const soloIdaTotal = (totalTeams * Math.max(0, totalTeams - 1)) / 2;
+  const idaVueltaTotal = (totalTeams * fallbackPerTeam) / 2;
 
   const finishedMatches = regularMatches.filter((m) => m.estado === "finalizado");
+  const hasUnfinishedScheduled = regularMatches.some((m) => m.estado !== "finalizado");
+  const isFinishedSoloIda =
+    !hasUnfinishedScheduled && soloIdaTotal > 0 && regularMatches.length === soloIdaTotal;
+
+  const totalRegularMatches = hasUnfinishedScheduled
+    ? regularMatches.length
+    : isFinishedSoloIda
+      ? soloIdaTotal
+      : Math.max(idaVueltaTotal, regularMatches.length);
+
   const allRegularFinished =
     totalRegularMatches > 0 && finishedMatches.length >= totalRegularMatches;
+
+  const pendientesPorEquipo = new Map();
+  if (hasUnfinishedScheduled) {
+    regularMatches.forEach((m) => {
+      if (m.estado === "finalizado") return;
+      pendientesPorEquipo.set(m.equipo_a_id, (pendientesPorEquipo.get(m.equipo_a_id) || 0) + 1);
+      pendientesPorEquipo.set(m.equipo_b_id, (pendientesPorEquipo.get(m.equipo_b_id) || 0) + 1);
+    });
+  }
+
+  const perTeamTarget = isFinishedSoloIda ? Math.max(0, totalTeams - 1) : fallbackPerTeam;
 
   const tableMap = new Map(
     teams.map((t) => [
@@ -33,7 +55,7 @@ export function computeLockedBracket(teams, regularMatches, getScore) {
         gc: 0,
         dg: 0,
         pts: 0,
-        rem: matchesPerTeam,
+        rem: hasUnfinishedScheduled ? pendientesPorEquipo.get(t.id) || 0 : perTeamTarget,
       },
     ]),
   );
@@ -48,8 +70,10 @@ export function computeLockedBracket(teams, regularMatches, getScore) {
 
     rowA.pj += 1;
     rowB.pj += 1;
-    rowA.rem = Math.max(0, matchesPerTeam - rowA.pj);
-    rowB.rem = Math.max(0, matchesPerTeam - rowB.pj);
+    if (!hasUnfinishedScheduled) {
+      rowA.rem = Math.max(0, perTeamTarget - rowA.pj);
+      rowB.rem = Math.max(0, perTeamTarget - rowB.pj);
+    }
 
     rowA.gf += gA;
     rowA.gc += gB;
