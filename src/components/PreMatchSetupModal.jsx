@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Check, Plus, ShieldCheck, UserMinus, Users, X } from "lucide-react";
 import {
   ACCENT_LINE,
-  ACCENT_SOFT,
   ACCENT_TEXT,
   ELEVATED,
   FLUOR,
@@ -74,10 +73,76 @@ export default function PreMatchSetupModal({
   const [rosterConfirmed, setRosterConfirmed] = useState(initialRosterConfirmed);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [catalog, setCatalog] = useState({ planillero: [], arbitro: [], entrenador: [] });
 
   useEffect(() => {
     setPlanilleros(parsePlanilleros(match?.planillero_nombre || ""));
   }, [match?.planillero_nombre]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const sets = {
+        planillero: new Map(),
+        arbitro: new Map(),
+        entrenador: new Map(),
+      };
+      const add = (rol, rawName) => {
+        const clean = limpiarNombrePlanillero(rawName || "");
+        if (!esNombrePlanilleroValido(clean)) return;
+        const key = clean.toLowerCase();
+        if (!sets[rol].has(key)) sets[rol].set(key, clean);
+      };
+
+      const [catRes, sigRes, matchRes] = await Promise.all([
+        supabase.from("match_officials_catalog").select("rol, nombre"),
+        supabase
+          .from("match_signatures")
+          .select("rol, nombre_firmante")
+          .neq("rol", "jugador")
+          .limit(300),
+        supabase
+          .from("matches")
+          .select("planillero_nombre")
+          .not("planillero_nombre", "is", null)
+          .limit(200),
+      ]);
+
+      if (cancelled) return;
+
+      if (!catRes.error && Array.isArray(catRes.data)) {
+        for (const row of catRes.data) {
+          if (row.rol in sets) add(row.rol, row.nombre);
+        }
+      }
+      if (!sigRes.error && Array.isArray(sigRes.data)) {
+        for (const row of sigRes.data) {
+          if (row.rol === "planillero") add("planillero", row.nombre_firmante);
+          else if (row.rol === "arbitro_1" || row.rol === "arbitro_2")
+            add("arbitro", row.nombre_firmante);
+          else if (row.rol === "entrenador_a" || row.rol === "entrenador_b")
+            add("entrenador", row.nombre_firmante);
+        }
+      }
+      if (!matchRes.error && Array.isArray(matchRes.data)) {
+        for (const row of matchRes.data) {
+          for (const n of parsePlanilleros(row.planillero_nombre || "")) {
+            add("planillero", n);
+          }
+        }
+      }
+
+      const sortList = (m) => Array.from(m.values()).sort((a, b) => a.localeCompare(b, "es"));
+      setCatalog({
+        planillero: sortList(sets.planillero),
+        arbitro: sortList(sets.arbitro),
+        entrenador: sortList(sets.entrenador),
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const pendingPlanillero = limpiarNombrePlanillero(planilleroInput);
   const effectivePlanilleros =
@@ -183,6 +248,23 @@ export default function PreMatchSetupModal({
           });
           if (insErr) throw insErr;
         }
+      }
+
+      // 2b) Guardar nuevos nombres en el catálogo reutilizable (sin bloquear si aún no existe la tabla)
+      const catalogRows = [
+        ...effectivePlanilleros.map((nombre) => ({ rol: "planillero", nombre })),
+        { rol: "arbitro", nombre: limpiarNombrePlanillero(arbitro1) },
+        ...(esNombrePlanilleroValido(arbitro2)
+          ? [{ rol: "arbitro", nombre: limpiarNombrePlanillero(arbitro2) }]
+          : []),
+        { rol: "entrenador", nombre: limpiarNombrePlanillero(dtA) },
+        { rol: "entrenador", nombre: limpiarNombrePlanillero(dtB) },
+      ].filter((r) => esNombrePlanilleroValido(r.nombre));
+
+      if (catalogRows.length > 0) {
+        await supabase
+          .from("match_officials_catalog")
+          .upsert(catalogRows, { onConflict: "rol,nombre", ignoreDuplicates: true });
       }
 
       // 3) Guardar estado no_juega de los jugadores en match_roster
@@ -305,6 +387,30 @@ export default function PreMatchSetupModal({
           <label style={labelStyle}>
             PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
           </label>
+          {catalog.planillero.length > 0 && planilleros.length < MAX_PLANILLEROS && (
+            <select
+              value=""
+              onChange={(e) => {
+                const chosen = e.target.value;
+                if (!chosen) return;
+                if (!planilleros.some((n) => n.toLowerCase() === chosen.toLowerCase())) {
+                  setPlanilleros((prev) => [...prev, chosen]);
+                  setError("");
+                }
+              }}
+              aria-label="Seleccionar planillero guardado"
+              style={{ ...inputStyle, marginBottom: 8 }}
+            >
+              <option value="">Elegir planillero guardado...</option>
+              {catalog.planillero
+                .filter((n) => !planilleros.some((p) => p.toLowerCase() === n.toLowerCase()))
+                .map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+            </select>
+          )}
           <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             <input
               type="text"
@@ -316,7 +422,7 @@ export default function PreMatchSetupModal({
                   handleAddPlanillero();
                 }
               }}
-              placeholder="Nombre y apellido del planillero..."
+              placeholder="O cargá uno nuevo (Nombre y apellido)..."
               style={{ ...inputStyle, flex: 1 }}
             />
             <button
@@ -381,49 +487,38 @@ export default function PreMatchSetupModal({
             marginBottom: 16,
           }}
         >
-          <div>
-            <label style={labelStyle}>ÁRBITRO PRINCIPAL (NOMBRE Y APELLIDO) *</label>
-            <input
-              type="text"
-              required
-              value={arbitro1}
-              onChange={(e) => setArbitro1(e.target.value)}
-              placeholder="Ej: Carlos Pérez"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>ÁRBITRO ASISTENTE (OPCIONAL)</label>
-            <input
-              type="text"
-              value={arbitro2}
-              onChange={(e) => setArbitro2(e.target.value)}
-              placeholder="Nombre y apellido (si hay)"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>DT {teamAName?.toUpperCase()} (NOMBRE Y APELLIDO) *</label>
-            <input
-              type="text"
-              required
-              value={dtA}
-              onChange={(e) => setDtA(e.target.value)}
-              placeholder="Ej: Laura Gómez"
-              style={inputStyle}
-            />
-          </div>
-          <div>
-            <label style={labelStyle}>DT {teamBName?.toUpperCase()} (NOMBRE Y APELLIDO) *</label>
-            <input
-              type="text"
-              required
-              value={dtB}
-              onChange={(e) => setDtB(e.target.value)}
-              placeholder="Ej: Martín Díaz"
-              style={inputStyle}
-            />
-          </div>
+          <OfficialPickerField
+            label="ÁRBITRO PRINCIPAL (NOMBRE Y APELLIDO) *"
+            value={arbitro1}
+            onChange={setArbitro1}
+            options={catalog.arbitro}
+            placeholder="Ej: Carlos Pérez"
+            required
+          />
+          <OfficialPickerField
+            label="ÁRBITRO ASISTENTE (OPCIONAL)"
+            value={arbitro2}
+            onChange={setArbitro2}
+            options={catalog.arbitro}
+            placeholder="Nombre y apellido (si hay)"
+            optionalLabel="Sin asistente (opcional)"
+          />
+          <OfficialPickerField
+            label={`DT ${teamAName?.toUpperCase()} (NOMBRE Y APELLIDO) *`}
+            value={dtA}
+            onChange={setDtA}
+            options={catalog.entrenador}
+            placeholder="Ej: Laura Gómez"
+            required
+          />
+          <OfficialPickerField
+            label={`DT ${teamBName?.toUpperCase()} (NOMBRE Y APELLIDO) *`}
+            value={dtB}
+            onChange={setDtB}
+            options={catalog.entrenador}
+            placeholder="Ej: Martín Díaz"
+            required
+          />
         </div>
 
         {/* 3. Confirmación de jugadores que NO JUEGAN */}
@@ -602,6 +697,94 @@ export default function PreMatchSetupModal({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function OfficialPickerField({
+  label,
+  value,
+  onChange,
+  options = [],
+  placeholder,
+  required = false,
+  optionalLabel = "Seleccionar guardado...",
+}) {
+  const matchedOption = options.find((opt) => opt.toLowerCase() === value.trim().toLowerCase());
+  const [manualMode, setManualMode] = useState(
+    () => options.length === 0 || (Boolean(value.trim()) && !matchedOption),
+  );
+
+  useEffect(() => {
+    if (options.length === 0) {
+      setManualMode(true);
+    } else if (
+      value.trim() &&
+      !options.some((o) => o.toLowerCase() === value.trim().toLowerCase())
+    ) {
+      setManualMode(true);
+    }
+  }, [options, value]);
+
+  return (
+    <div>
+      <label style={labelStyle}>{label}</label>
+      {options.length > 0 && !manualMode ? (
+        <select
+          required={required}
+          value={matchedOption || ""}
+          onChange={(e) => {
+            if (e.target.value === "__NEW__") {
+              setManualMode(true);
+              onChange("");
+            } else {
+              onChange(e.target.value);
+            }
+          }}
+          style={inputStyle}
+        >
+          <option value="">{optionalLabel}</option>
+          {options.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+          <option value="__NEW__">+ Cargar nuevo...</option>
+        </select>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <input
+            type="text"
+            required={required}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={placeholder}
+            style={inputStyle}
+          />
+          {options.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setManualMode(false);
+                if (!matchedOption) onChange("");
+              }}
+              className="font-mono-tech"
+              style={{
+                alignSelf: "flex-start",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                fontSize: 10,
+                fontWeight: 700,
+                color: ACCENT_TEXT,
+                cursor: "pointer",
+              }}
+            >
+              Elegir de guardados ({options.length})
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
