@@ -32,19 +32,14 @@ import { agruparAsistenciasConGoles, eventoStat } from "../lib/eventos";
 import { TIMER_STAGES, calcularEstadoTimer, esEtapaDeJuego, restanteDeEtapa } from "../lib/timer";
 import { useWakeLock } from "../lib/useWakeLock";
 import { mapearComandoATimerLocal } from "../lib/localTimerBridge";
-import {
-  MAX_PLANILLEROS,
-  esNombrePlanilleroValido,
-  formatPlanilleros,
-  limpiarNombrePlanillero,
-  parsePlanilleros,
-} from "../lib/planilleros";
+import { parsePlanilleros } from "../lib/planilleros";
 import { mvpsDelPartidoPorGenero } from "../lib/mvp";
 import BackBar from "../components/BackBar";
 import CourtBoard from "../components/CourtBoard";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
+import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
 import {
   SEXO,
   EN_CANCHA,
@@ -158,11 +153,20 @@ export default function MatchView({
   );
   const [localTimerOk, setLocalTimerOk] = useState(false);
   const localWsRef = useRef(null);
-  const planilleroRef = useRef(null);
   const [eventos, setEventos] = useState([]);
   const eventosAgrupados = agruparAsistenciasConGoles(eventos);
   const [cargandoEventos, setCargandoEventos] = useState(false);
-  const [planilleroInput, setPlanilleroInput] = useState("");
+
+  const [preMatchOpen, setPreMatchOpen] = useState(false);
+  const [preMatchLoaded, setPreMatchLoaded] = useState(false);
+  const [officialsMap, setOfficialsMap] = useState({
+    arbitro_1: "",
+    arbitro_2: "",
+    entrenador_a: "",
+    entrenador_b: "",
+  });
+  const [noJuegaMap, setNoJuegaMap] = useState({});
+  const [rosterConfirmed, setRosterConfirmed] = useState(false);
 
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const pendiente = match?.estado === "pendiente";
@@ -170,45 +174,75 @@ export default function MatchView({
   const enCurso = match?.estado === "en_curso";
 
   const planillerosLista = parsePlanilleros(match?.planillero_nombre || "");
-  const planilleroPendiente = limpiarNombrePlanillero(planilleroInput);
-  const planilleroPendienteValido = esNombrePlanilleroValido(planilleroPendiente);
-  const planilleroValido = planillerosLista.length > 0 || planilleroPendienteValido;
+  const preMatchCompleto = isPreMatchSetupComplete({
+    planilleros: planillerosLista,
+    arbitro1: officialsMap.arbitro_1,
+    dtA: officialsMap.entrenador_a,
+    dtB: officialsMap.entrenador_b,
+    rosterConfirmed,
+  });
 
-  const guardarListaPlanilleros = (lista) => {
-    if (!canEdit || finalized || !match) return;
-    const formateado = formatPlanilleros(lista);
-    if (formateado === (match.planillero_nombre || "")) return;
-    commit((prev) => ({
-      ...prev,
-      matches: prev.matches.map((m) =>
-        m.id === matchId ? { ...m, planillero_nombre: formateado || null } : m,
-      ),
-    }));
-  };
+  useEffect(() => {
+    let cancelled = false;
+    if (!matchId || !canEdit || finalized) {
+      setPreMatchLoaded(true);
+      return undefined;
+    }
 
-  const agregarPlanillero = () => {
-    if (!canEdit || finalized || !match) return;
-    if (planillerosLista.length >= MAX_PLANILLEROS) {
-      setToast(`Máximo ${MAX_PLANILLEROS} planilleros por partido.`);
-      return;
-    }
-    if (!planilleroPendienteValido) {
-      setToast("Ingresá nombre y apellido del planillero.");
-      planilleroRef.current?.focus();
-      return;
-    }
-    if (planillerosLista.some((n) => n.toLowerCase() === planilleroPendiente.toLowerCase())) {
-      setToast("Ese planillero ya está agregado.");
-      return;
-    }
-    guardarListaPlanilleros([...planillerosLista, planilleroPendiente]);
-    setPlanilleroInput("");
-  };
+    (async () => {
+      try {
+        const [sigRes, rosterRes] = await Promise.all([
+          supabase
+            .from("match_signatures")
+            .select("rol, nombre_firmante")
+            .eq("partido_id", matchId)
+            .neq("rol", "jugador"),
+          supabase.from("match_roster").select("jugador_id, no_juega").eq("partido_id", matchId),
+        ]);
 
-  const quitarPlanillero = (idx) => {
-    if (!canEdit || finalized || !match) return;
-    guardarListaPlanilleros(planillerosLista.filter((_, i) => i !== idx));
-  };
+        if (cancelled) return;
+
+        const nextOfficials = {
+          arbitro_1: "",
+          arbitro_2: "",
+          entrenador_a: "",
+          entrenador_b: "",
+        };
+        for (const row of sigRes.data || []) {
+          if (row.rol in nextOfficials) {
+            nextOfficials[row.rol] = row.nombre_firmante || "";
+          }
+        }
+        const nextNoJuega = {};
+        for (const row of rosterRes.data || []) {
+          if (row.no_juega) nextNoJuega[row.jugador_id] = true;
+        }
+        const hasRosterRows = (rosterRes.data || []).length > 0;
+
+        setOfficialsMap(nextOfficials);
+        setNoJuegaMap(nextNoJuega);
+        setRosterConfirmed(hasRosterRows);
+        setPreMatchLoaded(true);
+
+        const completo = isPreMatchSetupComplete({
+          planilleros: parsePlanilleros(match?.planillero_nombre || ""),
+          arbitro1: nextOfficials.arbitro_1,
+          dtA: nextOfficials.entrenador_a,
+          dtB: nextOfficials.entrenador_b,
+          rosterConfirmed: hasRosterRows,
+        });
+        if (!completo) {
+          setPreMatchOpen(true);
+        }
+      } catch {
+        if (!cancelled) setPreMatchLoaded(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId, canEdit, finalized]);
 
   const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
   const periodo = Number(match?.periodo) || 1;
@@ -598,27 +632,12 @@ export default function MatchView({
 
   const iniciarPrimerTiempo = async () => {
     if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
-    if (!planilleroValido) {
-      setToast("Ingresá nombre y apellido del planillero antes de iniciar el partido.");
-      planilleroRef.current?.focus();
+    if (!preMatchCompleto) {
+      setToast(
+        "Completá planillero, árbitro, DTs y confirmá los jugadores ausentes antes de iniciar el partido.",
+      );
+      setPreMatchOpen(true);
       return;
-    }
-    if (
-      planilleroPendienteValido &&
-      planillerosLista.length < MAX_PLANILLEROS &&
-      !planillerosLista.some((n) => n.toLowerCase() === planilleroPendiente.toLowerCase())
-    ) {
-      const nuevaLista = formatPlanilleros([...planillerosLista, planilleroPendiente]);
-      const { error: planErr } = await supabase
-        .from("matches")
-        .update({ planillero_nombre: nuevaLista })
-        .eq("id", matchId);
-      if (planErr) {
-        setToast("No se pudo guardar el planillero. Revisá la conexión.");
-        return;
-      }
-      syncMatchRow?.({ id: matchId, planillero_nombre: nuevaLista });
-      setPlanilleroInput("");
     }
     const ahora = new Date();
     const horaReal = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
@@ -660,9 +679,9 @@ export default function MatchView({
 
   const cambiarEtapaTimer = async (stage, durationSeg) => {
     if (!canEdit || finalized) return;
-    if (pendiente && stage !== "WARMUP" && !planilleroValido) {
-      setToast("Ingresá nombre y apellido del planillero antes de iniciar el partido.");
-      planilleroRef.current?.focus();
+    if (pendiente && stage !== "WARMUP" && !preMatchCompleto) {
+      setToast("Completá los datos previos del partido antes de iniciar.");
+      setPreMatchOpen(true);
       return;
     }
     const eraPendiente = pendiente;
@@ -1608,162 +1627,6 @@ export default function MatchView({
               </p>
             </div>
           </div>
-        </div>
-      )}
-
-      {canEdit && !finalized && !fullscreen && (
-        <div
-          style={{
-            marginBottom: 12,
-            border: `1px solid ${!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : LINE}`,
-            background: !planilleroValido && puedeIniciarPrimerTiempo ? AMBER_BG : SURFACE,
-            padding: "10px 14px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <User
-                size={14}
-                color={!planilleroValido && puedeIniciarPrimerTiempo ? GOLD : ACCENT_TEXT}
-              />
-              <span
-                className="font-mono-tech"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  letterSpacing: "0.06em",
-                  color: TEXT,
-                }}
-              >
-                PLANILLEROS ({planillerosLista.length}/{MAX_PLANILLEROS})
-              </span>
-              <span
-                className="font-mono-tech"
-                style={{
-                  fontSize: 10,
-                  fontWeight: 800,
-                  padding: "2px 6px",
-                  border: `1px solid ${planilleroValido ? ACCENT_LINE : GOLD}`,
-                  color: planilleroValido ? ACCENT_TEXT : GOLD,
-                  background: planilleroValido ? ACCENT_SOFT : GOLD_SOFT,
-                }}
-              >
-                {planilleroValido ? "LISTO" : "OBLIGATORIO PARA INICIAR"}
-              </span>
-            </div>
-
-            {planillerosLista.length < MAX_PLANILLEROS && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  flex: "1 1 260px",
-                  maxWidth: 420,
-                }}
-              >
-                <input
-                  ref={planilleroRef}
-                  type="text"
-                  value={planilleroInput}
-                  onChange={(e) => setPlanilleroInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      agregarPlanillero();
-                    }
-                  }}
-                  placeholder="Ej: Juan Pérez (nombre y apellido)"
-                  aria-label="Nombre y apellido del planillero"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    minHeight: 40,
-                    padding: "8px 12px",
-                    fontSize: 14,
-                    fontWeight: 600,
-                    background: INK,
-                    color: TEXT,
-                    border: `1px solid ${planilleroPendienteValido ? ACCENT_LINE : LINE}`,
-                    outline: "none",
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={agregarPlanillero}
-                  className="font-mono-tech"
-                  style={{
-                    minHeight: 40,
-                    padding: "0 12px",
-                    fontSize: 11,
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    background: planilleroPendienteValido ? FLUOR : INK,
-                    color: planilleroPendienteValido ? ON_FLUOR : TEXT,
-                    border: `1px solid ${planilleroPendienteValido ? ACCENT_LINE : LINE}`,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  <Plus size={14} /> Agregar
-                </button>
-              </div>
-            )}
-          </div>
-
-          {planillerosLista.length > 0 && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {planillerosLista.map((nombre, idx) => (
-                <span
-                  key={`${nombre}-${idx}`}
-                  className="font-mono-tech"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    background: INK,
-                    color: TEXT,
-                    border: `1px solid ${ACCENT_LINE}`,
-                  }}
-                >
-                  <User size={11} color={ACCENT_TEXT} />
-                  {nombre}
-                  <button
-                    type="button"
-                    onClick={() => quitarPlanillero(idx)}
-                    title={`Quitar a ${nombre}`}
-                    aria-label={`Quitar a ${nombre}`}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: MUTED,
-                      cursor: "pointer",
-                      padding: 0,
-                      display: "inline-flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    <X size={13} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
@@ -2913,71 +2776,6 @@ export default function MatchView({
                   </a>
                 </div>
               </div>
-
-              <div>
-                <p
-                  className="font-mono-tech"
-                  style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
-                >
-                  PLANILLEROS ({planillerosLista.length}/{MAX_PLANILLEROS})
-                </p>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <input
-                    value={planilleroInput}
-                    onChange={(e) => setPlanilleroInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        agregarPlanillero();
-                      }
-                    }}
-                    placeholder="Nombre del planillero..."
-                    style={{ ...inputStyle, flex: 1, minWidth: 0, padding: "6px 10px" }}
-                  />
-                  <button
-                    type="button"
-                    onClick={agregarPlanillero}
-                    disabled={planillerosLista.length >= MAX_PLANILLEROS}
-                    style={{ ...btnPrimary, minHeight: 38, padding: "0 12px" }}
-                  >
-                    +
-                  </button>
-                </div>
-                {planillerosLista.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                    {planillerosLista.map((nombre, idx) => (
-                      <span
-                        key={`${nombre}-${idx}`}
-                        className="font-mono-tech"
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          padding: "3px 8px",
-                          fontSize: 11,
-                          border: `1px solid ${LINE}`,
-                          background: INK,
-                        }}
-                      >
-                        {nombre}
-                        <button
-                          type="button"
-                          onClick={() => quitarPlanillero(idx)}
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: MUTED,
-                            cursor: "pointer",
-                            padding: 0,
-                          }}
-                        >
-                          <X size={12} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -3186,6 +2984,40 @@ export default function MatchView({
           commit={commit}
           onClose={() => setDeleteOpen(false)}
           afterDelete={() => setView({ name: "matches" })}
+        />
+      )}
+      {preMatchOpen && canEdit && !finalized && preMatchLoaded && (
+        <PreMatchSetupModal
+          match={match}
+          teamAName={teamName(db, match.equipo_a_id)}
+          teamBName={teamName(db, match.equipo_b_id)}
+          playersA={db.players.filter((p) => p.equipo_id === match.equipo_a_id)}
+          playersB={db.players.filter((p) => p.equipo_id === match.equipo_b_id)}
+          initialOfficials={officialsMap}
+          initialNoJuegaMap={noJuegaMap}
+          initialRosterConfirmed={rosterConfirmed}
+          mandatory={!preMatchCompleto}
+          onExitMatch={goBack}
+          onClose={() => setPreMatchOpen(false)}
+          onSaved={({ planillero_nombre, officials, noJuegaMap: nextNoJuega }) => {
+            syncMatchRow?.({ id: matchId, planillero_nombre });
+            commit((prev) => ({
+              ...prev,
+              matches: prev.matches.map((m) =>
+                m.id === matchId ? { ...m, planillero_nombre } : m,
+              ),
+            }));
+            setOfficialsMap({
+              arbitro_1: officials.arbitro_1 || "",
+              arbitro_2: officials.arbitro_2 || "",
+              entrenador_a: officials.entrenador_a || "",
+              entrenador_b: officials.entrenador_b || "",
+            });
+            setNoJuegaMap(nextNoJuega || {});
+            setRosterConfirmed(true);
+            setPreMatchOpen(false);
+            setToast("Datos de mesa y ausentes registrados correctamente.");
+          }}
         />
       )}
     </div>

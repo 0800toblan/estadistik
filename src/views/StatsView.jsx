@@ -55,6 +55,8 @@ export default function StatsView({
     () => partidosLiga.filter((m) => m.estado === "finalizado"),
     [partidosLiga],
   );
+  const hayFiltroActivo =
+    teamFilter !== "todos" || playerFilter !== "todos" || seasonFilter !== "todas";
   const mvpsJornada = useMemo(() => mvpsPorJornada(db, ligaId), [db, ligaId]);
 
   const rows = useMemo(() => {
@@ -379,7 +381,7 @@ export default function StatsView({
         )}
       </div>
 
-      {mvpsJornada.length > 0 && (
+      {!hayFiltroActivo && mvpsJornada.length > 0 && (
         <section style={{ marginBottom: 20 }}>
           <div
             style={{

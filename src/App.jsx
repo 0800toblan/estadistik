@@ -645,7 +645,7 @@ export default function App({
       <main
         style={{
           width: "100%",
-          maxWidth: view.name === "home" ? 1560 : 1380,
+          maxWidth: view.name === "teams" ? "none" : view.name === "home" ? 1560 : 1380,
           margin: "0 auto",
           padding: "24px clamp(16px, 3vw, 48px) 64px",
         }}
