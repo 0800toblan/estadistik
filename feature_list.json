@@ -287,6 +287,14 @@
       "dependencies": [],
       "status": "done",
       "evidence": "Rama feature/generador-flyers hacia main. Nuevos src/lib/qrCode.js (4 tests en src/lib/qrCode.test.js), src/lib/flyers.js (11 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js y src/views/FlyersView.jsx. Acceso habilitado solo con canEdit en TopNav.jsx, HomeView.jsx, StatsView.jsx y App.jsx. Verificado en Chrome headless sobre vite preview (anonHasFlyers=false, authHasFlyers=true, 3 cruces lado a lado sin overflow en 390x844, 0 errores de consola), probado en local por el usuario y CI checks en verde (format:check OK, lint 0 errores / 14 warnings preexistentes, 141 tests OK, build OK)."
+    },
+    {
+      "id": "feat-037",
+      "name": "Catálogo de autoridades, firmas digitales previas y acceso a app de firmas",
+      "description": "Guardar entrenadores, árbitros y planilleros en `match_officials_catalog` (migración `0021_catalogo_autoridades.sql`) para seleccionarlos ágilmente o cargar nuevos desde `PreMatchSetupModal.jsx`. Al guardar los datos previos del partido, abrir automáticamente `OfficialSignaturesModal.jsx` solo para DTs, árbitros y planillero (sin jugadores). Agregar botón `FIRMAS DIGITALES` en `MatchView.jsx` visible solo para usuarios logueados (`canEdit`) que abre `korfball-planillas` con `?match=<id>`.",
+      "dependencies": ["feat-034"],
+      "status": "done",
+      "evidence": "Rama feature/catalogo-autoridades-y-firmas hacia main (PR #75). Migración `0021_catalogo_autoridades.sql`, lógica pura en `src/lib/officialsCatalog.js` (3 tests en `src/lib/officialsCatalog.test.js`), `PreMatchSetupModal.jsx`, `OfficialSignaturesModal.jsx` y `MatchView.jsx` ajustados a `AGENTS.md` (tokens de `constants.js`, `minHeight: 44`, `fontSize: 16`). `npm run format:check` OK, `npm run lint` 0 errores, `npm test` 25 archivos / 147 tests OK, `npm run build` OK y `validate-harness.mjs` 100/100."
     }
   ]
 }

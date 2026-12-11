@@ -26,6 +26,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
+  PenTool,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { agruparAsistenciasConGoles, eventoStat } from "../lib/eventos";
@@ -38,6 +39,8 @@ import BackBar from "../components/BackBar";
 import CourtBoard from "../components/CourtBoard";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
+import OfficialSignaturesModal from "../components/OfficialSignaturesModal";
+import { buildPlanillasAppUrl } from "../lib/officialsCatalog";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
 import {
@@ -158,6 +161,7 @@ export default function MatchView({
   const [cargandoEventos, setCargandoEventos] = useState(false);
 
   const [preMatchOpen, setPreMatchOpen] = useState(false);
+  const [officialSigsOpen, setOfficialSigsOpen] = useState(false);
   const [preMatchLoaded, setPreMatchLoaded] = useState(false);
   const [officialsMap, setOfficialsMap] = useState({
     arbitro_1: "",
@@ -1444,6 +1448,33 @@ export default function MatchView({
                       ? "ENTRETIEMPO"
                       : "EN CURSO"}
               </span>
+              {canEdit && (
+                <a
+                  href={buildPlanillasAppUrl(matchId, import.meta.env.VITE_PLANILLAS_URL)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Abrir app de firmas digitales para este partido"
+                  className="font-mono-tech"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 44,
+                    padding: "4px 12px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    textDecoration: "none",
+                    color: ACCENT_TEXT,
+                    background: INK,
+                    border: `1px solid ${ACCENT_LINE}`,
+                  }}
+                >
+                  <PenTool size={13} />
+                  <span className="hidden sm:inline">FIRMAS DIGITALES</span>
+                  <span className="sm:hidden">FIRMAS</span>
+                </a>
+              )}
               {gestionaLiga && finalized && (
                 <button
                   type="button"
@@ -3016,8 +3047,17 @@ export default function MatchView({
             setNoJuegaMap(nextNoJuega || {});
             setRosterConfirmed(true);
             setPreMatchOpen(false);
-            setToast("Datos de mesa y ausentes registrados correctamente.");
+            setOfficialSigsOpen(true);
+            setToast("Datos de mesa y ausentes registrados. Tomá las firmas de autoridades.");
           }}
+        />
+      )}
+      {officialSigsOpen && canEdit && !finalized && (
+        <OfficialSignaturesModal
+          match={match}
+          teamAName={teamName(db, match.equipo_a_id)}
+          teamBName={teamName(db, match.equipo_b_id)}
+          onClose={() => setOfficialSigsOpen(false)}
         />
       )}
     </div>
