@@ -51,6 +51,97 @@ export default function TeamsView({
   const players = selected
     ? db.players.filter((p) => p.equipo_id === selected.id).sort(porGenero)
     : [];
+  const varones = players.filter((p) => p.sexo === "varon");
+  const mujeres = players.filter((p) => p.sexo === "mujer");
+  const sinSexo = players.filter((p) => p.sexo !== "varon" && p.sexo !== "mujer");
+
+  const renderPlayerRow = (p, isLast) => (
+    <div
+      key={p.id}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 12,
+        padding: "11px 16px",
+        borderBottom: isLast ? "none" : `1px solid ${LINE}`,
+      }}
+    >
+      <div style={{ display: "flex", minWidth: 0, alignItems: "center", gap: 10 }}>
+        <span
+          className="font-mono-tech tabular-nums"
+          style={{
+            display: "flex",
+            height: 28,
+            width: 32,
+            flexShrink: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            border: `1px solid ${LINE}`,
+            background: INK,
+            color: ACCENT_TEXT,
+            fontSize: 12,
+            fontWeight: 800,
+          }}
+        >
+          {p.numero ?? "–"}
+        </span>
+        <span
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            fontWeight: 600,
+          }}
+        >
+          {SEXO[p.sexo] ? (
+            <span style={{ color: SEXO[p.sexo].color, marginRight: 5 }}>{SEXO[p.sexo].sim}</span>
+          ) : (
+            ""
+          )}
+          {verNombre(p.nombre)}
+        </span>
+      </div>
+      {gestionaLiga && (
+        <div style={{ display: "flex", flexShrink: 0, gap: 4 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingId(p.id);
+              setForm({
+                nombre: verNombre(p.nombre),
+                numero: p.numero == null ? "" : String(p.numero),
+                sexo: p.sexo || "",
+              });
+            }}
+            aria-label="Editar"
+            style={{
+              padding: 8,
+              background: "transparent",
+              color: TEXT,
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            <Pencil size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(p)}
+            aria-label="Eliminar"
+            style={{
+              padding: 8,
+              background: "transparent",
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            <Trash2 size={15} color={RED} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
   const resetForm = () => {
     setForm({ nombre: "", numero: "", sexo: "" });
     setEditingId(null);
@@ -250,96 +341,93 @@ export default function TeamsView({
                 <EmptyState text="Todavía no hay jugadores cargados para este equipo." />
               </div>
             ) : (
-              <div>
-                {players.map((p, i) => (
+              <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 1, background: LINE }}>
+                <div style={{ background: ELEVATED }}>
                   <div
-                    key={p.id}
+                    className="font-mono-tech"
                     style={{
+                      padding: "9px 16px",
+                      borderBottom: `1px solid ${LINE}`,
                       display: "flex",
-                      alignItems: "center",
                       justifyContent: "space-between",
-                      gap: 12,
-                      padding: "11px 16px",
-                      borderBottom: i === players.length - 1 ? "none" : `1px solid ${LINE}`,
+                      alignItems: "center",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      color: SEXO.varon.color,
                     }}
                   >
-                    <div style={{ display: "flex", minWidth: 0, alignItems: "center", gap: 10 }}>
-                      <span
-                        className="font-mono-tech tabular-nums"
-                        style={{
-                          display: "flex",
-                          height: 28,
-                          width: 32,
-                          flexShrink: 0,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          border: `1px solid ${LINE}`,
-                          background: INK,
-                          color: ACCENT_TEXT,
-                          fontSize: 12,
-                          fontWeight: 800,
-                        }}
-                      >
-                        {p.numero ?? "–"}
-                      </span>
-                      <span
-                        style={{
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {SEXO[p.sexo] ? (
-                          <span style={{ color: SEXO[p.sexo].color, marginRight: 5 }}>
-                            {SEXO[p.sexo].sim}
-                          </span>
-                        ) : (
-                          ""
-                        )}
-                        {verNombre(p.nombre)}
-                      </span>
-                    </div>
-                    {gestionaLiga && (
-                      <div style={{ display: "flex", flexShrink: 0, gap: 4 }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(p.id);
-                            setForm({
-                              nombre: verNombre(p.nombre),
-                              numero: p.numero == null ? "" : String(p.numero),
-                              sexo: p.sexo || "",
-                            });
-                          }}
-                          aria-label="Editar"
-                          style={{
-                            padding: 8,
-                            background: "transparent",
-                            color: TEXT,
-                            border: "none",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(p)}
-                          aria-label="Eliminar"
-                          style={{
-                            padding: 8,
-                            background: "transparent",
-                            border: "none",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <Trash2 size={15} color={RED} />
-                        </button>
-                      </div>
-                    )}
+                    <span>{SEXO.varon.sim} VARONES</span>
+                    <span className="tabular-nums" style={{ color: MUTED }}>
+                      {varones.length}
+                    </span>
                   </div>
-                ))}
+                  {varones.length === 0 ? (
+                    <p
+                      className="font-mono-tech"
+                      style={{ padding: "14px 16px", fontSize: 11, color: MUTED }}
+                    >
+                      Sin varones cargados.
+                    </p>
+                  ) : (
+                    varones.map((p, i) => renderPlayerRow(p, i === varones.length - 1))
+                  )}
+                </div>
+
+                <div style={{ background: ELEVATED }}>
+                  <div
+                    className="font-mono-tech"
+                    style={{
+                      padding: "9px 16px",
+                      borderBottom: `1px solid ${LINE}`,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      fontSize: 11,
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      color: SEXO.mujer.color,
+                    }}
+                  >
+                    <span>{SEXO.mujer.sim} MUJERES</span>
+                    <span className="tabular-nums" style={{ color: MUTED }}>
+                      {mujeres.length}
+                    </span>
+                  </div>
+                  {mujeres.length === 0 ? (
+                    <p
+                      className="font-mono-tech"
+                      style={{ padding: "14px 16px", fontSize: 11, color: MUTED }}
+                    >
+                      Sin mujeres cargadas.
+                    </p>
+                  ) : (
+                    mujeres.map((p, i) => renderPlayerRow(p, i === mujeres.length - 1))
+                  )}
+                </div>
+
+                {sinSexo.length > 0 && (
+                  <div className="md:col-span-2" style={{ background: ELEVATED }}>
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        padding: "9px 16px",
+                        borderBottom: `1px solid ${LINE}`,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: "0.06em",
+                        color: MUTED,
+                      }}
+                    >
+                      <span>SIN SEXO ASIGNADO</span>
+                      <span className="tabular-nums">{sinSexo.length}</span>
+                    </div>
+                    {sinSexo.map((p, i) => renderPlayerRow(p, i === sinSexo.length - 1))}
+                  </div>
+                )}
               </div>
             )}
           </div>
