@@ -5,9 +5,9 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-10
-**Tarea activa:** feat-036 lista para revisión en PR desde `feature/generador-flyers`
-**Rama:** `feature/generador-flyers`
+**Última actualización (Last Updated):** 2026-12-11
+**Tarea activa:** Catálogo reutilizable de autoridades, firmas digitales previas y acceso a app de firmas en `feature/catalogo-autoridades-y-firmas`
+**Rama:** `feature/catalogo-autoridades-y-firmas`
 
 ### Hecho (What's Done)
 

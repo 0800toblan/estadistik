@@ -4,12 +4,14 @@ import {
   ACCENT_LINE,
   ACCENT_SOFT,
   ACCENT_TEXT,
+  DANGER_BG,
   ELEVATED,
   FLUOR,
   GOLD,
   GOLD_SOFT,
   INK,
   LINE,
+  MODAL_BACKDROP,
   MUTED,
   ON_FLUOR,
   RED,
@@ -18,15 +20,12 @@ import {
   btnGhost,
   btnPrimary,
 } from "../lib/constants";
+import { OFFICIAL_SIGNATURE_ROLES, sortOfficialSignatureRows } from "../lib/officialsCatalog";
 import { supabase } from "../lib/supabase";
 
-const OFFICIAL_ROLES_ORDER = [
-  "entrenador_a",
-  "entrenador_b",
-  "arbitro_1",
-  "arbitro_2",
-  "planillero",
-];
+// La firma digital debe tener alto contraste para imprimirse en la planilla A4 sobre fondo blanco
+const CANVAS_PAPER = "#FFFFFF";
+const CANVAS_INK = "#111827";
 
 function roleLabel(rol, teamAName, teamBName) {
   if (rol === "entrenador_a") return `DT ${teamAName || "Local"}`;
@@ -52,16 +51,13 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
       .from("match_signatures")
       .select("id, rol, nombre_firmante, firma_data_url, firmado_en, habilitado_re_firma")
       .eq("partido_id", match.id)
-      .in("rol", OFFICIAL_ROLES_ORDER);
+      .in("rol", OFFICIAL_SIGNATURE_ROLES);
     if (err) {
       setError(err.message || "No se pudieron cargar las firmas de autoridades.");
       setLoading(false);
       return;
     }
-    const ordered = [...(data || [])].sort(
-      (a, b) => OFFICIAL_ROLES_ORDER.indexOf(a.rol) - OFFICIAL_ROLES_ORDER.indexOf(b.rol),
-    );
-    setRows(ordered);
+    setRows(sortOfficialSignatureRows(data || []));
     setLoading(false);
   }, [match?.id]);
 
@@ -103,7 +99,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
         position: "fixed",
         inset: 0,
         zIndex: 1250,
-        background: "rgba(5, 6, 8, 0.86)",
+        background: MODAL_BACKDROP,
         backdropFilter: "blur(6px)",
         display: "flex",
         alignItems: "center",
@@ -162,7 +158,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
           <button
             type="button"
             onClick={onClose}
-            style={{ ...btnGhost, padding: "6px 8px" }}
+            style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
             aria-label="Cerrar"
           >
             <X size={16} />
@@ -174,7 +170,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
             style={{
               margin: "0 0 12px",
               padding: "8px 10px",
-              background: "rgba(239,68,68,0.12)",
+              background: DANGER_BG,
               border: `1px solid ${RED}`,
               color: RED,
               fontSize: 12,
@@ -261,7 +257,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                         height: 40,
                         width: 110,
                         objectFit: "contain",
-                        background: "#FFFFFF",
+                        background: CANVAS_PAPER,
                         border: `1px solid ${LINE}`,
                         padding: 2,
                       }}
@@ -276,7 +272,8 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 6,
-                      padding: "8px 12px",
+                      minHeight: 44,
+                      padding: "8px 14px",
                       fontSize: 11,
                     }}
                   >
@@ -299,6 +296,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
+                minHeight: 44,
                 padding: "10px 18px",
                 background: FLUOR,
                 color: ON_FLUOR,
@@ -336,7 +334,7 @@ function InlineSignaturePad({ title, saving, onCancel, onConfirm }) {
     canvas.setPointerCapture?.(e.pointerId);
     const ctx = canvas.getContext("2d");
     const pt = getPoint(e);
-    ctx.strokeStyle = "#111827";
+    ctx.strokeStyle = CANVAS_INK;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -384,7 +382,7 @@ function InlineSignaturePad({ title, saving, onCancel, onConfirm }) {
       </div>
       <div
         style={{
-          background: "#FFFFFF",
+          background: CANVAS_PAPER,
           border: `1px solid ${LINE}`,
           marginBottom: 12,
         }}
@@ -416,14 +414,25 @@ function InlineSignaturePad({ title, saving, onCancel, onConfirm }) {
         }}
       >
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" onClick={onCancel} style={btnGhost} disabled={saving}>
+          <button
+            type="button"
+            onClick={onCancel}
+            style={{ ...btnGhost, minHeight: 44 }}
+            disabled={saving}
+          >
             Volver
           </button>
           <button
             type="button"
             onClick={limpiar}
             disabled={saving}
-            style={{ ...btnGhost, display: "inline-flex", alignItems: "center", gap: 5 }}
+            style={{
+              ...btnGhost,
+              minHeight: 44,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+            }}
           >
             <Eraser size={14} /> Limpiar
           </button>
@@ -434,6 +443,7 @@ function InlineSignaturePad({ title, saving, onCancel, onConfirm }) {
           disabled={!hasStroke || saving}
           style={{
             ...btnPrimary,
+            minHeight: 44,
             display: "inline-flex",
             alignItems: "center",
             gap: 6,

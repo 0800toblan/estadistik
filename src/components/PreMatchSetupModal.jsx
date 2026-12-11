@@ -3,12 +3,14 @@ import { Check, Plus, ShieldCheck, UserMinus, Users, X } from "lucide-react";
 import {
   ACCENT_LINE,
   ACCENT_TEXT,
+  DANGER_BG,
   ELEVATED,
   FLUOR,
   GOLD,
   GOLD_SOFT,
   INK,
   LINE,
+  MODAL_BACKDROP,
   MUTED,
   ON_FLUOR,
   RED,
@@ -19,6 +21,7 @@ import {
   inputStyle,
   labelStyle,
 } from "../lib/constants";
+import { buildOfficialsCatalog } from "../lib/officialsCatalog";
 import {
   MAX_PLANILLEROS,
   esNombrePlanilleroValido,
@@ -27,6 +30,12 @@ import {
   parsePlanilleros,
 } from "../lib/planilleros";
 import { supabase } from "../lib/supabase";
+
+const mobileFieldStyle = {
+  ...inputStyle,
+  minHeight: 44,
+  fontSize: 16,
+};
 
 /**
  * Verifica que los datos mínimos obligatorios antes de iniciar el partido estén cargados.
@@ -82,18 +91,6 @@ export default function PreMatchSetupModal({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const sets = {
-        planillero: new Map(),
-        arbitro: new Map(),
-        entrenador: new Map(),
-      };
-      const add = (rol, rawName) => {
-        const clean = limpiarNombrePlanillero(rawName || "");
-        if (!esNombrePlanilleroValido(clean)) return;
-        const key = clean.toLowerCase();
-        if (!sets[rol].has(key)) sets[rol].set(key, clean);
-      };
-
       const [catRes, sigRes, matchRes] = await Promise.all([
         supabase.from("match_officials_catalog").select("rol, nombre"),
         supabase
@@ -110,34 +107,13 @@ export default function PreMatchSetupModal({
 
       if (cancelled) return;
 
-      if (!catRes.error && Array.isArray(catRes.data)) {
-        for (const row of catRes.data) {
-          if (row.rol in sets) add(row.rol, row.nombre);
-        }
-      }
-      if (!sigRes.error && Array.isArray(sigRes.data)) {
-        for (const row of sigRes.data) {
-          if (row.rol === "planillero") add("planillero", row.nombre_firmante);
-          else if (row.rol === "arbitro_1" || row.rol === "arbitro_2")
-            add("arbitro", row.nombre_firmante);
-          else if (row.rol === "entrenador_a" || row.rol === "entrenador_b")
-            add("entrenador", row.nombre_firmante);
-        }
-      }
-      if (!matchRes.error && Array.isArray(matchRes.data)) {
-        for (const row of matchRes.data) {
-          for (const n of parsePlanilleros(row.planillero_nombre || "")) {
-            add("planillero", n);
-          }
-        }
-      }
-
-      const sortList = (m) => Array.from(m.values()).sort((a, b) => a.localeCompare(b, "es"));
-      setCatalog({
-        planillero: sortList(sets.planillero),
-        arbitro: sortList(sets.arbitro),
-        entrenador: sortList(sets.entrenador),
-      });
+      setCatalog(
+        buildOfficialsCatalog({
+          catalogRows: !catRes.error ? catRes.data : [],
+          signatureRows: !sigRes.error ? sigRes.data : [],
+          matchRows: !matchRes.error ? matchRes.data : [],
+        }),
+      );
     })();
     return () => {
       cancelled = true;
@@ -311,7 +287,7 @@ export default function PreMatchSetupModal({
         position: "fixed",
         inset: 0,
         zIndex: 1200,
-        background: "rgba(5, 6, 8, 0.84)",
+        background: MODAL_BACKDROP,
         backdropFilter: "blur(6px)",
         display: "flex",
         alignItems: "center",
@@ -374,7 +350,7 @@ export default function PreMatchSetupModal({
             <button
               type="button"
               onClick={onClose}
-              style={{ ...btnGhost, padding: "6px 8px" }}
+              style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
               aria-label="Cerrar"
             >
               <X size={16} />
@@ -399,7 +375,7 @@ export default function PreMatchSetupModal({
                 }
               }}
               aria-label="Seleccionar planillero guardado"
-              style={{ ...inputStyle, marginBottom: 8 }}
+              style={{ ...mobileFieldStyle, marginBottom: 8 }}
             >
               <option value="">Elegir planillero guardado...</option>
               {catalog.planillero
@@ -423,7 +399,7 @@ export default function PreMatchSetupModal({
                 }
               }}
               placeholder="O cargá uno nuevo (Nombre y apellido)..."
-              style={{ ...inputStyle, flex: 1 }}
+              style={{ ...mobileFieldStyle, flex: 1 }}
             />
             <button
               type="button"
@@ -431,6 +407,7 @@ export default function PreMatchSetupModal({
               disabled={planilleros.length >= MAX_PLANILLEROS}
               style={{
                 ...btnPrimary,
+                minHeight: 44,
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 4,
@@ -650,7 +627,7 @@ export default function PreMatchSetupModal({
             style={{
               margin: "0 0 12px",
               padding: "8px 10px",
-              background: "rgba(239,68,68,0.12)",
+              background: DANGER_BG,
               border: `1px solid ${RED}`,
               color: RED,
               fontSize: 12,
@@ -671,7 +648,11 @@ export default function PreMatchSetupModal({
           }}
         >
           {mandatory && onExitMatch ? (
-            <button type="button" onClick={onExitMatch} style={{ ...btnGhost, fontSize: 12 }}>
+            <button
+              type="button"
+              onClick={onExitMatch}
+              style={{ ...btnGhost, minHeight: 44, fontSize: 12 }}
+            >
               Volver a partidos
             </button>
           ) : (
@@ -683,6 +664,7 @@ export default function PreMatchSetupModal({
             disabled={!canSubmit || saving}
             style={{
               ...btnPrimary,
+              minHeight: 44,
               display: "inline-flex",
               alignItems: "center",
               gap: 6,
@@ -741,7 +723,7 @@ function OfficialPickerField({
               onChange(e.target.value);
             }
           }}
-          style={inputStyle}
+          style={mobileFieldStyle}
         >
           <option value="">{optionalLabel}</option>
           {options.map((opt) => (
@@ -759,7 +741,7 @@ function OfficialPickerField({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
-            style={inputStyle}
+            style={mobileFieldStyle}
           />
           {options.length > 0 && (
             <button

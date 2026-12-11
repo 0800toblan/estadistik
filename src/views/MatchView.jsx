@@ -40,6 +40,7 @@ import CourtBoard from "../components/CourtBoard";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import OfficialSignaturesModal from "../components/OfficialSignaturesModal";
+import { buildPlanillasAppUrl } from "../lib/officialsCatalog";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
 import {
@@ -1449,7 +1450,7 @@ export default function MatchView({
               </span>
               {canEdit && (
                 <a
-                  href={`${import.meta.env.VITE_PLANILLAS_URL || "https://korfball-planillas.vercel.app"}?match=${encodeURIComponent(matchId)}`}
+                  href={buildPlanillasAppUrl(matchId, import.meta.env.VITE_PLANILLAS_URL)}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Abrir app de firmas digitales para este partido"
@@ -1458,8 +1459,8 @@ export default function MatchView({
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
-                    minHeight: 33,
-                    padding: "4px 10px",
+                    minHeight: 44,
+                    padding: "4px 12px",
                     fontSize: 11,
                     fontWeight: 800,
                     textTransform: "uppercase",
