@@ -61,7 +61,7 @@ describe("saveDiff", () => {
       {
         op: "upsert",
         table: "teams",
-        rows: [{ id: 2, liga_id: 1, nombre: "B2" }],
+        rows: [{ id: 2, liga_id: 1, nombre: "B2", entrenador_nombre: null }],
         opts: undefined,
       },
     ]);

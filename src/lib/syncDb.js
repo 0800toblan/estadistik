@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 // schemaMigrations.test.js verifica que todas existan en supabase/migrations.
 export const COLUMNS = {
   leagues: ["id", "nombre", "organizador_id"],
-  teams: ["id", "liga_id", "nombre"],
+  teams: ["id", "liga_id", "nombre", "entrenador_nombre"],
   players: ["id", "equipo_id", "nombre", "numero", "sexo"],
   matches: [
     "id",

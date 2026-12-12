@@ -19,10 +19,8 @@ import {
   Maximize2,
   X,
   Radio,
-  Link2,
   User,
   ExternalLink,
-  Download,
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
@@ -82,7 +80,6 @@ import {
   btnPrimary,
   btnGhost,
   btnDanger,
-  TIMER_PORTABLE_URL,
 } from "../lib/constants";
 import {
   verNombre,
@@ -100,6 +97,7 @@ import {
   teamName,
   resumenStats,
   matchScore,
+  calcularResultadoFinal,
 } from "../lib/helpers";
 import {
   estadoPeriodo,
@@ -148,13 +146,6 @@ export default function MatchView({
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [timerBusy, setTimerBusy] = useState(false);
   const [realtimeOk, setRealtimeOk] = useState(false);
-  const [localTimerEnabled, setLocalTimerEnabled] = useState(
-    () => window.localStorage?.getItem("estadistik_local_timer_enabled") === "1",
-  );
-  const [localTimerToken, setLocalTimerToken] = useState(
-    () => window.localStorage?.getItem("estadistik_local_timer_token") || "KBLL27",
-  );
-  const [localTimerOk, setLocalTimerOk] = useState(false);
   const localWsRef = useRef(null);
   const [eventos, setEventos] = useState([]);
   const eventosAgrupados = agruparAsistenciasConGoles(eventos);
@@ -406,14 +397,9 @@ export default function MatchView({
     return () => clearInterval(id);
   }, [matchId, finalized, realtimeOk, refrescarPartidoEnVivo]);
 
-  // Puente opcional hacia KORFBALL TIMER local (ws://localhost:3000/ws)
+  // Puente automático hacia KORFBALL TIMER local (ws://localhost:3000/ws)
   useEffect(() => {
-    const token = localTimerToken.trim().toUpperCase();
-    window.localStorage?.setItem("estadistik_local_timer_enabled", localTimerEnabled ? "1" : "0");
-    window.localStorage?.setItem("estadistik_local_timer_token", token);
-
-    if (!localTimerEnabled || !token || typeof WebSocket === "undefined") {
-      setLocalTimerOk(false);
+    if (!canEdit || finalized || typeof WebSocket === "undefined") {
       if (localWsRef.current) {
         localWsRef.current.close();
         localWsRef.current = null;
@@ -430,24 +416,10 @@ export default function MatchView({
         ws.close();
         return;
       }
-      ws.send(JSON.stringify({ type: "REGISTER", role: "controller", token }));
-      setLocalTimerOk(true);
-    };
-
-    ws.onmessage = (event) => {
-      try {
-        const msg = JSON.parse(String(event.data));
-        if (msg?.type === "ERROR" && msg?.code === "UNAUTHORIZED") {
-          setLocalTimerOk(false);
-          setToast("PIN de Timer Local (:3000) inválido.");
-        }
-      } catch {
-        // Ignorar mensajes malformados
-      }
+      ws.send(JSON.stringify({ type: "REGISTER", role: "controller", token: "KBLL27" }));
     };
 
     ws.onclose = () => {
-      if (!disposed) setLocalTimerOk(false);
       if (localWsRef.current === ws) localWsRef.current = null;
     };
 
@@ -457,11 +429,10 @@ export default function MatchView({
 
     return () => {
       disposed = true;
-      setLocalTimerOk(false);
       ws.close();
       if (localWsRef.current === ws) localWsRef.current = null;
     };
-  }, [localTimerEnabled, localTimerToken, setToast]);
+  }, [canEdit, finalized]);
 
   const enviarALocalTimer = useCallback((command, payload = {}) => {
     const ws = localWsRef.current;
@@ -1117,7 +1088,7 @@ export default function MatchView({
     }));
   };
 
-  const finalize = () => {
+  const finalize = async () => {
     const segFinal = calcularSegundosActuales(match);
     const periodoFinal = Number(match.periodo) || 1;
     const segundoPeriodoFinal = Math.max(0, segFinal - (Number(match.periodo_base_segundos) || 0));
@@ -1129,38 +1100,63 @@ export default function MatchView({
       segundoPeriodoOverride: segundoPeriodoFinal,
     });
 
-    commit((prev) => ({
-      ...prev,
-      stats: prev.stats.map((st) =>
-        st.partido_id === matchId
-          ? {
-              ...st,
-              en_cancha: false,
-              zona: null,
-              dorsal:
-                st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null,
-            }
-          : st,
-      ),
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              estado: "finalizado",
-              periodo_estado: "finalizado",
-              reloj_segundos: segFinal,
-              reloj_corriendo: false,
-              timeout_activo: false,
-              timeout_equipo_id: null,
-              timeout_inicio_en: null,
-              timer_etapa: "FIN",
-              timer_restante_seg: 0,
-              resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
-              resultado_equipo_b: matchScore(prev, matchId, m.equipo_b_id),
-            }
-          : m,
-      ),
-    }));
+    let remoteStats = null;
+    try {
+      const { data, error } = await supabase
+        .from("stats")
+        .select("jugador_id, puntos")
+        .eq("partido_id", matchId);
+      if (!error && Array.isArray(data)) remoteStats = data;
+    } catch {
+      // Si falla la red, se calcula con las stats locales
+    }
+
+    commit((prev) => {
+      const target = prev.matches.find((m) => m.id === matchId);
+      const scores = target
+        ? calcularResultadoFinal({
+            matchId,
+            equipoAId: target.equipo_a_id,
+            equipoBId: target.equipo_b_id,
+            players: prev.players,
+            localStats: prev.stats,
+            remoteStats,
+          })
+        : { a: 0, b: 0 };
+
+      return {
+        ...prev,
+        stats: prev.stats.map((st) =>
+          st.partido_id === matchId
+            ? {
+                ...st,
+                en_cancha: false,
+                zona: null,
+                dorsal:
+                  st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null,
+              }
+            : st,
+        ),
+        matches: prev.matches.map((m) =>
+          m.id === matchId
+            ? {
+                ...m,
+                estado: "finalizado",
+                periodo_estado: "finalizado",
+                reloj_segundos: segFinal,
+                reloj_corriendo: false,
+                timeout_activo: false,
+                timeout_equipo_id: null,
+                timeout_inicio_en: null,
+                timer_etapa: "FIN",
+                timer_restante_seg: 0,
+                resultado_equipo_a: scores.a,
+                resultado_equipo_b: scores.b,
+              }
+            : m,
+        ),
+      };
+    });
     enviarALocalTimer("PAUSE");
     setConfirmOpen(false);
     cerrarPlanillaCompleta();
@@ -1428,13 +1424,23 @@ export default function MatchView({
         <BackBar
           onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
           right={
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                flexWrap: "wrap",
+                gap: 8,
+                minWidth: 0,
+              }}
+            >
               <span
                 className="font-mono-tech"
                 style={{
                   padding: "4px 10px",
                   fontSize: 11,
                   fontWeight: 700,
+                  whiteSpace: "nowrap",
                   background: finalized ? SURFACE : ACCENT_SOFT,
                   color: finalized ? MUTED : ACCENT_TEXT,
                   border: `1px solid ${finalized ? LINE : ACCENT_LINE}`,
@@ -1458,13 +1464,17 @@ export default function MatchView({
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: 6,
-                    minHeight: 44,
-                    padding: "4px 12px",
+                    minHeight: 33,
+                    padding: "4px 10px",
                     fontSize: 11,
                     fontWeight: 800,
                     textTransform: "uppercase",
                     textDecoration: "none",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                    boxSizing: "border-box",
                     color: ACCENT_TEXT,
                     background: INK,
                     border: `1px solid ${ACCENT_LINE}`,
@@ -1482,10 +1492,11 @@ export default function MatchView({
                   title="Reabrir para editar estadísticas"
                   className="font-mono-tech"
                   style={{
-                    display: "flex",
+                    display: "inline-flex",
                     alignItems: "center",
                     gap: 6,
-                    padding: "7px 10px",
+                    minHeight: 33,
+                    padding: "4px 10px",
                     fontSize: 11,
                     fontWeight: 700,
                     color: ON_FLUOR,
@@ -2027,54 +2038,6 @@ export default function MatchView({
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <Link2 size={12} color={localTimerOk ? ACCENT_TEXT : MUTED} />
-                <span
-                  className="font-mono-tech"
-                  style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
-                >
-                  Timer:
-                </span>
-                <input
-                  type="text"
-                  value={localTimerToken}
-                  onChange={(e) => setLocalTimerToken(e.target.value)}
-                  placeholder="KBLL27"
-                  aria-label="PIN del Timer"
-                  className="font-mono-tech"
-                  style={{
-                    width: 82,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    background: INK,
-                    color: TEXT,
-                    border: `1px solid ${LINE}`,
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setLocalTimerEnabled((v) => !v)}
-                  title={
-                    localTimerOk
-                      ? "Espejando comandos hacia KORFBALL TIMER local (:3000)"
-                      : localTimerEnabled
-                        ? "KORFBALL TIMER no está abierto en esta PC (:3000). Podés usar TIMER TV igual o tocar para desconectar."
-                        : "Opcional: conectar con KORFBALL TIMER descargado en esta PC (:3000)"
-                  }
-                  className="font-mono-tech"
-                  style={{
-                    padding: "5px 9px",
-                    fontSize: 10,
-                    fontWeight: 800,
-                    cursor: "pointer",
-                    background: localTimerOk ? FLUOR : INK,
-                    color: localTimerOk ? ON_FLUOR : MUTED,
-                    border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
-                  }}
-                >
-                  {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
-                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -2099,27 +2062,6 @@ export default function MatchView({
                 >
                   <ExternalLink size={12} /> TIMER TV
                 </button>
-                <a
-                  href={TIMER_PORTABLE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download="korfball-timer-portable.zip"
-                  title="Descargar Korfball Timer portable (Windows, token KBLL27)"
-                  aria-label="Descargar Korfball Timer"
-                  className="font-mono-tech"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: "6px 8px",
-                    textDecoration: "none",
-                    background: INK,
-                    color: TEXT,
-                    border: `1px solid ${LINE}`,
-                  }}
-                >
-                  <Download size={13} />
-                </a>
               </div>
             </div>
           )}
@@ -2736,26 +2678,9 @@ export default function MatchView({
                   className="font-mono-tech"
                   style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 6 }}
                 >
-                  TIMER TV Y CONEXIÓN LOCAL ({localTimerToken})
+                  TIMER TV
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => setLocalTimerEnabled((v) => !v)}
-                    className="font-mono-tech"
-                    style={{
-                      minHeight: 36,
-                      padding: "4px 10px",
-                      fontSize: 10,
-                      fontWeight: 800,
-                      cursor: "pointer",
-                      background: localTimerOk ? FLUOR : INK,
-                      color: localTimerOk ? ON_FLUOR : MUTED,
-                      border: `1px solid ${localTimerOk ? ACCENT_LINE : LINE}`,
-                    }}
-                  >
-                    {localTimerOk ? "CONNECTED" : localTimerEnabled ? "SIN :3000" : "CONECTAR"}
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -2783,28 +2708,6 @@ export default function MatchView({
                   >
                     <ExternalLink size={12} /> TIMER TV
                   </button>
-                  <a
-                    href={TIMER_PORTABLE_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download="korfball-timer-portable.zip"
-                    className="font-mono-tech"
-                    style={{
-                      minHeight: 36,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      padding: "4px 10px",
-                      fontSize: 10,
-                      fontWeight: 800,
-                      textDecoration: "none",
-                      background: INK,
-                      color: TEXT,
-                      border: `1px solid ${LINE}`,
-                    }}
-                  >
-                    <Download size={13} /> DESCARGAR
-                  </a>
                 </div>
               </div>
             </div>
@@ -3025,8 +2928,11 @@ export default function MatchView({
           playersA={db.players.filter((p) => p.equipo_id === match.equipo_a_id)}
           playersB={db.players.filter((p) => p.equipo_id === match.equipo_b_id)}
           initialOfficials={officialsMap}
+          defaultDtA={db.teams.find((t) => t.id === match.equipo_a_id)?.entrenador_nombre || ""}
+          defaultDtB={db.teams.find((t) => t.id === match.equipo_b_id)?.entrenador_nombre || ""}
           initialNoJuegaMap={noJuegaMap}
           initialRosterConfirmed={rosterConfirmed}
+          canDeleteCatalog={gestionaLiga}
           mandatory={!preMatchCompleto}
           onExitMatch={goBack}
           onClose={() => setPreMatchOpen(false)}

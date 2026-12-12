@@ -61,24 +61,24 @@
       "name": "Partido en vivo para el público",
       "description": "La base se carga una sola vez (App.jsx, loadDb): marcador y reloj quedan congelados para el público y solo el minuto a minuto se refresca por polling. Suscribirse con Supabase Realtime a matches, stats y match_events del partido abierto.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "MatchView.jsx se suscribe con supabase.channel('match-live-<id>') vía postgres_changes a matches, stats y match_events, y HomeView.jsx vía home-live-<ligaId>. Merge seguro en src/lib/realtimeMerge.js y fix de pisado al rotar en PR #67 (ac5ed9b)."
     },
     {
       "id": "feat-009",
       "name": "Planilla desde varios dispositivos",
       "description": "saveDiff sube filas completas (gana el último): dos dispositivos se pisan el reloj y cambios_a/b de la fila del partido, y finalize (MatchView.jsx) calcula el resultado con stats locales. Mandar solo las columnas modificadas y recalcular el resultado con datos frescos.",
       "dependencies": ["feat-008"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "syncDb.js ya envía solo las columnas modificadas (patch) en filas existentes de matches (verificado en syncDb.test.js). En rama fix/finalize-datos-frescos: finalize() en MatchView.jsx consulta stats frescas de Supabase antes de cerrar y calcula el marcador con calcularResultadoFinal() (src/lib/helpers.js, 2 tests en helpers.test.js) con fallback a stats locales si falla la red."
     },
     {
       "id": "feat-010",
       "name": "Vista Copa funcional",
       "description": "La navegación al partido ya se arregló en el PR #14. Falta: onGenerateCupMatches no se pasa a TournamentView (handleGenerateCupMatches en App.jsx es código muerto); fase y ronda no existen en la base ni en COLUMNS; bracketClincher asume ida y vuelta. Requiere migración para fase/ronda.",
       "dependencies": [],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Resuelto en PRs previos: App.jsx pasa onGenerateCupMatches={handleGenerateCupMatches} a TournamentView (feat-027), fase/ronda existen en migraciones 0007/0008 y COLUMNS (feat-026), y bracketClincher.js soporta solo-ida, partidos pendientes e ida-y-vuelta (verificado en bracketClincher.test.js)."
     },
     {
       "id": "feat-011",
@@ -286,7 +286,7 @@
       "description": "Vista Flyers (solo usuarios habilitados canEdit) y motor Canvas 2D + QR ISO/IEC 18004 puro para exportar flyers PNG (Stories 1080x1920 con QR y Feed 1080x1350) con textos editables con límite de caracteres y guiados por jornadas/partidos sin fechas: Tops (sin sexo, Top 3 ampliado, Top Valoración con positivas destacadas), MVP (por jornada o último partido finalizado sin reabiertos), Matchday (jornada completa o cruces individuales lado a lado), En vivo (arena protagonista con divisor flúor) y Promo App (grilla 2 cols en Feed + modo Identidad ESTADISTIK Manifiesto Telemetría).",
       "dependencies": [],
       "status": "done",
-      "evidence": "Rama feature/generador-flyers hacia main. Nuevos src/lib/qrCode.js (4 tests en src/lib/qrCode.test.js), src/lib/flyers.js (11 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js y src/views/FlyersView.jsx. Acceso habilitado solo con canEdit en TopNav.jsx, HomeView.jsx, StatsView.jsx y App.jsx. Verificado en Chrome headless sobre vite preview (anonHasFlyers=false, authHasFlyers=true, 3 cruces lado a lado sin overflow en 390x844, 0 errores de consola), probado en local por el usuario y CI checks en verde (format:check OK, lint 0 errores / 14 warnings preexistentes, 141 tests OK, build OK)."
+      "evidence": "PR #71 mergeado en main (fca0a7e). Nuevos src/lib/qrCode.js (4 tests en src/lib/qrCode.test.js), src/lib/flyers.js (11 tests en src/lib/flyers.test.js), src/lib/flyerCanvas.js y src/views/FlyersView.jsx. Acceso habilitado solo con canEdit en TopNav.jsx, HomeView.jsx, StatsView.jsx y App.jsx. Verificado en Chrome headless sobre vite preview (anonHasFlyers=false, authHasFlyers=true, 3 cruces lado a lado sin overflow en 390x844, 0 errores de consola), probado en local por el usuario y CI checks en verde (141 tests OK, build OK)."
     },
     {
       "id": "feat-037",
@@ -294,7 +294,71 @@
       "description": "Guardar entrenadores, árbitros y planilleros en `match_officials_catalog` (migración `0021_catalogo_autoridades.sql`) para seleccionarlos ágilmente o cargar nuevos desde `PreMatchSetupModal.jsx`. Al guardar los datos previos del partido, abrir automáticamente `OfficialSignaturesModal.jsx` solo para DTs, árbitros y planillero (sin jugadores). Agregar botón `FIRMAS DIGITALES` en `MatchView.jsx` visible solo para usuarios logueados (`canEdit`) que abre `korfball-planillas` con `?match=<id>`.",
       "dependencies": ["feat-034"],
       "status": "done",
-      "evidence": "Rama feature/catalogo-autoridades-y-firmas hacia main (PR #75). Migración `0021_catalogo_autoridades.sql`, lógica pura en `src/lib/officialsCatalog.js` (3 tests en `src/lib/officialsCatalog.test.js`), `PreMatchSetupModal.jsx`, `OfficialSignaturesModal.jsx` y `MatchView.jsx` ajustados a `AGENTS.md` (tokens de `constants.js`, `minHeight: 44`, `fontSize: 16`). `npm run format:check` OK, `npm run lint` 0 errores, `npm test` 25 archivos / 147 tests OK, `npm run build` OK y `validate-harness.mjs` 100/100."
+      "evidence": "PR #75 mergeado en main (4590029). Migración `0021_catalogo_autoridades.sql`, lógica pura en `src/lib/officialsCatalog.js` (3 tests en `src/lib/officialsCatalog.test.js`), `PreMatchSetupModal.jsx`, `OfficialSignaturesModal.jsx` y `MatchView.jsx` ajustados a `AGENTS.md` (tokens de `constants.js`, `minHeight: 44`, `fontSize: 16`). `npm run format:check` OK, `npm run lint` 0 errores, `npm test` 25 archivos / 147 tests OK, `npm run build` OK y `validate-harness.mjs` 100/100."
+    },
+    {
+      "id": "feat-038",
+      "name": "Tema claro Suizo Flúor con detección del sistema y switch",
+      "description": "Soporte de tema claro (Suizo Flúor) y oscuro con detección automática de preferencia del sistema y selector manual en la navegación.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "PR #59 mergeado en main (0f2e19b)."
+    },
+    {
+      "id": "feat-039",
+      "name": "Cancha en vivo, rotación doble, planillero obligatorio y sync de timer",
+      "description": "Vista de cancha en vivo con rotación doble de ataque/defensa, exigencia de planillero asignado (hasta 3 planilleros) antes de iniciar/cambiar etapa y sincronización del reloj con el timer externo.",
+      "dependencies": ["feat-034"],
+      "status": "done",
+      "evidence": "PRs #61 (9ff6520), #62 (779215f) y #64 (9c798b6) mergeados en main. Migraciones 0013_timer_en_vivo.sql a 0017_planillero_partido.sql."
+    },
+    {
+      "id": "feat-040",
+      "name": "Modo TV emergente, token fijo KBLL27 y descarga del Timer",
+      "description": "Vista Modo TV emergente desde la app, botón TIMER TV, estado CONNECTED, token fijo KBLL27 y botón de descarga del paquete del timer.",
+      "dependencies": ["feat-039"],
+      "status": "done",
+      "evidence": "PRs #62 (779215f) y #63 (b0d7843) mergeados en main."
+    },
+    {
+      "id": "feat-041",
+      "name": "Hardening de timer en vivo y ocultamiento de emails",
+      "description": "Ocultar emails en timer_actualizado_por, acotar tiempos válidos y filtrar estadísticas en la base/consultas.",
+      "dependencies": ["feat-039"],
+      "status": "done",
+      "evidence": "PR #65 mergeado en main (2c2ac20). Migración 0018_hardening_timer.sql."
+    },
+    {
+      "id": "feat-042",
+      "name": "MVP varón y mujer por partido y jornada, Recuperaciones y glosario",
+      "description": "Cálculo y visualización de MVP varón y mujer por partido y por jornada, nueva estadística de Recuperaciones y glosario desplegable.",
+      "dependencies": [],
+      "status": "done",
+      "evidence": "PR #66 mergeado en main (b81545f)."
+    },
+    {
+      "id": "feat-043",
+      "name": "Planilla móvil compacta, modales portales e historial real",
+      "description": "Planilla móvil compacta con plantel en 2 columnas, modales renderizados vía portal, incidencias legibles e historial real de eventos.",
+      "dependencies": ["feat-035", "feat-039"],
+      "status": "done",
+      "evidence": "PRs #68 (5c9d3f5) y #69 (d77b752) mergeados en main."
+    },
+    {
+      "id": "feat-044",
+      "name": "Estabilidad de Realtime, flush al salir y auditoría de bugs",
+      "description": "Evitar pisado de Realtime al rotar, optimizar velocidad de botones, flush inmediato al salir, cierre completo de timer al finalizar, limpieza de fugas/race conditions y fix de migración 0019 duplicada.",
+      "dependencies": ["feat-008", "feat-039"],
+      "status": "done",
+      "evidence": "PRs #67 (ac5ed9b), #70 (6d2fa1b), #72 (a826d0b) y #73 (357890d) mergeados en main. Migración 0019_fix_second_half_base.sql."
+    },
+    {
+      "id": "feat-045",
+      "name": "Ocultar MVPs con filtro, plantel en 2 columnas y setup previo de partido",
+      "description": "Opción para ocultar MVPs según filtro, vista de plantel en 2 columnas y modal de setup previo antes de iniciar el partido.",
+      "dependencies": ["feat-042", "feat-043"],
+      "status": "done",
+      "evidence": "PR #74 mergeado en main (16e8eef)."
     }
   ]
 }
