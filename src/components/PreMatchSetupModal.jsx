@@ -468,6 +468,11 @@ export default function PreMatchSetupModal({
               ))}
             </div>
           )}
+          {planilleros.length > 1 && (
+            <p style={{ fontSize: 11, color: ACCENT_TEXT, margin: "6px 0 0" }}>
+              Firma como Responsable de mesa de control: <strong>{planilleros[0]}</strong>.
+            </p>
+          )}
         </div>
 
         {/* 2. Árbitros y Directores Técnicos */}
