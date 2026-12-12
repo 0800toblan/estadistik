@@ -11,6 +11,7 @@ import {
   Radio,
   Sparkles,
   Trash2,
+  Trophy,
 } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
@@ -38,7 +39,8 @@ import {
   cardStyle,
   inputStyle,
 } from "../lib/constants";
-import { fmtFecha } from "../lib/formatters";
+import { fmtFecha, verNombre } from "../lib/formatters";
+import { TOP_CATEGORIES, calcularTopEstadisticas } from "../lib/flyers";
 import { matchesOf, matchScore, teamName, teamsOf } from "../lib/helpers";
 import { etiquetaFechaRelativa, ordenarYAgruparPartidos } from "../lib/matchesList";
 
@@ -450,6 +452,109 @@ function HeroSpotlight({ db, match, canEdit, onClick }) {
   );
 }
 
+function TopsMarquee({ db, ligaId, onOpenStats }) {
+  const items = useMemo(() => {
+    const keys = ["puntos", "asistencias", "rebotes", "robos", "efectividad", "valoracion"];
+    return keys
+      .map((key) => {
+        const cat = TOP_CATEGORIES[key];
+        const leader = calcularTopEstadisticas(db, ligaId, {
+          categoria: key,
+          limite: 1,
+        })[0];
+        if (!cat || !leader) return null;
+        return {
+          key,
+          titulo: cat.titulo,
+          unit: cat.unit,
+          nombre: verNombre(leader.player?.nombre),
+          equipo: leader.team?.nombre || "",
+          valor: leader.displayValue ?? leader.valor ?? 0,
+        };
+      })
+      .filter(Boolean);
+  }, [db, ligaId]);
+
+  if (items.length === 0) return null;
+
+  const renderStrip = (prefix) =>
+    items.map((item) => (
+      <span
+        key={`${prefix}-${item.key}`}
+        className="font-mono-tech"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          whiteSpace: "nowrap",
+          fontSize: 11,
+        }}
+      >
+        <span
+          style={{
+            padding: "2px 6px",
+            fontSize: 10,
+            fontWeight: 800,
+            background: ACCENT_SOFT,
+            color: ACCENT_TEXT,
+            border: `1px solid ${ACCENT_LINE}`,
+          }}
+        >
+          {item.titulo}
+        </span>
+        <strong style={{ color: TEXT }}>{item.nombre}</strong>
+        {item.equipo && <span style={{ color: MUTED }}>({item.equipo})</span>}
+        <span style={{ color: ACCENT_TEXT, fontWeight: 800 }}>
+          {item.valor} {item.unit}
+        </span>
+      </span>
+    ));
+
+  return (
+    <button
+      type="button"
+      onClick={onOpenStats}
+      title="Ver estadísticas completas"
+      style={{
+        width: "100%",
+        marginBottom: 22,
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "10px 12px",
+        background: SURFACE,
+        border: `1px solid ${LINE}`,
+        borderLeft: `3px solid ${FLUOR}`,
+        textAlign: "left",
+        cursor: "pointer",
+      }}
+    >
+      <span
+        className="font-mono-tech"
+        style={{
+          flexShrink: 0,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 5,
+          padding: "4px 8px",
+          fontSize: 10,
+          fontWeight: 800,
+          background: FLUOR,
+          color: ON_FLUOR,
+        }}
+      >
+        <Trophy size={11} /> TOPS
+      </span>
+      <div className="tops-marquee-viewport" style={{ flex: 1, minWidth: 0 }}>
+        <div className="tops-marquee-track">
+          {renderStrip("a")}
+          {renderStrip("b")}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function CompactMatchRow({ db, match, onClick, onEdit, onDelete }) {
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
@@ -661,6 +766,23 @@ export default function MatchesView({
     }));
   };
 
+  const getGridClass = (count) => {
+    if (count <= 1) return "grid grid-cols-1";
+    if (count % 3 === 0) return "grid grid-cols-1 md:grid-cols-3";
+    return "grid grid-cols-1 md:grid-cols-2";
+  };
+
+  const getJornadaTitle = (fecha, lista) => {
+    const rondas = Array.from(new Set(lista.map((m) => m.ronda).filter(Boolean)));
+    if (rondas.length === 1) {
+      const esCopa = lista.every((m) => m.fase === "copa");
+      if (esCopa)
+        return lista[0].etapa ? `COPA · ${lista[0].etapa}` : `COPA · JORNADA ${rondas[0]}`;
+      return `JORNADA ${String(rondas[0]).padStart(2, "0")}`;
+    }
+    return fecha === "Sin fecha" ? "SIN FECHA PROGRAMADA" : fmtFecha(fecha).toUpperCase();
+  };
+
   const renderMatchList = (lista, featured = false) => {
     if (layoutMode === "compact") {
       return (
@@ -683,7 +805,7 @@ export default function MatchesView({
     }
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 12 }}>
+      <div className={getGridClass(lista.length)} style={{ gap: 12 }}>
         {lista.map((m) => {
           const puedeEditarEste = gestionaLiga || (canEdit && m.estado !== "finalizado");
           return (
@@ -865,6 +987,8 @@ export default function MatchesView({
         />
       )}
 
+      <TopsMarquee db={db} ligaId={ligaId} onOpenStats={() => setView({ name: "stats" })} />
+
       {totalFiltrados === 0 ? (
         <EmptyState
           text={
@@ -894,17 +1018,25 @@ export default function MatchesView({
               <section key={fecha}>
                 <div
                   style={{
-                    marginBottom: 12,
+                    marginBottom: 14,
                     display: "flex",
+                    flexDirection: "column",
                     alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 8,
-                    paddingBottom: 8,
+                    textAlign: "center",
+                    gap: 6,
+                    paddingBottom: 10,
                     borderBottom: `1px solid ${isNext ? ACCENT_LINE : LINE}`,
                   }}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      flexWrap: "wrap",
+                    }}
+                  >
                     {isNext && (
                       <span
                         className="font-mono-tech"
@@ -936,21 +1068,23 @@ export default function MatchesView({
                         {relLabel}
                       </span>
                     )}
-                    <h2
-                      className="font-display"
-                      style={{
-                        margin: 0,
-                        fontSize: isNext ? 18 : 15,
-                        fontWeight: 900,
-                        color: TEXT,
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      {fecha === "Sin fecha" ? "Sin fecha programada" : fmtFecha(fecha)}
-                    </h2>
                   </div>
+                  <h2
+                    className="font-display"
+                    style={{
+                      margin: 0,
+                      fontSize: isNext ? 22 : 17,
+                      fontWeight: 900,
+                      color: TEXT,
+                      textTransform: "uppercase",
+                      letterSpacing: "0.04em",
+                    }}
+                  >
+                    {getJornadaTitle(fecha, lista)}
+                  </h2>
                   <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
-                    {lista.length} {lista.length === 1 ? "PARTIDO" : "PARTIDOS"}
+                    {fecha === "Sin fecha" ? "SIN FECHA" : fmtFecha(fecha)} · {lista.length}{" "}
+                    {lista.length === 1 ? "PARTIDO" : "PARTIDOS"}
                   </span>
                 </div>
                 {renderMatchList(lista, isNext)}
@@ -986,18 +1120,34 @@ export default function MatchesView({
 
               {gruposFinalizados.map(([fecha, lista]) => (
                 <div key={`fin-${fecha}`}>
-                  <p
-                    className="font-mono-tech"
+                  <div
                     style={{
-                      marginBottom: 10,
-                      fontSize: 11,
-                      fontWeight: 800,
-                      color: MUTED,
-                      letterSpacing: "0.08em",
+                      marginBottom: 12,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      textAlign: "center",
+                      gap: 4,
                     }}
                   >
-                    {fecha === "Sin fecha" ? "SIN FECHA PROGRAMADA" : fmtFecha(fecha).toUpperCase()}
-                  </p>
+                    <h3
+                      className="font-display"
+                      style={{
+                        margin: 0,
+                        fontSize: 16,
+                        fontWeight: 900,
+                        color: MUTED,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.04em",
+                      }}
+                    >
+                      {getJornadaTitle(fecha, lista)}
+                    </h3>
+                    <span className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                      {fecha === "Sin fecha" ? "SIN FECHA" : fmtFecha(fecha)} · {lista.length}{" "}
+                      {lista.length === 1 ? "PARTIDO" : "PARTIDOS"}
+                    </span>
+                  </div>
                   {renderMatchList(lista, false)}
                 </div>
               ))}
