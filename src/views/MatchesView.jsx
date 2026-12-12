@@ -1,5 +1,17 @@
 import { useState, useMemo } from "react";
-import { Calendar, Clock, MapPin, Pencil, Plus, Radio, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  Clock,
+  LayoutGrid,
+  List,
+  MapPin,
+  Pencil,
+  Plus,
+  Radio,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState } from "../components/CommonModals";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
@@ -24,10 +36,11 @@ import {
   btnGhost,
   btnPrimary,
   cardStyle,
+  inputStyle,
 } from "../lib/constants";
 import { fmtFecha } from "../lib/formatters";
-import { matchesOf, matchScore, teamName } from "../lib/helpers";
-import { ordenarYAgruparPartidos } from "../lib/matchesList";
+import { matchesOf, matchScore, teamName, teamsOf } from "../lib/helpers";
+import { etiquetaFechaRelativa, ordenarYAgruparPartidos } from "../lib/matchesList";
 
 export function MatchCard({ db, match, featured = false, onClick, onEdit, onDelete }) {
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
@@ -35,6 +48,7 @@ export function MatchCard({ db, match, featured = false, onClick, onEdit, onDele
   const pendiente = match.estado === "pendiente";
   const finalized = match.estado === "finalizado";
   const enVivo = !pendiente && !finalized;
+  const relLabel = !finalized ? etiquetaFechaRelativa(match.fecha) : null;
 
   const ganoA = finalized && scoreA > scoreB;
   const ganoB = finalized && scoreB > scoreA;
@@ -75,6 +89,20 @@ export function MatchCard({ db, match, featured = false, onClick, onEdit, onDele
             <Calendar size={12} color={enVivo || featured ? ACCENT_TEXT : MUTED} />
             {fmtFecha(match.fecha)}
           </span>
+          {relLabel && (
+            <span
+              style={{
+                padding: "2px 6px",
+                fontSize: 10,
+                fontWeight: 800,
+                background: ACCENT_SOFT,
+                color: ACCENT_TEXT,
+                border: `1px solid ${ACCENT_LINE}`,
+              }}
+            >
+              {relLabel}
+            </span>
+          )}
           {match.hora && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               <Clock size={12} /> {match.hora}
@@ -270,6 +298,333 @@ export function MatchCard({ db, match, featured = false, onClick, onEdit, onDele
   );
 }
 
+function HeroSpotlight({ db, match, canEdit, onClick }) {
+  const scoreA = matchScore(db, match.id, match.equipo_a_id);
+  const scoreB = matchScore(db, match.id, match.equipo_b_id);
+  const enVivo = match.estado === "en_curso";
+  const relLabel = etiquetaFechaRelativa(match.fecha);
+
+  return (
+    <article
+      style={{
+        ...cardStyle,
+        background: ELEVATED,
+        border: `1px solid ${ACCENT_LINE}`,
+        borderTop: `4px solid ${FLUOR}`,
+        padding: 20,
+        marginBottom: 22,
+      }}
+    >
+      <div
+        className="font-mono-tech"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
+          marginBottom: 14,
+          fontSize: 11,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              padding: "4px 10px",
+              fontWeight: 800,
+              background: enVivo ? FLUOR : ACCENT_SOFT,
+              color: enVivo ? ON_FLUOR : ACCENT_TEXT,
+              border: `1px solid ${ACCENT_LINE}`,
+            }}
+          >
+            {enVivo && <Radio size={11} />}
+            {enVivo ? "PARTIDO EN VIVO" : "PRÓXIMO PARTIDO"}
+          </span>
+          {relLabel && (
+            <span
+              style={{
+                padding: "4px 8px",
+                fontWeight: 800,
+                background: INK,
+                color: ACCENT_TEXT,
+                border: `1px solid ${ACCENT_LINE}`,
+              }}
+            >
+              {relLabel}
+            </span>
+          )}
+          <span style={{ color: TEXT, fontWeight: 700 }}>
+            {fmtFecha(match.fecha)}
+            {match.hora ? ` · ${match.hora}` : ""}
+          </span>
+        </div>
+        {match.lugar && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: MUTED }}>
+            <MapPin size={12} /> {match.lugar}
+          </span>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+          alignItems: "center",
+          gap: 14,
+          marginBottom: 14,
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <span
+            className="font-display"
+            style={{
+              display: "block",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 20,
+              fontWeight: 900,
+              color: COLOR_A.text,
+            }}
+          >
+            {teamName(db, match.equipo_a_id)}
+          </span>
+        </div>
+
+        <div
+          className="font-mono-tech tabular-nums"
+          style={{
+            background: INK,
+            border: `1px solid ${ACCENT_LINE}`,
+            padding: "8px 18px",
+            fontSize: 20,
+            fontWeight: 900,
+            color: enVivo ? ACCENT_TEXT : TEXT,
+          }}
+        >
+          {enVivo ? `${scoreA} - ${scoreB}` : "VS"}
+        </div>
+
+        <div style={{ minWidth: 0, textAlign: "right" }}>
+          <span
+            className="font-display"
+            style={{
+              display: "block",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 20,
+              fontWeight: 900,
+              color: COLOR_B.text,
+            }}
+          >
+            {teamName(db, match.equipo_b_id)}
+          </span>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          ...btnPrimary,
+          minHeight: 44,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        {enVivo
+          ? canEdit
+            ? "IR A PLANILLA EN VIVO"
+            : "VER EN VIVO"
+          : canEdit
+            ? "ABRIR PLANILLA"
+            : "VER DETALLE"}
+        <ArrowRight size={14} />
+      </button>
+    </article>
+  );
+}
+
+function CompactMatchRow({ db, match, onClick, onEdit, onDelete }) {
+  const scoreA = matchScore(db, match.id, match.equipo_a_id);
+  const scoreB = matchScore(db, match.id, match.equipo_b_id);
+  const pendiente = match.estado === "pendiente";
+  const finalized = match.estado === "finalizado";
+  const enVivo = !pendiente && !finalized;
+
+  return (
+    <div
+      style={{
+        border: `1px solid ${enVivo ? ACCENT_LINE : LINE}`,
+        background: enVivo ? ELEVATED : SURFACE,
+        padding: "10px 12px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: 10,
+      }}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        style={{
+          flex: "1 1 260px",
+          minWidth: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+          background: "transparent",
+          border: "none",
+          padding: 0,
+          textAlign: "left",
+          cursor: "pointer",
+        }}
+      >
+        <div
+          className="font-mono-tech"
+          style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: MUTED }}
+        >
+          <span>{match.hora || "—"}</span>
+          {match.ronda && (
+            <span
+              style={{
+                padding: "2px 6px",
+                background: INK,
+                border: `1px solid ${LINE}`,
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+            >
+              {match.fase === "copa"
+                ? match.etapa || "COPA"
+                : `J${String(match.ronda).padStart(2, "0")}`}
+            </span>
+          )}
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            minWidth: 180,
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span
+            className="font-display"
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 14,
+              fontWeight: 800,
+              color: COLOR_A.text,
+            }}
+          >
+            {teamName(db, match.equipo_a_id)}
+          </span>
+          <span
+            className="font-mono-tech tabular-nums"
+            style={{
+              padding: "3px 8px",
+              fontSize: 12,
+              fontWeight: 800,
+              background: INK,
+              border: `1px solid ${enVivo ? ACCENT_LINE : LINE}`,
+              color: enVivo ? ACCENT_TEXT : TEXT,
+            }}
+          >
+            {pendiente ? "VS" : `${scoreA}-${scoreB}`}
+          </span>
+          <span
+            className="font-display"
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              textAlign: "right",
+              fontSize: 14,
+              fontWeight: 800,
+              color: COLOR_B.text,
+            }}
+          >
+            {teamName(db, match.equipo_b_id)}
+          </span>
+        </div>
+
+        <span
+          className="font-mono-tech"
+          style={{
+            padding: "3px 8px",
+            fontSize: 10,
+            fontWeight: 800,
+            background: finalized ? INK : pendiente ? ORANGE_SOFT : FLUOR,
+            color: finalized ? MUTED : pendiente ? ORANGE : ON_FLUOR,
+            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : ACCENT_LINE}`,
+          }}
+        >
+          {finalized ? "FIN" : pendiente ? "PEND" : "VIVO"}
+        </span>
+      </button>
+
+      {(onEdit || onDelete) && (
+        <div style={{ display: "flex", gap: 6 }}>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label="Editar partido"
+              style={{
+                minHeight: 36,
+                minWidth: 36,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: INK,
+                border: `1px solid ${LINE}`,
+                color: TEXT,
+                cursor: "pointer",
+              }}
+            >
+              <Pencil size={13} />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Borrar partido"
+              style={{
+                minHeight: 36,
+                minWidth: 36,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: "transparent",
+                border: `1px solid ${LINE}`,
+                color: RED,
+                cursor: "pointer",
+              }}
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function MatchesView({
   db,
   commit,
@@ -282,16 +637,21 @@ export default function MatchesView({
   setToast,
 }) {
   const [filter, setFilter] = useState("todos");
+  const [teamFilter, setTeamFilter] = useState("");
+  const [layoutMode, setLayoutMode] = useState("cards"); // "cards" | "compact"
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const partidosLiga = useMemo(() => matchesOf(db, ligaId), [db, ligaId]);
+  const equiposLiga = useMemo(() => teamsOf(db, ligaId), [db, ligaId]);
 
-  const { gruposActivos, gruposFinalizados, totalFiltrados } = useMemo(
-    () => ordenarYAgruparPartidos(partidosLiga, { filter }),
-    [partidosLiga, filter],
+  const { gruposActivos, gruposFinalizados, totalFiltrados, counts } = useMemo(
+    () => ordenarYAgruparPartidos(partidosLiga, { filter, teamId: teamFilter }),
+    [partidosLiga, filter, teamFilter],
   );
+
+  const heroMatch = filter === "todos" && gruposActivos.length > 0 ? gruposActivos[0][1][0] : null;
 
   const reabrirDesdeListado = (matchId) => {
     if (!gestionaLiga) return;
@@ -301,24 +661,46 @@ export default function MatchesView({
     }));
   };
 
-  const renderMatchGrid = (lista, featured = false) => (
-    <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 12 }}>
-      {lista.map((m) => {
-        const puedeEditarEste = gestionaLiga || (canEdit && m.estado !== "finalizado");
-        return (
-          <MatchCard
-            key={m.id}
-            db={db}
-            match={m}
-            featured={featured}
-            onClick={() => setView({ name: "match", matchId: m.id })}
-            onEdit={puedeEditarEste ? () => setEditTarget(m) : undefined}
-            onDelete={gestionaLiga ? () => setDeleteTarget(m) : undefined}
-          />
-        );
-      })}
-    </div>
-  );
+  const renderMatchList = (lista, featured = false) => {
+    if (layoutMode === "compact") {
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {lista.map((m) => {
+            const puedeEditarEste = gestionaLiga || (canEdit && m.estado !== "finalizado");
+            return (
+              <CompactMatchRow
+                key={m.id}
+                db={db}
+                match={m}
+                onClick={() => setView({ name: "match", matchId: m.id })}
+                onEdit={puedeEditarEste ? () => setEditTarget(m) : undefined}
+                onDelete={gestionaLiga ? () => setDeleteTarget(m) : undefined}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 12 }}>
+        {lista.map((m) => {
+          const puedeEditarEste = gestionaLiga || (canEdit && m.estado !== "finalizado");
+          return (
+            <MatchCard
+              key={m.id}
+              db={db}
+              match={m}
+              featured={featured}
+              onClick={() => setView({ name: "match", matchId: m.id })}
+              onEdit={puedeEditarEste ? () => setEditTarget(m) : undefined}
+              onDelete={gestionaLiga ? () => setDeleteTarget(m) : undefined}
+            />
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -363,44 +745,135 @@ export default function MatchesView({
         }
       />
 
-      <div style={{ marginBottom: 18, display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {[
-          ["todos", "Todos"],
-          ["en_curso", "En curso"],
-          ["pendiente", "Por iniciar"],
-          ["finalizado", "Finalizados"],
-        ].map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setFilter(k)}
-            className="font-mono-tech"
-            style={{
-              minHeight: 44,
-              padding: "8px 14px",
-              fontSize: 11,
-              fontWeight: 800,
-              textTransform: "uppercase",
-              cursor: "pointer",
-              background: filter === k ? FLUOR : SURFACE,
-              color: filter === k ? ON_FLUOR : MUTED,
-              border: `1px solid ${filter === k ? ACCENT_LINE : LINE}`,
-            }}
+      <div
+        style={{
+          marginBottom: 18,
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+        }}
+      >
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {[
+            ["todos", "Todos", counts.todos],
+            ["en_curso", "En curso", counts.en_curso],
+            ["pendiente", "Por iniciar", counts.pendiente],
+            ["finalizado", "Finalizados", counts.finalizado],
+          ].map(([k, label, count]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setFilter(k)}
+              className="font-mono-tech"
+              style={{
+                minHeight: 44,
+                padding: "8px 12px",
+                fontSize: 11,
+                fontWeight: 800,
+                textTransform: "uppercase",
+                cursor: "pointer",
+                background: filter === k ? FLUOR : SURFACE,
+                color: filter === k ? ON_FLUOR : MUTED,
+                border: `1px solid ${filter === k ? ACCENT_LINE : LINE}`,
+              }}
+            >
+              {label} ({count})
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {equiposLiga.length > 0 && (
+            <select
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+              aria-label="Filtrar por equipo"
+              style={{
+                ...inputStyle,
+                width: "auto",
+                minWidth: 180,
+                minHeight: 44,
+                fontSize: 16,
+                padding: "6px 12px",
+              }}
+            >
+              <option value="">Todos los equipos</option>
+              {equiposLiga.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nombre}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div
+            role="group"
+            aria-label="Modo de vista"
+            style={{ display: "inline-flex", border: `1px solid ${LINE}` }}
           >
-            {label}
-          </button>
-        ))}
+            <button
+              type="button"
+              onClick={() => setLayoutMode("cards")}
+              title="Vista en tarjetas"
+              aria-label="Vista en tarjetas"
+              style={{
+                minHeight: 44,
+                minWidth: 44,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "none",
+                background: layoutMode === "cards" ? FLUOR : SURFACE,
+                color: layoutMode === "cards" ? ON_FLUOR : MUTED,
+                cursor: "pointer",
+              }}
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode("compact")}
+              title="Vista compacta"
+              aria-label="Vista compacta"
+              style={{
+                minHeight: 44,
+                minWidth: 44,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "none",
+                borderLeft: `1px solid ${LINE}`,
+                background: layoutMode === "compact" ? FLUOR : SURFACE,
+                color: layoutMode === "compact" ? ON_FLUOR : MUTED,
+                cursor: "pointer",
+              }}
+            >
+              <List size={16} />
+            </button>
+          </div>
+        </div>
       </div>
+
+      {heroMatch && (
+        <HeroSpotlight
+          db={db}
+          match={heroMatch}
+          canEdit={canEdit}
+          onClick={() => setView({ name: "match", matchId: heroMatch.id })}
+        />
+      )}
 
       {totalFiltrados === 0 ? (
         <EmptyState
           text={
-            filter === "todos"
+            filter === "todos" && !teamFilter
               ? "No hay partidos cargados en esta liga."
-              : "No hay partidos para el filtro seleccionado."
+              : "No hay partidos para los filtros seleccionados."
           }
           action={
-            canEdit && filter === "todos" ? (
+            canEdit && filter === "todos" && !teamFilter ? (
               <button
                 type="button"
                 onClick={() => setView({ name: "new" })}
@@ -416,6 +889,7 @@ export default function MatchesView({
           {gruposActivos.map(([fecha, lista], idx) => {
             const isNext = idx === 0;
             const hasLive = lista.some((m) => m.estado === "en_curso");
+            const relLabel = etiquetaFechaRelativa(fecha);
             return (
               <section key={fecha}>
                 <div
@@ -447,6 +921,21 @@ export default function MatchesView({
                         {hasLive ? "EN JUEGO" : "PRÓXIMA FECHA"}
                       </span>
                     )}
+                    {relLabel && (
+                      <span
+                        className="font-mono-tech"
+                        style={{
+                          padding: "3px 7px",
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background: INK,
+                          color: ACCENT_TEXT,
+                          border: `1px solid ${ACCENT_LINE}`,
+                        }}
+                      >
+                        {relLabel}
+                      </span>
+                    )}
                     <h2
                       className="font-display"
                       style={{
@@ -464,7 +953,7 @@ export default function MatchesView({
                     {lista.length} {lista.length === 1 ? "PARTIDO" : "PARTIDOS"}
                   </span>
                 </div>
-                {renderMatchGrid(lista, isNext)}
+                {renderMatchList(lista, isNext)}
               </section>
             );
           })}
@@ -509,7 +998,7 @@ export default function MatchesView({
                   >
                     {fecha === "Sin fecha" ? "SIN FECHA PROGRAMADA" : fmtFecha(fecha).toUpperCase()}
                   </p>
-                  {renderMatchGrid(lista, false)}
+                  {renderMatchList(lista, false)}
                 </div>
               ))}
             </section>

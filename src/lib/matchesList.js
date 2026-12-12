@@ -30,17 +30,40 @@ function groupByFecha(lista, { desc = false } = {}) {
 }
 
 /**
+ * Devuelve "HOY" o "MAÑANA" si `fechaIso` coincide con hoy o mañana en hora local.
+ */
+export function etiquetaFechaRelativa(fechaIso, todayIso = fechaISOLocal()) {
+  if (!fechaIso || !todayIso) return null;
+  if (fechaIso === todayIso) return "HOY";
+  const [y, m, d] = todayIso.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const tomorrow = new Date(y, m - 1, d + 1);
+  const tomorrowIso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+  if (fechaIso === tomorrowIso) return "MAÑANA";
+  return null;
+}
+
+/**
  * Ordena y agrupa partidos por fecha priorizando la próxima fecha activa
  * (en curso / pendiente >= hoy primero, luego pendientes previos) y enviando
- * los finalizados debajo.
+ * los finalizados debajo. Soporta filtro por estado y por equipo.
  */
 export function ordenarYAgruparPartidos(
   partidos = [],
-  { filter = "todos", todayIso = fechaISOLocal() } = {},
+  { filter = "todos", teamId = "", todayIso = fechaISOLocal() } = {},
 ) {
-  const filtered = (partidos || []).filter((m) =>
-    filter === "todos" ? true : m.estado === filter,
-  );
+  const byTeam = teamId
+    ? (partidos || []).filter((m) => m.equipo_a_id === teamId || m.equipo_b_id === teamId)
+    : partidos || [];
+
+  const counts = {
+    todos: byTeam.length,
+    en_curso: byTeam.filter((m) => m.estado === "en_curso").length,
+    pendiente: byTeam.filter((m) => m.estado === "pendiente").length,
+    finalizado: byTeam.filter((m) => m.estado === "finalizado").length,
+  };
+
+  const filtered = byTeam.filter((m) => (filter === "todos" ? true : m.estado === filter));
 
   const activos = filtered.filter((m) => m.estado !== "finalizado");
   const finalizados = filtered.filter((m) => m.estado === "finalizado");
@@ -63,5 +86,6 @@ export function ordenarYAgruparPartidos(
     gruposActivos,
     gruposFinalizados,
     totalFiltrados: filtered.length,
+    counts,
   };
 }
