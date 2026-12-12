@@ -85,8 +85,8 @@ export default function PreMatchSetupModal({
   const [planilleroInput, setPlanilleroInput] = useState("");
   const [arbitro1, setArbitro1] = useState(initialOfficials.arbitro_1 || "");
   const [arbitro2, setArbitro2] = useState(initialOfficials.arbitro_2 || "");
-  const [dtA, setDtA] = useState(initialOfficials.entrenador_a || defaultDtA || "");
-  const [dtB, setDtB] = useState(initialOfficials.entrenador_b || defaultDtB || "");
+  const dtA = defaultDtA || initialOfficials.entrenador_a || "";
+  const dtB = defaultDtB || initialOfficials.entrenador_b || "";
   const [noJuegaMap, setNoJuegaMap] = useState(() => ({ ...initialNoJuegaMap }));
   const [rosterConfirmed, setRosterConfirmed] = useState(initialRosterConfirmed);
   const [saving, setSaving] = useState(false);
@@ -179,6 +179,10 @@ export default function PreMatchSetupModal({
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (arbitro2 && hasSamePerson([arbitro1], arbitro2)) {
+      setError("El árbitro asistente no puede ser la misma persona que el árbitro principal.");
+      return;
+    }
     if (!canSubmit || saving) {
       setError(
         "Completá planillero, árbitro principal, ambos DT (nombre y apellido) y confirmá la lista de jugadores.",
@@ -488,7 +492,7 @@ export default function PreMatchSetupModal({
             label="ÁRBITRO PRINCIPAL (NOMBRE Y APELLIDO) *"
             value={arbitro1}
             onChange={setArbitro1}
-            options={catalog.arbitro}
+            options={catalog.arbitro.filter((n) => !hasSamePerson([arbitro2], n))}
             canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Ej: Carlos Pérez"
@@ -498,32 +502,42 @@ export default function PreMatchSetupModal({
             label="ÁRBITRO ASISTENTE (OPCIONAL)"
             value={arbitro2}
             onChange={setArbitro2}
-            options={catalog.arbitro}
+            options={catalog.arbitro.filter((n) => !hasSamePerson([arbitro1], n))}
             canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Nombre y apellido (si hay)"
             optionalLabel="Sin asistente (opcional)"
           />
-          <OfficialPickerField
-            label={`DT ${teamAName?.toUpperCase()} (NOMBRE Y APELLIDO) *`}
-            value={dtA}
-            onChange={setDtA}
-            options={catalog.entrenador}
-            canDelete={canDeleteCatalog}
-            onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
-            placeholder="Ej: Laura Gómez"
-            required
-          />
-          <OfficialPickerField
-            label={`DT ${teamBName?.toUpperCase()} (NOMBRE Y APELLIDO) *`}
-            value={dtB}
-            onChange={setDtB}
-            options={catalog.entrenador}
-            canDelete={canDeleteCatalog}
-            onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
-            placeholder="Ej: Martín Díaz"
-            required
-          />
+          <div>
+            <label style={labelStyle}>{`DT ${teamAName?.toUpperCase()} (DESDE EQUIPOS)`}</label>
+            <div
+              style={{
+                ...mobileFieldStyle,
+                display: "flex",
+                alignItems: "center",
+                background: ELEVATED,
+                color: dtA ? TEXT : RED,
+                fontWeight: 700,
+              }}
+            >
+              {dtA || "Sin entrenador asignado en EQUIPOS"}
+            </div>
+          </div>
+          <div>
+            <label style={labelStyle}>{`DT ${teamBName?.toUpperCase()} (DESDE EQUIPOS)`}</label>
+            <div
+              style={{
+                ...mobileFieldStyle,
+                display: "flex",
+                alignItems: "center",
+                background: ELEVATED,
+                color: dtB ? TEXT : RED,
+                fontWeight: 700,
+              }}
+            >
+              {dtB || "Sin entrenador asignado en EQUIPOS"}
+            </div>
+          </div>
         </div>
 
         {/* 3. Confirmación de jugadores que NO JUEGAN */}
