@@ -10,6 +10,7 @@ export default function BackBar({ onBack, title, right }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
+        flexWrap: "wrap",
         gap: 12,
         borderBottom: `1px solid ${LINE}`,
         paddingBottom: 12,

@@ -68,9 +68,17 @@ export function sortOfficialSignatureRows(rows = []) {
 
 /**
  * Arma la URL hacia la app externa de firmas digitales (`korfball-planillas`).
+ * En desarrollo local (`localhost` / `127.0.0.1`) apunta por defecto al puerto `5175`
+ * si no se definió `VITE_PLANILLAS_URL`.
  */
 export function buildPlanillasAppUrl(matchId, baseUrl) {
-  const base = (baseUrl || "https://korfball-planillas.vercel.app").replace(/\/+$/, "");
+  const isLocal =
+    typeof window !== "undefined" &&
+    (window.location?.hostname === "localhost" || window.location?.hostname === "127.0.0.1");
+  const defaultBase = isLocal
+    ? `http://${window.location.hostname}:5175`
+    : "https://korfball-planillas.vercel.app";
+  const base = (baseUrl || defaultBase).replace(/\/+$/, "");
   if (!matchId) return base;
   return `${base}?match=${encodeURIComponent(matchId)}`;
 }

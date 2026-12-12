@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OFFICIAL_SIGNATURE_ROLES,
   buildOfficialsCatalog,
@@ -44,6 +44,8 @@ describe("officialsCatalog", () => {
     expect(OFFICIAL_SIGNATURE_ROLES).not.toContain("jugador");
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
   it("construye la URL de la app de firmas con ?match= limpio", () => {
     expect(buildPlanillasAppUrl("m-123", "https://planillas.ejemplo.com/")).toBe(
       "https://planillas.ejemplo.com?match=m-123",
@@ -51,5 +53,13 @@ describe("officialsCatalog", () => {
     expect(buildPlanillasAppUrl("", "https://planillas.ejemplo.com/")).toBe(
       "https://planillas.ejemplo.com",
     );
+  });
+
+  it("apunta a :5175 en localhost y a producción fuera de localhost si no hay baseUrl", () => {
+    vi.stubGlobal("window", { location: { hostname: "localhost" } });
+    expect(buildPlanillasAppUrl("m-123")).toBe("http://localhost:5175?match=m-123");
+
+    vi.stubGlobal("window", { location: { hostname: "estadistik.vercel.app" } });
+    expect(buildPlanillasAppUrl("m-123")).toBe("https://korfball-planillas.vercel.app?match=m-123");
   });
 });

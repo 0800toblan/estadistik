@@ -1424,13 +1424,23 @@ export default function MatchView({
         <BackBar
           onBack={() => (goBack ? goBack({ name: "matches" }) : setView({ name: "matches" }))}
           right={
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                flexWrap: "wrap",
+                gap: 8,
+                minWidth: 0,
+              }}
+            >
               <span
                 className="font-mono-tech"
                 style={{
                   padding: "4px 10px",
                   fontSize: 11,
                   fontWeight: 700,
+                  whiteSpace: "nowrap",
                   background: finalized ? SURFACE : ACCENT_SOFT,
                   color: finalized ? MUTED : ACCENT_TEXT,
                   border: `1px solid ${finalized ? LINE : ACCENT_LINE}`,
@@ -1454,13 +1464,16 @@ export default function MatchView({
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: 6,
                     minHeight: 44,
-                    padding: "4px 12px",
+                    padding: "6px 12px",
                     fontSize: 11,
                     fontWeight: 800,
                     textTransform: "uppercase",
                     textDecoration: "none",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
                     color: ACCENT_TEXT,
                     background: INK,
                     border: `1px solid ${ACCENT_LINE}`,
