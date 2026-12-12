@@ -100,6 +100,7 @@ import {
   teamName,
   resumenStats,
   matchScore,
+  calcularResultadoFinal,
 } from "../lib/helpers";
 import {
   estadoPeriodo,
@@ -1117,7 +1118,7 @@ export default function MatchView({
     }));
   };
 
-  const finalize = () => {
+  const finalize = async () => {
     const segFinal = calcularSegundosActuales(match);
     const periodoFinal = Number(match.periodo) || 1;
     const segundoPeriodoFinal = Math.max(0, segFinal - (Number(match.periodo_base_segundos) || 0));
@@ -1129,38 +1130,63 @@ export default function MatchView({
       segundoPeriodoOverride: segundoPeriodoFinal,
     });
 
-    commit((prev) => ({
-      ...prev,
-      stats: prev.stats.map((st) =>
-        st.partido_id === matchId
-          ? {
-              ...st,
-              en_cancha: false,
-              zona: null,
-              dorsal:
-                st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null,
-            }
-          : st,
-      ),
-      matches: prev.matches.map((m) =>
-        m.id === matchId
-          ? {
-              ...m,
-              estado: "finalizado",
-              periodo_estado: "finalizado",
-              reloj_segundos: segFinal,
-              reloj_corriendo: false,
-              timeout_activo: false,
-              timeout_equipo_id: null,
-              timeout_inicio_en: null,
-              timer_etapa: "FIN",
-              timer_restante_seg: 0,
-              resultado_equipo_a: matchScore(prev, matchId, m.equipo_a_id),
-              resultado_equipo_b: matchScore(prev, matchId, m.equipo_b_id),
-            }
-          : m,
-      ),
-    }));
+    let remoteStats = null;
+    try {
+      const { data, error } = await supabase
+        .from("stats")
+        .select("jugador_id, puntos")
+        .eq("partido_id", matchId);
+      if (!error && Array.isArray(data)) remoteStats = data;
+    } catch {
+      // Si falla la red, se calcula con las stats locales
+    }
+
+    commit((prev) => {
+      const target = prev.matches.find((m) => m.id === matchId);
+      const scores = target
+        ? calcularResultadoFinal({
+            matchId,
+            equipoAId: target.equipo_a_id,
+            equipoBId: target.equipo_b_id,
+            players: prev.players,
+            localStats: prev.stats,
+            remoteStats,
+          })
+        : { a: 0, b: 0 };
+
+      return {
+        ...prev,
+        stats: prev.stats.map((st) =>
+          st.partido_id === matchId
+            ? {
+                ...st,
+                en_cancha: false,
+                zona: null,
+                dorsal:
+                  st.dorsal ?? prev.players.find((pl) => pl.id === st.jugador_id)?.numero ?? null,
+              }
+            : st,
+        ),
+        matches: prev.matches.map((m) =>
+          m.id === matchId
+            ? {
+                ...m,
+                estado: "finalizado",
+                periodo_estado: "finalizado",
+                reloj_segundos: segFinal,
+                reloj_corriendo: false,
+                timeout_activo: false,
+                timeout_equipo_id: null,
+                timeout_inicio_en: null,
+                timer_etapa: "FIN",
+                timer_restante_seg: 0,
+                resultado_equipo_a: scores.a,
+                resultado_equipo_b: scores.b,
+              }
+            : m,
+        ),
+      };
+    });
     enviarALocalTimer("PAUSE");
     setConfirmOpen(false);
     cerrarPlanillaCompleta();

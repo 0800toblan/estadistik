@@ -103,6 +103,33 @@ export function matchScore(db, matchId, teamId) {
     .reduce((acc, s) => acc + (s.puntos || 0), 0);
 }
 
+/**
+ * Calcula el resultado final usando las estadísticas remotas frescas cuando están
+ * disponibles, preservando las locales de jugadores aún no persistidos en el servidor.
+ */
+export function calcularResultadoFinal({
+  matchId,
+  equipoAId,
+  equipoBId,
+  players,
+  localStats,
+  remoteStats,
+}) {
+  const merged = new Map();
+  for (const s of localStats || []) {
+    if (s.partido_id === matchId) merged.set(s.jugador_id, s);
+  }
+  for (const s of remoteStats || []) {
+    merged.set(s.jugador_id, s);
+  }
+  const mergedStats = Array.from(merged.values()).map((s) => ({ ...s, partido_id: matchId }));
+  const fakeDb = { players, stats: mergedStats };
+  return {
+    a: matchScore(fakeDb, matchId, equipoAId),
+    b: matchScore(fakeDb, matchId, equipoBId),
+  };
+}
+
 export const resumenStats = (x) => {
   const partes = [];
   if (x.puntos) partes.push(`${x.puntos} pts`);
