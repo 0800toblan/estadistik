@@ -547,8 +547,10 @@ function TopsMarquee({ db, ligaId, onOpenStats }) {
       </span>
       <div className="tops-marquee-viewport" style={{ flex: 1, minWidth: 0 }}>
         <div className="tops-marquee-track">
-          {renderStrip("a")}
-          {renderStrip("b")}
+          <div className="tops-marquee-strip">{renderStrip("a")}</div>
+          <div className="tops-marquee-strip" aria-hidden="true">
+            {renderStrip("b")}
+          </div>
         </div>
       </div>
     </button>
