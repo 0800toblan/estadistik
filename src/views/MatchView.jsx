@@ -2928,8 +2928,11 @@ export default function MatchView({
           playersA={db.players.filter((p) => p.equipo_id === match.equipo_a_id)}
           playersB={db.players.filter((p) => p.equipo_id === match.equipo_b_id)}
           initialOfficials={officialsMap}
+          defaultDtA={db.teams.find((t) => t.id === match.equipo_a_id)?.entrenador_nombre || ""}
+          defaultDtB={db.teams.find((t) => t.id === match.equipo_b_id)?.entrenador_nombre || ""}
           initialNoJuegaMap={noJuegaMap}
           initialRosterConfirmed={rosterConfirmed}
+          canDeleteCatalog={gestionaLiga}
           mandatory={!preMatchCompleto}
           onExitMatch={goBack}
           onClose={() => setPreMatchOpen(false)}

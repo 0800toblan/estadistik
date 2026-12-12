@@ -3,6 +3,8 @@ import {
   OFFICIAL_SIGNATURE_ROLES,
   buildOfficialsCatalog,
   buildPlanillasAppUrl,
+  canonicalPersonKey,
+  hasSamePerson,
   officialCatalogKey,
   sortOfficialSignatureRows,
 } from "./officialsCatalog";
@@ -38,6 +40,20 @@ describe("officialsCatalog", () => {
       hiddenKeys: [officialCatalogKey("arbitro", "Carlos Pérez")],
     });
     expect(res.arbitro).toEqual(["Sofía Paz"]);
+  });
+
+  it("evita duplicados aunque nombre y apellido se ingresen al revés o sin tildes", () => {
+    expect(canonicalPersonKey("Juan Pérez")).toBe(canonicalPersonKey("Perez Juan"));
+    expect(hasSamePerson(["María Laura Gómez"], "Gomez Maria Laura")).toBe(true);
+
+    const res = buildOfficialsCatalog({
+      catalogRows: [
+        { rol: "arbitro", nombre: "Juan Pérez" },
+        { rol: "arbitro", nombre: "Perez Juan" },
+      ],
+      signatureRows: [{ rol: "arbitro_1", nombre_firmante: "JUAN PEREZ" }],
+    });
+    expect(res.arbitro).toEqual(["Juan Pérez"]);
   });
 
   it("ordena filas de firmas de autoridades según OFFICIAL_SIGNATURE_ROLES", () => {

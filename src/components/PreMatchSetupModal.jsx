@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Plus, ShieldCheck, Trash2, UserMinus, Users, X } from "lucide-react";
+import { Check, Plus, ShieldCheck, UserMinus, Users, X } from "lucide-react";
 import {
   ACCENT_LINE,
   ACCENT_TEXT,
@@ -21,7 +21,13 @@ import {
   inputStyle,
   labelStyle,
 } from "../lib/constants";
-import { buildOfficialsCatalog, deleteOfficialFromCatalog } from "../lib/officialsCatalog";
+import {
+  buildOfficialsCatalog,
+  canonicalPersonKey,
+  deleteOfficialFromCatalog,
+  hasSamePerson,
+} from "../lib/officialsCatalog";
+import OfficialDropdown from "./OfficialDropdown";
 import {
   MAX_PLANILLEROS,
   esNombrePlanilleroValido,
@@ -63,8 +69,11 @@ export default function PreMatchSetupModal({
   playersA = [],
   playersB = [],
   initialOfficials = {},
+  defaultDtA = "",
+  defaultDtB = "",
   initialNoJuegaMap = {},
   initialRosterConfirmed = false,
+  canDeleteCatalog = false,
   mandatory = false,
   onSaved,
   onExitMatch,
@@ -76,19 +85,19 @@ export default function PreMatchSetupModal({
   const [planilleroInput, setPlanilleroInput] = useState("");
   const [arbitro1, setArbitro1] = useState(initialOfficials.arbitro_1 || "");
   const [arbitro2, setArbitro2] = useState(initialOfficials.arbitro_2 || "");
-  const [dtA, setDtA] = useState(initialOfficials.entrenador_a || "");
-  const [dtB, setDtB] = useState(initialOfficials.entrenador_b || "");
+  const [dtA, setDtA] = useState(initialOfficials.entrenador_a || defaultDtA || "");
+  const [dtB, setDtB] = useState(initialOfficials.entrenador_b || defaultDtB || "");
   const [noJuegaMap, setNoJuegaMap] = useState(() => ({ ...initialNoJuegaMap }));
   const [rosterConfirmed, setRosterConfirmed] = useState(initialRosterConfirmed);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState({ planillero: [], arbitro: [], entrenador: [] });
-  const [managePlanillerosCatalog, setManagePlanillerosCatalog] = useState(false);
 
   const handleDeleteCatalogItem = async (rol, nombre) => {
+    const key = canonicalPersonKey(nombre);
     setCatalog((prev) => ({
       ...prev,
-      [rol]: (prev[rol] || []).filter((n) => n.toLowerCase() !== nombre.toLowerCase()),
+      [rol]: (prev[rol] || []).filter((n) => canonicalPersonKey(n) !== key),
     }));
     await deleteOfficialFromCatalog(supabase, { rol, nombre });
   };
@@ -134,7 +143,7 @@ export default function PreMatchSetupModal({
     pendingPlanillero &&
     esNombrePlanilleroValido(pendingPlanillero) &&
     planilleros.length < MAX_PLANILLEROS &&
-    !planilleros.some((n) => n.toLowerCase() === pendingPlanillero.toLowerCase())
+    !hasSamePerson(planilleros, pendingPlanillero)
       ? [...planilleros, pendingPlanillero]
       : planilleros;
 
@@ -155,7 +164,7 @@ export default function PreMatchSetupModal({
       setError("Ingresá nombre y apellido del planillero.");
       return;
     }
-    if (planilleros.some((n) => n.toLowerCase() === pendingPlanillero.toLowerCase())) {
+    if (hasSamePerson(planilleros, pendingPlanillero)) {
       setError("Ese planillero ya está agregado.");
       return;
     }
@@ -369,111 +378,28 @@ export default function PreMatchSetupModal({
 
         {/* 1. Planilleros */}
         <div style={{ marginBottom: 16 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              marginBottom: 4,
-            }}
-          >
-            <label style={{ ...labelStyle, marginBottom: 0 }}>
-              PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
-            </label>
-            {catalog.planillero.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setManagePlanillerosCatalog((v) => !v)}
-                className="font-mono-tech"
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  padding: 0,
-                  fontSize: 10,
-                  fontWeight: 700,
-                  color: MUTED,
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                }}
-              >
-                {managePlanillerosCatalog
-                  ? "Ocultar guardados"
-                  : `Eliminar guardados (${catalog.planillero.length})`}
-              </button>
-            )}
-          </div>
-          {managePlanillerosCatalog && catalog.planillero.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 6,
-                padding: 8,
-                marginBottom: 8,
-                border: `1px solid ${LINE}`,
-                background: ELEVATED,
-              }}
-            >
-              {catalog.planillero.map((nombre) => (
-                <span
-                  key={nombre}
-                  className="font-mono-tech"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "4px 8px",
-                    fontSize: 11,
-                    background: INK,
-                    border: `1px solid ${LINE}`,
-                  }}
-                >
-                  {nombre}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCatalogItem("planillero", nombre)}
-                    title={`Eliminar ${nombre} de guardados`}
-                    aria-label={`Eliminar ${nombre} de guardados`}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: RED,
-                      cursor: "pointer",
-                      padding: 2,
-                      display: "inline-flex",
-                      alignItems: "center",
-                    }}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
+          <label style={labelStyle}>
+            PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
+          </label>
           {catalog.planillero.length > 0 && planilleros.length < MAX_PLANILLEROS && (
-            <select
-              value=""
-              onChange={(e) => {
-                const chosen = e.target.value;
-                if (!chosen) return;
-                if (!planilleros.some((n) => n.toLowerCase() === chosen.toLowerCase())) {
-                  setPlanilleros((prev) => [...prev, chosen]);
-                  setError("");
-                }
-              }}
-              aria-label="Seleccionar planillero guardado"
-              style={{ ...mobileFieldStyle, marginBottom: 8 }}
-            >
-              <option value="">Elegir planillero guardado...</option>
-              {catalog.planillero
-                .filter((n) => !planilleros.some((p) => p.toLowerCase() === n.toLowerCase()))
-                .map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-            </select>
+            <div style={{ marginBottom: 8 }}>
+              <OfficialDropdown
+                value=""
+                options={catalog.planillero.filter((n) => !hasSamePerson(planilleros, n))}
+                onSelect={(chosen) => {
+                  if (!chosen) return;
+                  if (!hasSamePerson(planilleros, chosen)) {
+                    setPlanilleros((prev) => [...prev, chosen]);
+                    setError("");
+                  }
+                }}
+                allowNew={false}
+                canDelete={canDeleteCatalog}
+                onDeleteOption={(nombre) => handleDeleteCatalogItem("planillero", nombre)}
+                placeholder="Elegir planillero guardado..."
+                ariaLabel="Seleccionar planillero guardado"
+              />
+            </div>
           )}
           <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             <input
@@ -557,6 +483,7 @@ export default function PreMatchSetupModal({
             value={arbitro1}
             onChange={setArbitro1}
             options={catalog.arbitro}
+            canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Ej: Carlos Pérez"
             required
@@ -566,6 +493,7 @@ export default function PreMatchSetupModal({
             value={arbitro2}
             onChange={setArbitro2}
             options={catalog.arbitro}
+            canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Nombre y apellido (si hay)"
             optionalLabel="Sin asistente (opcional)"
@@ -575,6 +503,7 @@ export default function PreMatchSetupModal({
             value={dtA}
             onChange={setDtA}
             options={catalog.entrenador}
+            canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
             placeholder="Ej: Laura Gómez"
             required
@@ -584,6 +513,7 @@ export default function PreMatchSetupModal({
             value={dtB}
             onChange={setDtB}
             options={catalog.entrenador}
+            canDelete={canDeleteCatalog}
             onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
             placeholder="Ej: Martín Díaz"
             required
@@ -780,12 +710,15 @@ function OfficialPickerField({
   value,
   onChange,
   options = [],
+  canDelete = false,
   onDeleteOption,
   placeholder,
   required = false,
   optionalLabel = "Seleccionar guardado...",
 }) {
-  const matchedOption = options.find((opt) => opt.toLowerCase() === value.trim().toLowerCase());
+  const matchedOption = options.find(
+    (opt) => canonicalPersonKey(opt) === canonicalPersonKey(value),
+  );
   const [manualMode, setManualMode] = useState(
     () => options.length === 0 || (Boolean(value.trim()) && !matchedOption),
   );
@@ -793,10 +726,7 @@ function OfficialPickerField({
   useEffect(() => {
     if (options.length === 0) {
       setManualMode(true);
-    } else if (
-      value.trim() &&
-      !options.some((o) => o.toLowerCase() === value.trim().toLowerCase())
-    ) {
+    } else if (value.trim() && !hasSamePerson(options, value)) {
       setManualMode(true);
     }
   }, [options, value]);
@@ -805,54 +735,24 @@ function OfficialPickerField({
     <div>
       <label style={labelStyle}>{label}</label>
       {options.length > 0 && !manualMode ? (
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <select
-            required={required}
-            value={matchedOption || ""}
-            onChange={(e) => {
-              if (e.target.value === "__NEW__") {
-                setManualMode(true);
-                onChange("");
-              } else {
-                onChange(e.target.value);
-              }
-            }}
-            style={{ ...mobileFieldStyle, flex: 1, minWidth: 0 }}
-          >
-            <option value="">{optionalLabel}</option>
-            {options.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-            <option value="__NEW__">+ Cargar nuevo...</option>
-          </select>
-          {matchedOption && onDeleteOption && (
-            <button
-              type="button"
-              onClick={() => {
-                onDeleteOption(matchedOption);
-                onChange("");
-              }}
-              title={`Eliminar ${matchedOption} de guardados`}
-              aria-label={`Eliminar ${matchedOption} de guardados`}
-              style={{
-                minWidth: 44,
-                minHeight: 44,
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: INK,
-                border: `1px solid ${LINE}`,
-                color: RED,
-                cursor: "pointer",
-                flexShrink: 0,
-              }}
-            >
-              <Trash2 size={15} />
-            </button>
-          )}
-        </div>
+        <OfficialDropdown
+          value={matchedOption || ""}
+          options={options}
+          onSelect={(chosen) => onChange(chosen)}
+          onNewClick={() => {
+            setManualMode(true);
+            onChange("");
+          }}
+          canDelete={canDelete}
+          onDeleteOption={(nombre) => {
+            onDeleteOption?.(nombre);
+            if (canonicalPersonKey(value) === canonicalPersonKey(nombre)) {
+              onChange("");
+            }
+          }}
+          placeholder={optionalLabel}
+          ariaLabel={label}
+        />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <input

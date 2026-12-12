@@ -10,8 +10,29 @@ export const OFFICIAL_SIGNATURE_ROLES = [
 
 const HIDDEN_CATALOG_STORAGE_KEY = "estadistik_hidden_officials_v1";
 
+/**
+ * Clave canónica insensible a tildes, mayúsculas y orden de palabras
+ * (ej. "Juan Pérez" y "Pérez Juan" producen la misma clave).
+ */
+export function canonicalPersonKey(nombre = "") {
+  return limpiarNombrePlanillero(nombre || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean)
+    .sort()
+    .join(" ");
+}
+
+export function hasSamePerson(lista = [], nombre = "") {
+  const target = canonicalPersonKey(nombre);
+  if (!target) return false;
+  return (lista || []).some((item) => canonicalPersonKey(item) === target);
+}
+
 export function officialCatalogKey(rol, nombre) {
-  return `${String(rol || "").trim()}::${limpiarNombrePlanillero(nombre || "").toLowerCase()}`;
+  return `${String(rol || "").trim()}::${canonicalPersonKey(nombre)}`;
 }
 
 export function loadHiddenOfficials() {
@@ -76,7 +97,7 @@ export function buildOfficialsCatalog({
     const clean = limpiarNombrePlanillero(rawName || "");
     if (!esNombrePlanilleroValido(clean)) return;
     if (hiddenSet.has(officialCatalogKey(rol, clean))) return;
-    const key = clean.toLowerCase();
+    const key = canonicalPersonKey(clean);
     if (!sets[rol].has(key)) sets[rol].set(key, clean);
   };
 

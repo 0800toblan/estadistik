@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Plus, Trash2, Pencil, Check, X } from "lucide-react";
 import BackBar from "../components/BackBar";
 import { EmptyState, Modal } from "../components/CommonModals";
+import OfficialDropdown from "../components/OfficialDropdown";
 import {
   ACCENT_LINE,
   ACCENT_TEXT,
@@ -22,6 +23,14 @@ import {
   labelStyle,
 } from "../lib/constants";
 import { porGenero, verNombre } from "../lib/formatters";
+import {
+  buildOfficialsCatalog,
+  canonicalPersonKey,
+  deleteOfficialFromCatalog,
+  hasSamePerson,
+} from "../lib/officialsCatalog";
+import { esNombrePlanilleroValido, limpiarNombrePlanillero } from "../lib/planilleros";
+import { supabase } from "../lib/supabase";
 
 export default function TeamsView({
   db,
@@ -47,6 +56,85 @@ export default function TeamsView({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [nuevoEquipo, setNuevoEquipo] = useState("");
   const [deleteTeam, setDeleteTeam] = useState(null);
+  const [coachCatalog, setCoachCatalog] = useState([]);
+  const [coachDraft, setCoachDraft] = useState("");
+  const [coachManual, setCoachManual] = useState(false);
+
+  useEffect(() => {
+    setCoachDraft(selected?.entrenador_nombre || "");
+    setCoachManual(false);
+  }, [selected?.id, selected?.entrenador_nombre]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [catRes, sigRes] = await Promise.all([
+        supabase.from("match_officials_catalog").select("rol, nombre").eq("rol", "entrenador"),
+        supabase
+          .from("match_signatures")
+          .select("rol, nombre_firmante")
+          .in("rol", ["entrenador_a", "entrenador_b"])
+          .limit(200),
+      ]);
+      if (cancelled) return;
+      const teamCoachRows = (db.teams || [])
+        .filter((t) => t.entrenador_nombre)
+        .map((t) => ({ rol: "entrenador", nombre: t.entrenador_nombre }));
+      const built = buildOfficialsCatalog({
+        catalogRows: [...(!catRes.error ? catRes.data : []), ...teamCoachRows],
+        signatureRows: !sigRes.error ? sigRes.data : [],
+      });
+      setCoachCatalog(built.entrenador || []);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [db.teams]);
+
+  const guardarEntrenadorEquipo = async (nombreRaw) => {
+    if (!gestionaLiga || !selected) return;
+    const clean = limpiarNombrePlanillero(nombreRaw);
+    if (clean && !esNombrePlanilleroValido(clean)) {
+      setToast("Ingresá nombre y apellido del entrenador.");
+      return;
+    }
+    const existing = coachCatalog.find((c) => canonicalPersonKey(c) === canonicalPersonKey(clean));
+    const finalName = existing || clean || null;
+    commit((prev) => ({
+      ...prev,
+      teams: prev.teams.map((t) =>
+        t.id === selected.id ? { ...t, entrenador_nombre: finalName } : t,
+      ),
+    }));
+    if (finalName && !hasSamePerson(coachCatalog, finalName)) {
+      setCoachCatalog((prev) => [...prev, finalName].sort((a, b) => a.localeCompare(b, "es")));
+      try {
+        await supabase
+          .from("match_officials_catalog")
+          .upsert(
+            { rol: "entrenador", nombre: finalName },
+            { onConflict: "rol,nombre", ignoreDuplicates: true },
+          );
+      } catch {
+        // Ignorar si aún no existe la tabla de catálogo
+      }
+    }
+    setCoachManual(false);
+    setToast(
+      finalName
+        ? `Entrenador ${finalName} asignado a ${selected.nombre}.`
+        : `Entrenador quitado de ${selected.nombre}.`,
+    );
+  };
+
+  const eliminarEntrenadorCatalogo = async (nombre) => {
+    const key = canonicalPersonKey(nombre);
+    setCoachCatalog((prev) => prev.filter((c) => canonicalPersonKey(c) !== key));
+    if (canonicalPersonKey(coachDraft) === key) {
+      setCoachDraft("");
+    }
+    await deleteOfficialFromCatalog(supabase, { rol: "entrenador", nombre });
+  };
 
   const players = selected
     ? db.players.filter((p) => p.equipo_id === selected.id).sort(porGenero)
@@ -335,6 +423,118 @@ export default function TeamsView({
               <span className="font-mono-tech tabular-nums" style={{ fontSize: 11, color: MUTED }}>
                 {players.length} JUGADORES
               </span>
+            </div>
+            <div
+              style={{
+                borderBottom: `1px solid ${LINE}`,
+                padding: "10px 16px",
+                background: ELEVATED,
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+              }}
+            >
+              <div className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                DT:{" "}
+                <strong style={{ color: selected.entrenador_nombre ? TEXT : MUTED }}>
+                  {selected.entrenador_nombre || "Sin entrenador asignado"}
+                </strong>
+              </div>
+              {gestionaLiga && (
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 8,
+                    flex: "1 1 280px",
+                    maxWidth: 460,
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 180 }}>
+                    {coachCatalog.length > 0 && !coachManual ? (
+                      <OfficialDropdown
+                        value={
+                          coachCatalog.find(
+                            (c) => canonicalPersonKey(c) === canonicalPersonKey(coachDraft),
+                          ) || ""
+                        }
+                        options={coachCatalog}
+                        onSelect={(chosen) => {
+                          setCoachDraft(chosen);
+                          void guardarEntrenadorEquipo(chosen);
+                        }}
+                        onNewClick={() => {
+                          setCoachManual(true);
+                          setCoachDraft("");
+                        }}
+                        canDelete={gestionaLiga}
+                        onDeleteOption={eliminarEntrenadorCatalogo}
+                        placeholder="Elegir DT del equipo..."
+                        ariaLabel="Elegir entrenador del equipo"
+                      />
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <input
+                          type="text"
+                          value={coachDraft}
+                          onChange={(e) => setCoachDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void guardarEntrenadorEquipo(coachDraft);
+                            }
+                          }}
+                          placeholder="DT: Nombre y Apellido"
+                          style={{ ...inputStyle, minHeight: 44, fontSize: 16 }}
+                        />
+                        {coachCatalog.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCoachManual(false);
+                              setCoachDraft(selected.entrenador_nombre || "");
+                            }}
+                            className="font-mono-tech"
+                            style={{
+                              alignSelf: "flex-start",
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              color: ACCENT_TEXT,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Elegir de guardados ({coachCatalog.length})
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {(coachManual ||
+                    coachCatalog.length === 0 ||
+                    limpiarNombrePlanillero(coachDraft) !==
+                      limpiarNombrePlanillero(selected.entrenador_nombre || "")) && (
+                    <button
+                      type="button"
+                      onClick={() => void guardarEntrenadorEquipo(coachDraft)}
+                      style={{
+                        ...btnPrimary,
+                        minHeight: 44,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      <Check size={14} /> GUARDAR DT
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             {players.length === 0 ? (
               <div style={{ padding: 16 }}>
