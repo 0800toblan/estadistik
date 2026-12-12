@@ -3,6 +3,7 @@ import {
   OFFICIAL_SIGNATURE_ROLES,
   buildOfficialsCatalog,
   buildPlanillasAppUrl,
+  officialCatalogKey,
   sortOfficialSignatureRows,
 } from "./officialsCatalog";
 
@@ -26,6 +27,17 @@ describe("officialsCatalog", () => {
     expect(res.entrenador).toEqual(["Laura Gómez", "Martín Díaz"]);
     expect(res.arbitro).toEqual(["Carlos Pérez", "Sofía Paz"]);
     expect(res.planillero).toEqual(["Ana Ruiz", "Bruno Sosa"]);
+  });
+
+  it("excluye nombres eliminados/ocultos del catálogo", () => {
+    const res = buildOfficialsCatalog({
+      catalogRows: [
+        { rol: "arbitro", nombre: "Carlos Pérez" },
+        { rol: "arbitro", nombre: "Sofía Paz" },
+      ],
+      hiddenKeys: [officialCatalogKey("arbitro", "Carlos Pérez")],
+    });
+    expect(res.arbitro).toEqual(["Sofía Paz"]);
   });
 
   it("ordena filas de firmas de autoridades según OFFICIAL_SIGNATURE_ROLES", () => {

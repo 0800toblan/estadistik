@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Plus, ShieldCheck, UserMinus, Users, X } from "lucide-react";
+import { Check, Plus, ShieldCheck, Trash2, UserMinus, Users, X } from "lucide-react";
 import {
   ACCENT_LINE,
   ACCENT_TEXT,
@@ -21,7 +21,7 @@ import {
   inputStyle,
   labelStyle,
 } from "../lib/constants";
-import { buildOfficialsCatalog } from "../lib/officialsCatalog";
+import { buildOfficialsCatalog, deleteOfficialFromCatalog } from "../lib/officialsCatalog";
 import {
   MAX_PLANILLEROS,
   esNombrePlanilleroValido,
@@ -83,6 +83,15 @@ export default function PreMatchSetupModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [catalog, setCatalog] = useState({ planillero: [], arbitro: [], entrenador: [] });
+  const [managePlanillerosCatalog, setManagePlanillerosCatalog] = useState(false);
+
+  const handleDeleteCatalogItem = async (rol, nombre) => {
+    setCatalog((prev) => ({
+      ...prev,
+      [rol]: (prev[rol] || []).filter((n) => n.toLowerCase() !== nombre.toLowerCase()),
+    }));
+    await deleteOfficialFromCatalog(supabase, { rol, nombre });
+  };
 
   useEffect(() => {
     setPlanilleros(parsePlanilleros(match?.planillero_nombre || ""));
@@ -360,9 +369,88 @@ export default function PreMatchSetupModal({
 
         {/* 1. Planilleros */}
         <div style={{ marginBottom: 16 }}>
-          <label style={labelStyle}>
-            PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
-          </label>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              marginBottom: 4,
+            }}
+          >
+            <label style={{ ...labelStyle, marginBottom: 0 }}>
+              PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
+            </label>
+            {catalog.planillero.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setManagePlanillerosCatalog((v) => !v)}
+                className="font-mono-tech"
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: MUTED,
+                  cursor: "pointer",
+                  textDecoration: "underline",
+                }}
+              >
+                {managePlanillerosCatalog
+                  ? "Ocultar guardados"
+                  : `Eliminar guardados (${catalog.planillero.length})`}
+              </button>
+            )}
+          </div>
+          {managePlanillerosCatalog && catalog.planillero.length > 0 && (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 6,
+                padding: 8,
+                marginBottom: 8,
+                border: `1px solid ${LINE}`,
+                background: ELEVATED,
+              }}
+            >
+              {catalog.planillero.map((nombre) => (
+                <span
+                  key={nombre}
+                  className="font-mono-tech"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 8px",
+                    fontSize: 11,
+                    background: INK,
+                    border: `1px solid ${LINE}`,
+                  }}
+                >
+                  {nombre}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCatalogItem("planillero", nombre)}
+                    title={`Eliminar ${nombre} de guardados`}
+                    aria-label={`Eliminar ${nombre} de guardados`}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: RED,
+                      cursor: "pointer",
+                      padding: 2,
+                      display: "inline-flex",
+                      alignItems: "center",
+                    }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           {catalog.planillero.length > 0 && planilleros.length < MAX_PLANILLEROS && (
             <select
               value=""
@@ -469,6 +557,7 @@ export default function PreMatchSetupModal({
             value={arbitro1}
             onChange={setArbitro1}
             options={catalog.arbitro}
+            onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Ej: Carlos Pérez"
             required
           />
@@ -477,6 +566,7 @@ export default function PreMatchSetupModal({
             value={arbitro2}
             onChange={setArbitro2}
             options={catalog.arbitro}
+            onDeleteOption={(nombre) => handleDeleteCatalogItem("arbitro", nombre)}
             placeholder="Nombre y apellido (si hay)"
             optionalLabel="Sin asistente (opcional)"
           />
@@ -485,6 +575,7 @@ export default function PreMatchSetupModal({
             value={dtA}
             onChange={setDtA}
             options={catalog.entrenador}
+            onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
             placeholder="Ej: Laura Gómez"
             required
           />
@@ -493,6 +584,7 @@ export default function PreMatchSetupModal({
             value={dtB}
             onChange={setDtB}
             options={catalog.entrenador}
+            onDeleteOption={(nombre) => handleDeleteCatalogItem("entrenador", nombre)}
             placeholder="Ej: Martín Díaz"
             required
           />
@@ -688,6 +780,7 @@ function OfficialPickerField({
   value,
   onChange,
   options = [],
+  onDeleteOption,
   placeholder,
   required = false,
   optionalLabel = "Seleccionar guardado...",
@@ -712,27 +805,54 @@ function OfficialPickerField({
     <div>
       <label style={labelStyle}>{label}</label>
       {options.length > 0 && !manualMode ? (
-        <select
-          required={required}
-          value={matchedOption || ""}
-          onChange={(e) => {
-            if (e.target.value === "__NEW__") {
-              setManualMode(true);
-              onChange("");
-            } else {
-              onChange(e.target.value);
-            }
-          }}
-          style={mobileFieldStyle}
-        >
-          <option value="">{optionalLabel}</option>
-          {options.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-          <option value="__NEW__">+ Cargar nuevo...</option>
-        </select>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <select
+            required={required}
+            value={matchedOption || ""}
+            onChange={(e) => {
+              if (e.target.value === "__NEW__") {
+                setManualMode(true);
+                onChange("");
+              } else {
+                onChange(e.target.value);
+              }
+            }}
+            style={{ ...mobileFieldStyle, flex: 1, minWidth: 0 }}
+          >
+            <option value="">{optionalLabel}</option>
+            {options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+            <option value="__NEW__">+ Cargar nuevo...</option>
+          </select>
+          {matchedOption && onDeleteOption && (
+            <button
+              type="button"
+              onClick={() => {
+                onDeleteOption(matchedOption);
+                onChange("");
+              }}
+              title={`Eliminar ${matchedOption} de guardados`}
+              aria-label={`Eliminar ${matchedOption} de guardados`}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                background: INK,
+                border: `1px solid ${LINE}`,
+                color: RED,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
+        </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <input
