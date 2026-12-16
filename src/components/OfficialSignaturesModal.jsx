@@ -59,10 +59,11 @@ export default function OfficialSignaturesModal({
   const [signingRow, setSigningRow] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const onSignaturesChangeRef = useRef(onSignaturesChange);
+  onSignaturesChangeRef.current = onSignaturesChange;
 
   const cargarFirmas = useCallback(async () => {
     if (!match?.id) return;
-    setLoading(true);
     setError("");
     const { data, error: err } = await supabase
       .from("match_signatures")
@@ -76,9 +77,9 @@ export default function OfficialSignaturesModal({
     }
     const ordered = sortOfficialSignatureRows(data || []);
     setRows(ordered);
-    onSignaturesChange?.(ordered);
+    onSignaturesChangeRef.current?.(ordered);
     setLoading(false);
-  }, [match?.id, onSignaturesChange]);
+  }, [match?.id]);
 
   useEffect(() => {
     cargarFirmas();
@@ -212,7 +213,7 @@ export default function OfficialSignaturesModal({
             onCancel={() => setSigningRow(null)}
             onConfirm={handleSaveSignature}
           />
-        ) : loading ? (
+        ) : loading && rows.length === 0 ? (
           <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED, padding: "20px 0" }}>
             Cargando firmas...
           </p>

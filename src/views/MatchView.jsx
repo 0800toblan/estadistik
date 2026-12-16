@@ -154,6 +154,9 @@ export default function MatchView({
   const [preMatchOpen, setPreMatchOpen] = useState(false);
   const [officialSigsOpen, setOfficialSigsOpen] = useState(false);
   const [officialSignaturesComplete, setOfficialSignaturesComplete] = useState(false);
+  const handleOfficialSignaturesChange = useCallback((rows) => {
+    setOfficialSignaturesComplete(areOfficialSignaturesComplete(rows));
+  }, []);
   const [preMatchLoaded, setPreMatchLoaded] = useState(false);
   const [officialsMap, setOfficialsMap] = useState({
     arbitro_1: "",
@@ -3000,9 +3003,7 @@ export default function MatchView({
             setPreMatchOpen(true);
           }}
           onExitMatch={goBack}
-          onSignaturesChange={(rows) =>
-            setOfficialSignaturesComplete(areOfficialSignaturesComplete(rows))
-          }
+          onSignaturesChange={handleOfficialSignaturesChange}
           onClose={() => setOfficialSigsOpen(false)}
         />
       )}
