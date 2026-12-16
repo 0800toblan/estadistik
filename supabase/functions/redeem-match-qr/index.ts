@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
     }
 
     const email = `qr-${tokenRow.id}@mesa.estadistik.local`;
-    const tempPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
+    // Bcrypt / Auth limita contraseñas a <= 72 caracteres: usamos 24 caracteres seguros.
+    const tempPassword = `Qr-${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}1`;
     const appMetadata = {
       qr_token_id: tokenRow.id,
       qr_match_id: tokenRow.match_id,
@@ -102,7 +103,12 @@ Deno.serve(async (req) => {
       });
       if (probeErr || !linkProbe?.user?.id) {
         console.error("[redeem-match-qr] createUser/probe:", createErr?.message, probeErr?.message);
-        return json({ error: "No se pudo habilitar el acceso QR." }, 500);
+        return json(
+          {
+            error: `No se pudo habilitar el acceso QR (${createErr?.message || probeErr?.message || "auth"}).`,
+          },
+          500,
+        );
       }
       userId = linkProbe.user.id;
     }
@@ -117,7 +123,7 @@ Deno.serve(async (req) => {
     });
     if (updErr) {
       console.error("[redeem-match-qr] updateUserById:", updErr.message);
-      return json({ error: "No se pudo actualizar la sesión QR." }, 500);
+      return json({ error: `No se pudo actualizar la sesión QR (${updErr.message}).` }, 500);
     }
 
     const supabaseAuth = createClient(
@@ -133,7 +139,10 @@ Deno.serve(async (req) => {
 
     if (signInErr || !signInData?.session?.access_token || !signInData?.session?.refresh_token) {
       console.error("[redeem-match-qr] signInWithPassword:", signInErr?.message);
-      return json({ error: "No se pudo iniciar la sesión QR." }, 500);
+      return json(
+        { error: `No se pudo iniciar la sesión QR (${signInErr?.message || "sin sesión"}).` },
+        500,
+      );
     }
 
     return json({
