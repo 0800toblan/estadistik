@@ -172,205 +172,7 @@ export default function TopNav({
   return (
     <>
       <header
-        className="topbar-desktop"
-        style={{
-          background: SURFACE,
-          borderBottom: `1px solid ${LINE}`,
-          position: "sticky",
-          top: 0,
-          zIndex: 40,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1280,
-            margin: "0 auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 16px",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setView({ name: "home" })}
-            aria-label="Ir al inicio"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexShrink: 0,
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              padding: 0,
-            }}
-          >
-            <span
-              className="font-mono-tech"
-              style={{
-                display: "flex",
-                height: 32,
-                padding: "0 8px",
-                alignItems: "center",
-                justifyContent: "center",
-                background: FLUOR,
-                color: ON_FLUOR,
-                fontWeight: 900,
-                fontSize: 12,
-              }}
-            >
-              EST
-            </span>
-          </button>
-          <select
-            value={liga?.id || ""}
-            onChange={(e) => {
-              setLigaId(e.target.value);
-              setView({ name: "home" });
-            }}
-            className="font-mono-tech"
-            style={{
-              flexShrink: 0,
-              border: `1px solid ${LINE}`,
-              background: INK,
-              color: TEXT,
-              padding: "7px 10px",
-              fontSize: 12,
-              fontWeight: 600,
-              maxWidth: 210,
-              cursor: "pointer",
-            }}
-          >
-            {db.leagues.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nombre}
-              </option>
-            ))}
-          </select>
-          <nav style={{ display: "flex", gap: 2, flex: 1 }}>
-            {visible.map((it) => {
-              const active =
-                view.name === it.name || (it.name === "matches" && view.name === "match");
-              const Icon = it.icon;
-              return (
-                <button
-                  type="button"
-                  key={it.name}
-                  onClick={() => setView({ name: it.name })}
-                  className="font-mono-tech"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    flexShrink: 0,
-                    padding: "8px 9px",
-                    fontSize: 12,
-                    fontWeight: active ? 800 : 500,
-                    textTransform: "uppercase",
-                    border: "none",
-                    cursor: "pointer",
-                    background: active ? FLUOR : "transparent",
-                    color: active ? ON_FLUOR : MUTED,
-                  }}
-                >
-                  <Icon size={14} strokeWidth={2.3} />
-                  <span>{it.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-          {canEdit && (
-            <span
-              className="font-mono-tech"
-              style={{
-                padding: "4px 8px",
-                fontSize: 10,
-                fontWeight: 800,
-                background: rolDestacado ? ACCENT_SOFT : ELEVATED,
-                color: rolDestacado ? ACCENT_TEXT : MUTED,
-                border: `1px solid ${rolDestacado ? ACCENT_LINE : LINE}`,
-              }}
-            >
-              {rolEtiqueta}
-            </span>
-          )}
-          {onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label={themeLabel}
-              title={themeLabel}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                height: 36,
-                width: 36,
-                flexShrink: 0,
-                border: `1px solid ${LINE}`,
-                background: "transparent",
-                color: MUTED,
-                cursor: "pointer",
-              }}
-            >
-              {isLight ? <Moon size={15} /> : <Sun size={15} />}
-            </button>
-          )}
-          {onOpenPrivacy && (
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
-              aria-label="Aviso de privacidad y uso de datos"
-              title="Aviso de privacidad"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                height: 36,
-                width: 36,
-                flexShrink: 0,
-                border: `1px solid ${LINE}`,
-                background: "transparent",
-                color: MUTED,
-                cursor: "pointer",
-              }}
-            >
-              <FileText size={15} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={authClick}
-            disabled={st === "pending"}
-            aria-busy={st === "pending"}
-            title={canEdit && st === "idle" ? userEmail : undefined}
-            className="font-mono-tech"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              flexShrink: 0,
-              minWidth: 124,
-              padding: "8px 12px",
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-              border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
-              background: INK,
-              color: authColor,
-              cursor: st === "pending" ? "default" : "pointer",
-            }}
-          >
-            {authIcon(14)}
-            <span>{authLabel}</span>
-          </button>
-        </div>
-      </header>
-
-      <header
-        className="topbar-mobile"
+        className="topbar-unified"
         style={{
           background: SURFACE,
           borderBottom: `1px solid ${LINE}`,
@@ -382,15 +184,16 @@ export default function TopNav({
       >
         <div
           style={{
+            width: "100%",
             display: "grid",
-            gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
+            gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
             alignItems: "center",
-            gap: 4,
-            padding: "4px 8px",
-            minHeight: 52,
+            gap: 12,
+            padding: "6px clamp(14px, 2.2vw, 32px)",
+            minHeight: 56,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
             <button
               type="button"
               aria-label="Abrir menú"
@@ -400,21 +203,55 @@ export default function TopNav({
             >
               <MenuIcon size={24} />
             </button>
-            <span
-              className="font-display"
+            <button
+              type="button"
+              onClick={() => setView({ name: "home" })}
+              aria-label="Ir al inicio"
               style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                fontSize: 15,
-                fontWeight: 900,
-                letterSpacing: "-0.02em",
-                color: ACCENT_TEXT,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                minWidth: 0,
+                minHeight: 44,
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                padding: 0,
               }}
             >
-              ESTADISTIK
-            </span>
+              <span
+                className="font-mono-tech hidden sm:flex"
+                style={{
+                  height: 30,
+                  padding: "0 8px",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: FLUOR,
+                  color: ON_FLUOR,
+                  fontWeight: 900,
+                  fontSize: 11,
+                  flexShrink: 0,
+                }}
+              >
+                EST
+              </span>
+              <span
+                className="font-display"
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  fontSize: 15,
+                  fontWeight: 900,
+                  letterSpacing: "-0.02em",
+                  color: ACCENT_TEXT,
+                }}
+              >
+                ESTADISTIK
+              </span>
+            </button>
           </div>
+
           <span
             className="font-mono-tech"
             style={{
@@ -428,15 +265,32 @@ export default function TopNav({
           >
             {pageTitle}
           </span>
+
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "flex-end",
-              gap: 2,
+              gap: 6,
               minWidth: 0,
             }}
           >
+            {canEdit && (
+              <span
+                className="font-mono-tech hidden md:inline-flex"
+                style={{
+                  padding: "5px 9px",
+                  fontSize: 10,
+                  fontWeight: 800,
+                  background: rolDestacado ? ACCENT_SOFT : ELEVATED,
+                  color: rolDestacado ? ACCENT_TEXT : MUTED,
+                  border: `1px solid ${rolDestacado ? ACCENT_LINE : LINE}`,
+                  flexShrink: 0,
+                }}
+              >
+                {rolEtiqueta}
+              </span>
+            )}
             {onToggleTheme && (
               <button
                 type="button"
@@ -448,9 +302,22 @@ export default function TopNav({
                 {isLight ? <Moon size={18} /> : <Sun size={18} />}
               </button>
             )}
+            {onOpenPrivacy && (
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                aria-label="Aviso de privacidad y uso de datos"
+                title="Aviso de privacidad"
+                className="hidden sm:flex"
+                style={{ ...iconBtn, display: undefined, color: MUTED }}
+              >
+                <FileText size={17} />
+              </button>
+            )}
             <button
               type="button"
               aria-label={authLabel}
+              title={canEdit && st === "idle" ? `${authLabel} (${userEmail})` : authLabel}
               aria-busy={st === "pending"}
               onClick={authClick}
               disabled={st === "pending"}
@@ -468,7 +335,9 @@ export default function TopNav({
         aria-modal="true"
         aria-label="Menú principal"
         aria-hidden={!menuOpen}
-        style={{ background: INK }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setMenuOpen(false);
+        }}
         onTouchStart={(e) => {
           touchY.current = e.touches[0].clientY;
         }}
@@ -479,6 +348,8 @@ export default function TopNav({
         <div
           className="menu-panel"
           style={{
+            background: INK,
+            borderRight: `1px solid ${LINE}`,
             display: "flex",
             flexDirection: "column",
             padding:
