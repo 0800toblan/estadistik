@@ -81,7 +81,22 @@ export function useAuth() {
     const { data, error } = await supabase.functions.invoke("redeem-match-qr", {
       body: { token },
     });
-    if (error) return { error };
+    if (error) {
+      let message = error.message || "No se pudo conectar con la Edge Function redeem-match-qr.";
+      try {
+        if (error.context && typeof error.context.json === "function") {
+          const parsed = await error.context.json();
+          if (parsed?.error) message = parsed.error;
+        }
+      } catch {
+        // Si no es JSON (ej. función no desplegada o bloqueada), mantenemos un mensaje claro
+      }
+      if (/failed to send a request to the edge function/i.test(message)) {
+        message =
+          "No se pudo conectar con la Edge Function `redeem-match-qr`. Verificá que esté desplegada en Supabase con --no-verify-jwt.";
+      }
+      return { error: new Error(message) };
+    }
     if (!data?.token_hash) {
       return { error: new Error(data?.error || "No se pudo validar el código QR.") };
     }

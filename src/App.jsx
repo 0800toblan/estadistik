@@ -421,7 +421,9 @@ export default function App({
       setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
       setTimeout(() => {
         if (!cancelled) {
-          setQrAuthState((prev) => (prev.status === "success" ? { ...prev, status: "idle" } : prev));
+          setQrAuthState((prev) =>
+            prev.status === "success" ? { ...prev, status: "idle" } : prev,
+          );
         }
       }, 650);
     })();
