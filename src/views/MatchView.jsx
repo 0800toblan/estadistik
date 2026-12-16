@@ -2968,7 +2968,11 @@ export default function MatchView({
           initialRosterConfirmed={rosterConfirmed}
           canDeleteCatalog={gestionaLiga}
           mandatory={!preMatchCompleto}
-          onExitMatch={goBack}
+          onExitMatch={() => {
+            setPreMatchOpen(false);
+            setOfficialSigsOpen(false);
+            setView({ name: "matches" });
+          }}
           onClose={() => setPreMatchOpen(false)}
           onSaved={({ planillero_nombre, officials, noJuegaMap: nextNoJuega }) => {
             syncMatchRow?.({ id: matchId, planillero_nombre });
@@ -3002,7 +3006,11 @@ export default function MatchView({
             setOfficialSigsOpen(false);
             setPreMatchOpen(true);
           }}
-          onExitMatch={goBack}
+          onExitMatch={() => {
+            setPreMatchOpen(false);
+            setOfficialSigsOpen(false);
+            setView({ name: "matches" });
+          }}
           onSignaturesChange={handleOfficialSignaturesChange}
           onClose={() => setOfficialSigsOpen(false)}
         />

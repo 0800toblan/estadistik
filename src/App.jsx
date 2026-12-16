@@ -115,8 +115,12 @@ export default function App({
   }, []);
 
   const goBack = useCallback((fallback = { name: "home" }) => {
+    const safeFallback =
+      fallback && typeof fallback === "object" && typeof fallback.name === "string"
+        ? fallback
+        : { name: "home" };
     const prev = viewRef.current;
-    const { target, nextStack } = popViewHistory(viewHistoryRef.current, fallback);
+    const { target, nextStack } = popViewHistory(viewHistoryRef.current, safeFallback);
     viewHistoryRef.current = nextStack;
     if (!sameView(prev, target)) {
       window.history.pushState({ view: target }, "", buildViewUrl(target));
