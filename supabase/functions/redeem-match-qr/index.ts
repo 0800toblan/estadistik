@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       qr_expires_at: tokenRow.expires_at,
     };
 
-    const { error: createErr } = await supabaseAdmin.auth.admin.createUser({
+    const { data: createdData, error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: tempPassword,
       email_confirm: true,
@@ -93,25 +93,31 @@ Deno.serve(async (req) => {
       user_metadata: { qr_scope: tokenRow.scope, qr_match_id: tokenRow.match_id },
     });
 
-    if (createErr) {
-      // Si el usuario técnico ya existía (re-escaneo del mismo QR), actualizamos clave y metadata.
+    let userId = createdData?.user?.id || null;
+    if (!userId) {
+      // Si el usuario técnico ya existía (re-escaneo del mismo QR), obtenemos su ID.
       const { data: linkProbe, error: probeErr } = await supabaseAdmin.auth.admin.generateLink({
         type: "magiclink",
         email,
       });
       if (probeErr || !linkProbe?.user?.id) {
-        console.error("[redeem-match-qr] createUser/probe:", createErr.message, probeErr?.message);
+        console.error("[redeem-match-qr] createUser/probe:", createErr?.message, probeErr?.message);
         return json({ error: "No se pudo habilitar el acceso QR." }, 500);
       }
-      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(linkProbe.user.id, {
-        password: tempPassword,
-        email_confirm: true,
-        app_metadata: appMetadata,
-      });
-      if (updErr) {
-        console.error("[redeem-match-qr] updateUserById:", updErr.message);
-        return json({ error: "No se pudo actualizar la sesión QR." }, 500);
-      }
+      userId = linkProbe.user.id;
+    }
+
+    // Siempre confirmamos el email y fijamos app_metadata vía updateUserById
+    // porque createUser puede omitir email_confirm/app_metadata según versión de GoTrue.
+    const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      password: tempPassword,
+      email_confirm: true,
+      app_metadata: appMetadata,
+      user_metadata: { qr_scope: tokenRow.scope, qr_match_id: tokenRow.match_id },
+    });
+    if (updErr) {
+      console.error("[redeem-match-qr] updateUserById:", updErr.message);
+      return json({ error: "No se pudo actualizar la sesión QR." }, 500);
     }
 
     const supabaseAuth = createClient(
