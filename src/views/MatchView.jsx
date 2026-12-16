@@ -1471,7 +1471,7 @@ export default function MatchView({
                 </button>
               )}
 
-              {canOperateTimer && !finalized && (
+              {!perms.timerOnlyMode && canOperateAny && !finalized && (
                 <button
                   type="button"
                   onClick={rotarZonas}
@@ -2702,6 +2702,7 @@ export default function MatchView({
                       onClick={() => setTimeoutModalOpen(true)}
                       className="font-mono-tech"
                       style={{
+                        gridColumn: "1 / -1",
                         minHeight: 48,
                         background: INK,
                         color: periodoEnCurso ? GOLD : MUTED,
@@ -2712,28 +2713,6 @@ export default function MatchView({
                       }}
                     >
                       MINUTO (TM)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={rotarZonas}
-                      className="font-mono-tech"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 6,
-                        minHeight: 48,
-                        background: INK,
-                        color: ACCENT_TEXT,
-                        border: `1px solid ${ACCENT_LINE}`,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Repeat size={15} />
-                      <span>ROTAR ZONAS</span>
                     </button>
                   </div>
 
@@ -2875,7 +2854,7 @@ export default function MatchView({
                 onEditDorsal={setDorsalTarget}
                 setView={setView}
                 setToast={setToast}
-                rotarZonas={canOperateTimer ? rotarZonas : undefined}
+                rotarZonas={canOperateAny ? rotarZonas : undefined}
                 moverZona={moverZona}
                 setSexo={setSexo}
                 fullscreen={fullscreen}
