@@ -49,16 +49,11 @@ const mobileFieldStyle = {
 export function isPreMatchSetupComplete({
   planilleros = [],
   arbitro1 = "",
-  dtA = "",
-  dtB = "",
   rosterConfirmed = false,
 }) {
+  const planillerosValidos = planilleros.filter((n) => esNombrePlanilleroValido(n));
   return (
-    planilleros.some((n) => esNombrePlanilleroValido(n)) &&
-    esNombrePlanilleroValido(arbitro1) &&
-    esNombrePlanilleroValido(dtA) &&
-    esNombrePlanilleroValido(dtB) &&
-    Boolean(rosterConfirmed)
+    planillerosValidos.length >= 2 && esNombrePlanilleroValido(arbitro1) && Boolean(rosterConfirmed)
   );
 }
 
@@ -77,7 +72,6 @@ export default function PreMatchSetupModal({
   mandatory = false,
   onSaved,
   onExitMatch,
-  onClose,
 }) {
   const [planilleros, setPlanilleros] = useState(() =>
     parsePlanilleros(match?.planillero_nombre || ""),
@@ -185,7 +179,7 @@ export default function PreMatchSetupModal({
     }
     if (!canSubmit || saving) {
       setError(
-        "Completá planillero, árbitro principal, ambos DT (nombre y apellido) y confirmá la lista de jugadores.",
+        "Completá al menos 2 planilleros, el 1er árbitro (nombre y apellido) y confirmá la lista de jugadores.",
       );
       return;
     }
@@ -206,9 +200,19 @@ export default function PreMatchSetupModal({
       const officialEntries = [
         { rol: "planillero", nombre_firmante: effectivePlanilleros[0] },
         { rol: "arbitro_1", nombre_firmante: limpiarNombrePlanillero(arbitro1) },
-        { rol: "entrenador_a", nombre_firmante: limpiarNombrePlanillero(dtA) },
-        { rol: "entrenador_b", nombre_firmante: limpiarNombrePlanillero(dtB) },
       ];
+      if (esNombrePlanilleroValido(dtA)) {
+        officialEntries.push({
+          rol: "entrenador_a",
+          nombre_firmante: limpiarNombrePlanillero(dtA),
+        });
+      }
+      if (esNombrePlanilleroValido(dtB)) {
+        officialEntries.push({
+          rol: "entrenador_b",
+          nombre_firmante: limpiarNombrePlanillero(dtB),
+        });
+      }
       if (esNombrePlanilleroValido(arbitro2)) {
         officialEntries.push({
           rol: "arbitro_2",
@@ -364,26 +368,16 @@ export default function PreMatchSetupModal({
               {teamAName} vs {teamBName}
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>
-              Completá planillero, árbitros, entrenadores y ausentes. Luego pasarás a las firmas
-              obligatorias de autoridades (los jugadores firman después).
+              Completá al menos 2 planilleros, 1er árbitro y confirmá los jugadores. Luego pasarás a
+              las firmas obligatorias de autoridades (los jugadores firman después).
             </p>
           </div>
-          {!mandatory && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
-              aria-label="Cerrar"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
 
         {/* 1. Planilleros */}
         <div style={{ marginBottom: 16 }}>
           <label style={labelStyle}>
-            PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
+            PLANILLEROS (MÍN. 2 · {planilleros.length}/{MAX_PLANILLEROS}) *
           </label>
           {catalog.planillero.length > 0 && planilleros.length < MAX_PLANILLEROS && (
             <div style={{ marginBottom: 8 }}>

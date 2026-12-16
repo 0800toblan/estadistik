@@ -8,16 +8,11 @@ export const OFFICIAL_SIGNATURE_ROLES = [
   "planillero",
 ];
 
-export const REQUIRED_OFFICIAL_SIGNATURE_ROLES = [
-  "entrenador_a",
-  "entrenador_b",
-  "arbitro_1",
-  "planillero",
-];
+export const REQUIRED_OFFICIAL_SIGNATURE_ROLES = ["arbitro_1", "planillero"];
 
 /**
- * Verifica que todas las autoridades obligatorias (DTs, árbitro principal, planillero
- * y árbitro asistente si fue cargado) tengan su firma registrada y vigente.
+ * Verifica que todas las autoridades cargadas (planillero, árbitro principal,
+ * y DTs / árbitro asistente si fueron cargados) tengan su firma registrada y vigente.
  */
 export function areOfficialSignaturesComplete(rows = []) {
   const byRol = new Map((rows || []).map((r) => [r?.rol, r]));
@@ -25,8 +20,10 @@ export function areOfficialSignaturesComplete(rows = []) {
     const row = byRol.get(rol);
     if (!row || !row.firma_data_url || row.habilitado_re_firma) return false;
   }
-  const arb2 = byRol.get("arbitro_2");
-  if (arb2 && (!arb2.firma_data_url || arb2.habilitado_re_firma)) return false;
+  for (const rol of ["entrenador_a", "entrenador_b", "arbitro_2"]) {
+    const row = byRol.get(rol);
+    if (row && (!row.firma_data_url || row.habilitado_re_firma)) return false;
+  }
   return true;
 }
 
