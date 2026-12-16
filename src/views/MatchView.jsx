@@ -140,7 +140,7 @@ export default function MatchView({
   });
   const canOperateAny = perms.canEditAny;
   const canOperateTimer = perms.canEditTimer;
-  const canManageQr = Boolean(canEdit);
+  const canManageQr = Boolean(isAdmin || isLigaOrganizer);
   const lockedTab = perms.lockedSide === "L" ? "a" : perms.lockedSide === "V" ? "b" : null;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetStatsOpen, setResetStatsOpen] = useState(false);
@@ -1598,7 +1598,7 @@ export default function MatchView({
                   <Unlock size={13} /> REABRIR
                 </button>
               )}
-              {canManageQr && !finalized && (
+              {canManageQr && (
                 <button
                   type="button"
                   onClick={() => setQrModalOpen(true)}
@@ -3481,7 +3481,7 @@ export default function MatchView({
           onClose={() => setOfficialSigsOpen(false)}
         />
       )}
-      {qrModalOpen && canManageQr && !finalized && (
+      {qrModalOpen && canManageQr && (
         <MatchQrModal
           open={qrModalOpen}
           onClose={() => setQrModalOpen(false)}
