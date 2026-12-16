@@ -1310,7 +1310,7 @@ export default function MatchView({
   };
 
   const abrirPlanillaCompleta = () => {
-    if (!canEdit || finalized) return;
+    if (!canOperateAny || finalized) return;
     setVistaLog(false);
     setFullscreen(true);
     try {
