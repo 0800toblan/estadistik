@@ -49,16 +49,11 @@ const mobileFieldStyle = {
 export function isPreMatchSetupComplete({
   planilleros = [],
   arbitro1 = "",
-  dtA = "",
-  dtB = "",
   rosterConfirmed = false,
 }) {
+  const planillerosValidos = planilleros.filter((n) => esNombrePlanilleroValido(n));
   return (
-    planilleros.some((n) => esNombrePlanilleroValido(n)) &&
-    esNombrePlanilleroValido(arbitro1) &&
-    esNombrePlanilleroValido(dtA) &&
-    esNombrePlanilleroValido(dtB) &&
-    Boolean(rosterConfirmed)
+    planillerosValidos.length >= 2 && esNombrePlanilleroValido(arbitro1) && Boolean(rosterConfirmed)
   );
 }
 
@@ -77,7 +72,6 @@ export default function PreMatchSetupModal({
   mandatory = false,
   onSaved,
   onExitMatch,
-  onClose,
 }) {
   const [planilleros, setPlanilleros] = useState(() =>
     parsePlanilleros(match?.planillero_nombre || ""),
@@ -185,7 +179,7 @@ export default function PreMatchSetupModal({
     }
     if (!canSubmit || saving) {
       setError(
-        "Completá planillero, árbitro principal, ambos DT (nombre y apellido) y confirmá la lista de jugadores.",
+        "Completá al menos 2 planilleros, el 1er árbitro (nombre y apellido) y confirmá la lista de jugadores.",
       );
       return;
     }
@@ -194,21 +188,25 @@ export default function PreMatchSetupModal({
 
     try {
       const formattedPlanilleros = formatPlanilleros(effectivePlanilleros);
+      const nowIso = new Date().toISOString();
 
-      // 1) Guardar planillero_nombre en matches
-      const { error: matchErr } = await supabase
-        .from("matches")
-        .update({ planillero_nombre: formattedPlanilleros })
-        .eq("id", match.id);
-      if (matchErr) throw matchErr;
-
-      // 2) Guardar autoridades en match_signatures (sin pisar firmas existentes si hubiera)
+      // 1) Preparar autoridades para match_signatures (sin pisar firmas existentes)
       const officialEntries = [
         { rol: "planillero", nombre_firmante: effectivePlanilleros[0] },
         { rol: "arbitro_1", nombre_firmante: limpiarNombrePlanillero(arbitro1) },
-        { rol: "entrenador_a", nombre_firmante: limpiarNombrePlanillero(dtA) },
-        { rol: "entrenador_b", nombre_firmante: limpiarNombrePlanillero(dtB) },
       ];
+      if (esNombrePlanilleroValido(dtA)) {
+        officialEntries.push({
+          rol: "entrenador_a",
+          nombre_firmante: limpiarNombrePlanillero(dtA),
+        });
+      }
+      if (esNombrePlanilleroValido(dtB)) {
+        officialEntries.push({
+          rol: "entrenador_b",
+          nombre_firmante: limpiarNombrePlanillero(dtB),
+        });
+      }
       if (esNombrePlanilleroValido(arbitro2)) {
         officialEntries.push({
           rol: "arbitro_2",
@@ -216,39 +214,7 @@ export default function PreMatchSetupModal({
         });
       }
 
-      for (const entry of officialEntries) {
-        const { data: existing, error: selErr } = await supabase
-          .from("match_signatures")
-          .select("id")
-          .eq("partido_id", match.id)
-          .eq("rol", entry.rol)
-          .maybeSingle();
-
-        if (selErr) throw selErr;
-
-        if (existing) {
-          const { error: updErr } = await supabase
-            .from("match_signatures")
-            .update({
-              nombre_firmante: entry.nombre_firmante,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", existing.id);
-          if (updErr) throw updErr;
-        } else {
-          const { error: insErr } = await supabase.from("match_signatures").insert({
-            partido_id: match.id,
-            rol: entry.rol,
-            nombre_firmante: entry.nombre_firmante,
-            firma_data_url: null,
-            firmado_en: null,
-            habilitado_re_firma: false,
-          });
-          if (insErr) throw insErr;
-        }
-      }
-
-      // 2b) Guardar nuevos nombres en el catálogo reutilizable (sin bloquear si aún no existe la tabla)
+      // 2) Preparar catálogo reutilizable
       const catalogRows = [
         ...effectivePlanilleros.map((nombre) => ({ rol: "planillero", nombre })),
         { rol: "arbitro", nombre: limpiarNombrePlanillero(arbitro1) },
@@ -259,31 +225,95 @@ export default function PreMatchSetupModal({
         { rol: "entrenador", nombre: limpiarNombrePlanillero(dtB) },
       ].filter((r) => esNombrePlanilleroValido(r.nombre));
 
-      if (catalogRows.length > 0) {
-        await supabase
-          .from("match_officials_catalog")
-          .upsert(catalogRows, { onConflict: "rol,nombre", ignoreDuplicates: true });
-      }
-
-      // 3) Guardar estado no_juega de los jugadores en match_roster
+      // 3) Preparar estado no_juega de los jugadores en match_roster
       const allPlayers = [
         ...playersA.map((p) => ({ ...p, equipo_id: match.equipo_a_id })),
         ...playersB.map((p) => ({ ...p, equipo_id: match.equipo_b_id })),
       ];
-      if (allPlayers.length > 0) {
-        const rows = allPlayers.map((p) => ({
-          partido_id: match.id,
-          equipo_id: p.equipo_id,
-          jugador_id: p.id,
-          dorsal: p.numero ?? null,
-          no_juega: Boolean(noJuegaMap[p.id]),
-          updated_at: new Date().toISOString(),
-        }));
-        const { error: rosterErr } = await supabase
-          .from("match_roster")
-          .upsert(rows, { onConflict: "partido_id,jugador_id" });
-        if (rosterErr) throw rosterErr;
+      const rosterRows = allPlayers.map((p) => ({
+        partido_id: match.id,
+        equipo_id: p.equipo_id,
+        jugador_id: p.id,
+        dorsal: p.numero ?? null,
+        no_juega: Boolean(noJuegaMap[p.id]),
+        updated_at: nowIso,
+      }));
+
+      // Ejecutar en paralelo las operaciones independientes para reducir latencia
+      const saveOfficials = async () => {
+        const { data: existingRows, error: selErr } = await supabase
+          .from("match_signatures")
+          .select("id, rol")
+          .eq("partido_id", match.id)
+          .neq("rol", "jugador");
+        if (selErr) throw selErr;
+
+        const existingByRol = new Map((existingRows || []).map((r) => [r.rol, r.id]));
+        const toInsert = [];
+        const updatePromises = [];
+
+        for (const entry of officialEntries) {
+          const existingId = existingByRol.get(entry.rol);
+          if (existingId) {
+            updatePromises.push(
+              supabase
+                .from("match_signatures")
+                .update({ nombre_firmante: entry.nombre_firmante, updated_at: nowIso })
+                .eq("id", existingId),
+            );
+          } else {
+            toInsert.push({
+              partido_id: match.id,
+              rol: entry.rol,
+              nombre_firmante: entry.nombre_firmante,
+              firma_data_url: null,
+              firmado_en: null,
+              habilitado_re_firma: false,
+            });
+          }
+        }
+
+        const sigOps = [...updatePromises];
+        if (toInsert.length > 0) {
+          sigOps.push(supabase.from("match_signatures").insert(toInsert));
+        }
+        const sigResults = await Promise.all(sigOps);
+        for (const res of sigResults) {
+          if (res?.error) throw res.error;
+        }
+      };
+
+      const tasks = [
+        supabase
+          .from("matches")
+          .update({ planillero_nombre: formattedPlanilleros })
+          .eq("id", match.id)
+          .then(({ error: err }) => {
+            if (err) throw err;
+          }),
+        saveOfficials(),
+      ];
+
+      if (catalogRows.length > 0) {
+        tasks.push(
+          supabase
+            .from("match_officials_catalog")
+            .upsert(catalogRows, { onConflict: "rol,nombre", ignoreDuplicates: true }),
+        );
       }
+
+      if (rosterRows.length > 0) {
+        tasks.push(
+          supabase
+            .from("match_roster")
+            .upsert(rosterRows, { onConflict: "partido_id,jugador_id" })
+            .then(({ error: err }) => {
+              if (err) throw err;
+            }),
+        );
+      }
+
+      await Promise.all(tasks);
 
       onSaved?.({
         planillero_nombre: formattedPlanilleros,
@@ -358,32 +388,22 @@ export default function PreMatchSetupModal({
                 marginBottom: 4,
               }}
             >
-              <ShieldCheck size={14} /> REGISTRO OBLIGATORIO DE PLANILLERO
+              <ShieldCheck size={14} /> PASO 1 DE 2 · REGISTRO PREVIO DE AUTORIDADES
             </div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>
               {teamAName} vs {teamBName}
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>
-              Completá los datos mínimos antes de comenzar el partido. Las firmas digitales se
-              pueden tomar al finalizar.
+              Completá al menos 2 planilleros, 1er árbitro y confirmá los jugadores. Luego pasarás a
+              las firmas obligatorias de autoridades (los jugadores firman después).
             </p>
           </div>
-          {!mandatory && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
-              aria-label="Cerrar"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
 
         {/* 1. Planilleros */}
         <div style={{ marginBottom: 16 }}>
           <label style={labelStyle}>
-            PLANILLERO/S ({planilleros.length}/{MAX_PLANILLEROS}) *
+            PLANILLEROS (MÍN. 2 · {planilleros.length}/{MAX_PLANILLEROS}) *
           </label>
           {catalog.planillero.length > 0 && planilleros.length < MAX_PLANILLEROS && (
             <div style={{ marginBottom: 8 }}>
@@ -717,7 +737,7 @@ export default function PreMatchSetupModal({
             }}
           >
             <Check size={15} />
-            <span>{saving ? "Guardando..." : "Guardar y entrar al partido"}</span>
+            <span>{saving ? "Guardando..." : "Guardar y pasar a firmas"}</span>
           </button>
         </div>
       </form>

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OFFICIAL_SIGNATURE_ROLES,
+  areOfficialSignaturesComplete,
   buildOfficialsCatalog,
   buildPlanillasAppUrl,
   canonicalPersonKey,
@@ -87,7 +88,49 @@ describe("officialsCatalog", () => {
     vi.stubGlobal("window", { location: { hostname: "localhost" } });
     expect(buildPlanillasAppUrl("m-123")).toBe("http://localhost:5175?match=m-123");
 
+    vi.stubGlobal("window", { location: { hostname: "192.168.1.50", port: "5174" } });
+    expect(buildPlanillasAppUrl("m-123")).toBe("http://192.168.1.50:5175?match=m-123");
+
     vi.stubGlobal("window", { location: { hostname: "estadistik.vercel.app" } });
     expect(buildPlanillasAppUrl("m-123")).toBe("https://korfball-planillas.vercel.app?match=m-123");
+  });
+
+  it("exige firma vigente de planillero, árbitro principal y ambos DTs (y asistente si existe)", () => {
+    const completas = [
+      {
+        rol: "entrenador_a",
+        firma_data_url: "data:image/png;base64,a",
+        habilitado_re_firma: false,
+      },
+      {
+        rol: "entrenador_b",
+        firma_data_url: "data:image/png;base64,b",
+        habilitado_re_firma: false,
+      },
+      { rol: "arbitro_1", firma_data_url: "data:image/png;base64,c", habilitado_re_firma: false },
+      { rol: "planillero", firma_data_url: "data:image/png;base64,d", habilitado_re_firma: false },
+    ];
+    expect(areOfficialSignaturesComplete(completas)).toBe(true);
+
+    expect(
+      areOfficialSignaturesComplete([
+        ...completas.slice(0, 3),
+        { rol: "planillero", firma_data_url: null, habilitado_re_firma: false },
+      ]),
+    ).toBe(false);
+
+    expect(
+      areOfficialSignaturesComplete([
+        ...completas,
+        { rol: "arbitro_2", firma_data_url: null, habilitado_re_firma: false },
+      ]),
+    ).toBe(false);
+
+    expect(
+      areOfficialSignaturesComplete([
+        ...completas.slice(0, 3),
+        { rol: "planillero", firma_data_url: "data:image/png;base64,d", habilitado_re_firma: true },
+      ]),
+    ).toBe(false);
   });
 });

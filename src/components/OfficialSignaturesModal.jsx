@@ -20,7 +20,11 @@ import {
   btnGhost,
   btnPrimary,
 } from "../lib/constants";
-import { OFFICIAL_SIGNATURE_ROLES, sortOfficialSignatureRows } from "../lib/officialsCatalog";
+import {
+  OFFICIAL_SIGNATURE_ROLES,
+  areOfficialSignaturesComplete,
+  sortOfficialSignatureRows,
+} from "../lib/officialsCatalog";
 import { parsePlanilleros } from "../lib/planilleros";
 import { supabase } from "../lib/supabase";
 
@@ -39,17 +43,27 @@ function roleLabel(rol, teamAName, teamBName, hasMultiplePlanilleros = false) {
   return rol;
 }
 
-export default function OfficialSignaturesModal({ match, teamAName, teamBName, onClose }) {
+export default function OfficialSignaturesModal({
+  match,
+  teamAName,
+  teamBName,
+  mandatory = false,
+  onBackToSetup,
+  onExitMatch,
+  onSignaturesChange,
+  onClose,
+}) {
   const hasMultiplePlanilleros = parsePlanilleros(match?.planillero_nombre || "").length > 1;
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [signingRow, setSigningRow] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const onSignaturesChangeRef = useRef(onSignaturesChange);
+  onSignaturesChangeRef.current = onSignaturesChange;
 
   const cargarFirmas = useCallback(async () => {
     if (!match?.id) return;
-    setLoading(true);
     setError("");
     const { data, error: err } = await supabase
       .from("match_signatures")
@@ -61,7 +75,9 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
       setLoading(false);
       return;
     }
-    setRows(sortOfficialSignatureRows(data || []));
+    const ordered = sortOfficialSignatureRows(data || []);
+    setRows(ordered);
+    onSignaturesChangeRef.current?.(ordered);
     setLoading(false);
   }, [match?.id]);
 
@@ -74,18 +90,27 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
     setSaving(true);
     setError("");
     try {
-      const { error: updErr } = await supabase
+      const nowIso = new Date().toISOString();
+      const { data: updated, error: updErr } = await supabase
         .from("match_signatures")
         .update({
           firma_data_url: dataUrl,
-          firmado_en: new Date().toISOString(),
+          firmado_en: nowIso,
           habilitado_re_firma: false,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
-        .eq("id", signingRow.id);
+        .eq("id", signingRow.id)
+        .select("id, rol, nombre_firmante, firma_data_url, firmado_en, habilitado_re_firma")
+        .single();
       if (updErr) throw updErr;
       setSigningRow(null);
-      await cargarFirmas();
+      setRows((prev) => {
+        const next = sortOfficialSignatureRows(
+          prev.map((r) => (r.id === updated.id ? updated : r)),
+        );
+        onSignaturesChangeRef.current?.(next);
+        return next;
+      });
     } catch (err) {
       setError(err?.message || "No se pudo guardar la firma.");
     } finally {
@@ -96,6 +121,8 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
   const signedCount = rows.filter(
     (r) => Boolean(r.firma_data_url) && !r.habilitado_re_firma,
   ).length;
+  const allComplete = areOfficialSignaturesComplete(rows);
+  const canContinue = !loading && (!mandatory || allComplete);
 
   return (
     <div
@@ -150,23 +177,27 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                 marginBottom: 4,
               }}
             >
-              <ShieldCheck size={14} /> FIRMAS DIGITALES · AUTORIDADES ({signedCount}/{rows.length})
+              <ShieldCheck size={14} /> PASO 2 DE 2 · FIRMAS OBLIGATORIAS ({signedCount}/
+              {rows.length})
             </div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>
               {teamAName} vs {teamBName}
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>
-              Firmas de directores técnicos, árbitros y planillero.
+              Árbitros, entrenadores y planillero deben firmar antes de continuar. Los jugadores
+              firman luego en la app de firmas.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
-            aria-label="Cerrar"
-          >
-            <X size={16} />
-          </button>
+          {(!mandatory || allComplete) && (
+            <button
+              type="button"
+              onClick={onClose}
+              style={{ ...btnGhost, minHeight: 44, minWidth: 44, padding: "6px 10px" }}
+              aria-label="Cerrar"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
 
         {error && (
@@ -191,7 +222,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
             onCancel={() => setSigningRow(null)}
             onConfirm={handleSaveSignature}
           />
-        ) : loading ? (
+        ) : loading && rows.length === 0 ? (
           <p className="font-mono-tech" style={{ fontSize: 12, color: MUTED, padding: "20px 0" }}>
             Cargando firmas...
           </p>
@@ -296,9 +327,38 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
         )}
 
         {!signingRow && (
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {onBackToSetup && (
+                <button
+                  type="button"
+                  onClick={onBackToSetup}
+                  style={{ ...btnGhost, minHeight: 44, fontSize: 12 }}
+                >
+                  Editar datos previos
+                </button>
+              )}
+              {mandatory && !allComplete && onExitMatch && (
+                <button
+                  type="button"
+                  onClick={onExitMatch}
+                  style={{ ...btnGhost, minHeight: 44, fontSize: 12 }}
+                >
+                  Volver a partidos
+                </button>
+              )}
+            </div>
             <button
               type="button"
+              disabled={!canContinue}
               onClick={onClose}
               style={{
                 ...btnPrimary,
@@ -307,12 +367,17 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                 gap: 6,
                 minHeight: 44,
                 padding: "10px 18px",
-                background: FLUOR,
-                color: ON_FLUOR,
+                background: canContinue ? FLUOR : ELEVATED,
+                color: canContinue ? ON_FLUOR : MUTED,
+                cursor: canContinue ? "pointer" : "not-allowed",
               }}
             >
               <Check size={15} />
-              <span>Continuar al partido</span>
+              <span>
+                {canContinue
+                  ? "Confirmar y entrar al partido"
+                  : `Faltan ${Math.max(1, rows.length - signedCount)} firma(s)`}
+              </span>
             </button>
           </div>
         )}

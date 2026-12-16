@@ -38,7 +38,7 @@ import CourtBoard from "../components/CourtBoard";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import OfficialSignaturesModal from "../components/OfficialSignaturesModal";
-import { buildPlanillasAppUrl } from "../lib/officialsCatalog";
+import { areOfficialSignaturesComplete, buildPlanillasAppUrl } from "../lib/officialsCatalog";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
 import {
@@ -153,6 +153,10 @@ export default function MatchView({
 
   const [preMatchOpen, setPreMatchOpen] = useState(false);
   const [officialSigsOpen, setOfficialSigsOpen] = useState(false);
+  const [officialSignaturesComplete, setOfficialSignaturesComplete] = useState(false);
+  const handleOfficialSignaturesChange = useCallback((rows) => {
+    setOfficialSignaturesComplete(areOfficialSignaturesComplete(rows));
+  }, []);
   const [preMatchLoaded, setPreMatchLoaded] = useState(false);
   const [officialsMap, setOfficialsMap] = useState({
     arbitro_1: "",
@@ -189,7 +193,7 @@ export default function MatchView({
         const [sigRes, rosterRes] = await Promise.all([
           supabase
             .from("match_signatures")
-            .select("rol, nombre_firmante")
+            .select("rol, nombre_firmante, firma_data_url, habilitado_re_firma")
             .eq("partido_id", matchId)
             .neq("rol", "jugador"),
           supabase.from("match_roster").select("jugador_id, no_juega").eq("partido_id", matchId),
@@ -213,10 +217,12 @@ export default function MatchView({
           if (row.no_juega) nextNoJuega[row.jugador_id] = true;
         }
         const hasRosterRows = (rosterRes.data || []).length > 0;
+        const sigsComplete = areOfficialSignaturesComplete(sigRes.data || []);
 
         setOfficialsMap(nextOfficials);
         setNoJuegaMap(nextNoJuega);
         setRosterConfirmed(hasRosterRows);
+        setOfficialSignaturesComplete(sigsComplete);
         setPreMatchLoaded(true);
 
         const completo = isPreMatchSetupComplete({
@@ -228,6 +234,8 @@ export default function MatchView({
         });
         if (!completo) {
           setPreMatchOpen(true);
+        } else if (!sigsComplete) {
+          setOfficialSigsOpen(true);
         }
       } catch {
         if (!cancelled) setPreMatchLoaded(true);
@@ -657,6 +665,11 @@ export default function MatchView({
     if (pendiente && stage !== "WARMUP" && !preMatchCompleto) {
       setToast("Completá los datos previos del partido antes de iniciar.");
       setPreMatchOpen(true);
+      return;
+    }
+    if (pendiente && stage !== "WARMUP" && !officialSignaturesComplete) {
+      setToast("Faltan las firmas obligatorias de árbitros, entrenadores y planillero.");
+      setOfficialSigsOpen(true);
       return;
     }
     const eraPendiente = pendiente;
@@ -2708,6 +2721,27 @@ export default function MatchView({
                   >
                     <ExternalLink size={12} /> TIMER TV
                   </button>
+                  <a
+                    href={buildPlanillasAppUrl(matchId, import.meta.env.VITE_PLANILLAS_URL)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono-tech"
+                    style={{
+                      minHeight: 44,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      textDecoration: "none",
+                      background: INK,
+                      color: ACCENT_TEXT,
+                      border: `1px solid ${ACCENT_LINE}`,
+                    }}
+                  >
+                    <PenTool size={12} /> FIRMAS DIGITALES
+                  </a>
                 </div>
               </div>
             </div>
@@ -2934,7 +2968,11 @@ export default function MatchView({
           initialRosterConfirmed={rosterConfirmed}
           canDeleteCatalog={gestionaLiga}
           mandatory={!preMatchCompleto}
-          onExitMatch={goBack}
+          onExitMatch={() => {
+            setPreMatchOpen(false);
+            setOfficialSigsOpen(false);
+            setView({ name: "matches" });
+          }}
           onClose={() => setPreMatchOpen(false)}
           onSaved={({ planillero_nombre, officials, noJuegaMap: nextNoJuega }) => {
             syncMatchRow?.({ id: matchId, planillero_nombre });
@@ -2963,6 +3001,17 @@ export default function MatchView({
           match={match}
           teamAName={teamName(db, match.equipo_a_id)}
           teamBName={teamName(db, match.equipo_b_id)}
+          mandatory={!officialSignaturesComplete}
+          onBackToSetup={() => {
+            setOfficialSigsOpen(false);
+            setPreMatchOpen(true);
+          }}
+          onExitMatch={() => {
+            setPreMatchOpen(false);
+            setOfficialSigsOpen(false);
+            setView({ name: "matches" });
+          }}
+          onSignaturesChange={handleOfficialSignaturesChange}
           onClose={() => setOfficialSigsOpen(false)}
         />
       )}
