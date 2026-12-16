@@ -4310,8 +4310,9 @@ function LiveTeamPanel({
                       </button>
                       <button
                         type="button"
-                        aria-label="Sumar un cambio"
-                        onClick={() => ajustarCambios(equipoKey, 1)}
+                        aria-label="Hacer sustitución"
+                        title="Hacer sustitución (elegir quién sale y quién entra)"
+                        onClick={() => setCambioSelectorOpen(true)}
                         style={{ ...chico, height: 22, width: 22 }}
                       >
                         <Plus size={11} />
