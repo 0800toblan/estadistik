@@ -148,6 +148,7 @@ export default function MatchView({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [incidenciasBottomOpen, setIncidenciasBottomOpen] = useState(false);
   const [dorsalTarget, setDorsalTarget] = useState(null);
   const [tab, setTab] = useState(() => lockedTab || "a");
   const activeTab = lockedTab || tab;
@@ -2783,37 +2784,6 @@ export default function MatchView({
                   </div>
                 </>
               )}
-
-              {eventosAgrupados.length > 0 && (
-                <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
-                  <div
-                    className="font-mono-tech"
-                    style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 8 }}
-                  >
-                    ÚLTIMAS INCIDENCIAS EN VIVO (SOLO LECTURA)
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    {eventosAgrupados.slice(0, 5).map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="font-mono-tech"
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          gap: 8,
-                          padding: "6px 10px",
-                          background: INK,
-                          border: `1px solid ${LINE}`,
-                          fontSize: 11,
-                        }}
-                      >
-                        <span>{ev.detalle}</span>
-                        <span style={{ color: MUTED }}>{ev.minuto}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           ) : (
             <>
@@ -2906,7 +2876,114 @@ export default function MatchView({
         </>
       )}
 
-      {!fullscreen && mvpsPartido.length > 0 && (
+      {!fullscreen && (
+        <div style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            onClick={() => setIncidenciasBottomOpen((v) => !v)}
+            aria-expanded={incidenciasBottomOpen}
+            className="font-mono-tech transition-all"
+            style={{
+              width: "100%",
+              minHeight: 46,
+              padding: "10px 14px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              background: SURFACE,
+              border: `1px solid ${incidenciasBottomOpen ? ACCENT_LINE : LINE}`,
+              color: TEXT,
+              cursor: "pointer",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <span
+                className={eventosAgrupados.length > 0 ? "animate-pulse" : undefined}
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 9999,
+                  background: eventosAgrupados.length > 0 ? ACCENT_TEXT : MUTED,
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ fontSize: 11, fontWeight: 800, color: ACCENT_TEXT, flexShrink: 0 }}>
+                ÚLTIMAS INCIDENCIAS ({eventosAgrupados.length})
+              </span>
+              {eventosAgrupados[0]?.detalle && (
+                <span
+                  style={{
+                    fontSize: 11,
+                    color: MUTED,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  · {eventosAgrupados[0].detalle}
+                </span>
+              )}
+            </div>
+            {incidenciasBottomOpen ? (
+              <ChevronUp size={16} style={{ color: ACCENT_TEXT, flexShrink: 0 }} />
+            ) : (
+              <ChevronDown size={16} style={{ color: MUTED, flexShrink: 0 }} />
+            )}
+          </button>
+
+          {incidenciasBottomOpen && (
+            <div
+              style={{
+                border: `1px solid ${LINE}`,
+                borderTop: "none",
+                background: INK,
+                padding: 12,
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+              }}
+            >
+              {eventosAgrupados.length === 0 ? (
+                <p className="font-mono-tech" style={{ fontSize: 11, color: MUTED }}>
+                  Todavía no hay incidencias registradas en vivo.
+                </p>
+              ) : (
+                eventosAgrupados.slice(0, 6).map((ev) => {
+                  const esA = ev.equipo_id === match.equipo_a_id;
+                  const esB = ev.equipo_id === match.equipo_b_id;
+                  const badgeCol = esA ? COLOR_A.text : esB ? COLOR_B.text : GOLD;
+                  return (
+                    <div
+                      key={ev.id}
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        padding: "7px 10px",
+                        background: SURFACE,
+                        border: `1px solid ${LINE}`,
+                        fontSize: 11,
+                      }}
+                    >
+                      <span style={{ color: badgeCol, fontWeight: 700, minWidth: 0 }}>
+                        {ev.detalle}
+                      </span>
+                      <span style={{ color: MUTED, flexShrink: 0 }}>
+                        {ev.minuto || fmtRelojNeto(segundosDeEvento(ev))}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!fullscreen && !perms.timerOnlyMode && mvpsPartido.length > 0 && (
         <div style={{ marginTop: 20, display: "flex", flexDirection: "column", gap: 8 }}>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {mvpsPartido.map((item) => (
