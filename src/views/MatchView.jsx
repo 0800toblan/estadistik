@@ -679,12 +679,14 @@ export default function MatchView({
   }
 
   const iniciarPrimerTiempo = async () => {
-    if (!canEdit || finalized || !puedeIniciarPrimerTiempo) return;
+    if (!canOperateTimer || finalized || !puedeIniciarPrimerTiempo) return;
     if (!preMatchCompleto) {
       setToast(
-        "Completá planillero, árbitro, DTs y confirmá los jugadores ausentes antes de iniciar el partido.",
+        perms.canEditPreMatch
+          ? "Completá planillero, árbitro, DTs y confirmá los jugadores ausentes antes de iniciar el partido."
+          : "Falta completar los datos previos del partido desde la mesa del organizador.",
       );
-      setPreMatchOpen(true);
+      if (perms.canEditPreMatch) setPreMatchOpen(true);
       return;
     }
     const ahora = new Date();
@@ -708,7 +710,7 @@ export default function MatchView({
   };
 
   const toggleReloj = async () => {
-    if (!canEdit || finalized) return;
+    if (!canOperateTimer || finalized) return;
     if (timerEstado.timeoutActivo) {
       setToast("Hay un tiempo muerto activo. Cancelalo o esperá a que termine.");
       return;
@@ -721,20 +723,28 @@ export default function MatchView({
   };
 
   const sumarTiempoReloj = async (deltaRestanteSeg) => {
-    if (!canEdit || finalized) return;
+    if (!canOperateTimer || finalized) return;
     await ejecutarComandoTimer("ADD_SECONDS", { delta: deltaRestanteSeg });
   };
 
   const cambiarEtapaTimer = async (stage, durationSeg) => {
-    if (!canEdit || finalized) return;
+    if (!canOperateTimer || finalized) return;
     if (pendiente && stage !== "WARMUP" && !preMatchCompleto) {
-      setToast("Completá los datos previos del partido antes de iniciar.");
-      setPreMatchOpen(true);
+      setToast(
+        perms.canEditPreMatch
+          ? "Completá los datos previos del partido antes de iniciar."
+          : "Falta completar los datos previos del partido desde la mesa del organizador.",
+      );
+      if (perms.canEditPreMatch) setPreMatchOpen(true);
       return;
     }
     if (pendiente && stage !== "WARMUP" && !officialSignaturesComplete) {
-      setToast("Faltan las firmas obligatorias de árbitros, entrenadores y planillero.");
-      setOfficialSigsOpen(true);
+      setToast(
+        perms.canEditPreMatch
+          ? "Faltan las firmas obligatorias de árbitros, entrenadores y planillero."
+          : "Faltan las firmas obligatorias antes de iniciar el partido.",
+      );
+      if (perms.canEditPreMatch) setOfficialSigsOpen(true);
       return;
     }
     const eraPendiente = pendiente;
@@ -753,17 +763,17 @@ export default function MatchView({
   };
 
   const reiniciarEtapaTimer = async () => {
-    if (!canEdit || finalized) return;
+    if (!canOperateTimer || finalized) return;
     await ejecutarComandoTimer("RESET_STAGE");
   };
 
   const cancelarTiempoMuerto = async () => {
-    if (!canEdit || finalized || !timerEstado.timeoutActivo) return;
+    if (!canOperateTimer || finalized || !timerEstado.timeoutActivo) return;
     await ejecutarComandoTimer("CANCEL_TIMEOUT");
   };
 
   const finalizarPrimerTiempo = async () => {
-    if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "en_curso") return;
+    if (!canOperateTimer || !enCurso || periodo !== 1 || periodoEstado !== "en_curso") return;
     const actual = segundosNetos;
     const segPer = segundosPeriodo;
     const res = await ejecutarComandoTimer("SET_STAGE", { stage: "HALFTIME", duration_seg: 300 });
@@ -780,7 +790,7 @@ export default function MatchView({
   };
 
   const iniciarSegundoTiempo = async () => {
-    if (!canEdit || !enCurso || periodo !== 1 || periodoEstado !== "finalizado") return;
+    if (!canOperateTimer || !enCurso || periodo !== 1 || periodoEstado !== "finalizado") return;
     const actual = segundosNetos;
     const setRes = await ejecutarComandoTimer("SET_STAGE", {
       stage: "SECOND_HALF",
@@ -800,7 +810,7 @@ export default function MatchView({
   };
 
   const reanudarSegundoTiempo = async () => {
-    if (!canEdit || !enCurso || periodo !== 2 || periodoEstado !== "finalizado") return;
+    if (!canOperateTimer || !enCurso || periodo !== 2 || periodoEstado !== "finalizado") return;
     const actual = segundosNetos;
     const segPer = segundosPeriodo;
     const res = await ejecutarComandoTimer("PLAY");
@@ -824,7 +834,7 @@ export default function MatchView({
   );
 
   const pedirMinuto = async (teamId) => {
-    if (!canEdit || !periodoEnCurso) return;
+    if (!canOperateTimer || !periodoEnCurso) return;
     if (!puedeNuevoMinuto) {
       setToast(
         timerEstado.timeoutActivo
@@ -1895,7 +1905,7 @@ export default function MatchView({
               )}
             </div>
 
-            {canEdit && !finalized && (
+            {canOperateTimer && !finalized && (
               <div
                 className="live-clock-controls"
                 style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
@@ -2172,7 +2182,7 @@ export default function MatchView({
             </div>
           )}
 
-          {canEdit && !finalized && periodoEnCurso && (
+          {canOperateTimer && !finalized && periodoEnCurso && (
             <div
               className="live-minute-row"
               style={{
@@ -3431,7 +3441,7 @@ export default function MatchView({
           afterDelete={() => setView({ name: "matches" })}
         />
       )}
-      {preMatchOpen && canEdit && !finalized && preMatchLoaded && (
+      {preMatchOpen && perms.canEditPreMatch && !finalized && preMatchLoaded && (
         <PreMatchSetupModal
           match={match}
           teamAName={teamName(db, match.equipo_a_id)}

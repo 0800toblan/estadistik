@@ -168,6 +168,7 @@ create policy "planilla edita stats" on public.stats
   for update to authenticated
   using (
     (public.is_organizer() and public.can_edit_match(partido_id))
+    or (public.is_qr_active(partido_id) and public.qr_scope() = 'reloj')
     or public.can_edit_match_scope(
       partido_id,
       (select p.equipo_id from public.players p where p.id = jugador_id),
@@ -176,6 +177,7 @@ create policy "planilla edita stats" on public.stats
   )
   with check (
     (public.is_organizer() and public.can_edit_match(partido_id))
+    or (public.is_qr_active(partido_id) and public.qr_scope() = 'reloj')
     or public.can_edit_match_scope(
       partido_id,
       (select p.equipo_id from public.players p where p.id = jugador_id),
@@ -201,6 +203,7 @@ create policy "planilla registra eventos" on public.match_events
   for insert to authenticated
   with check (
     (public.is_organizer() and public.can_edit_match(partido_id))
+    or (public.is_qr_active(partido_id) and public.qr_scope() = 'reloj')
     or public.can_edit_match_scope(partido_id, equipo_id, false)
   );
 
