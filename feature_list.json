@@ -359,6 +359,14 @@
       "dependencies": ["feat-042", "feat-043"],
       "status": "done",
       "evidence": "PR #74 mergeado en main (16e8eef)."
+    },
+    {
+      "id": "feat-046",
+      "name": "Rediseño UX/UI Partidos, DTs por equipo y mejoras táctiles",
+      "description": "Migración `0022_entrenador_equipo.sql` para fijar DTs desde `TeamsView.jsx`, exclusión de árbitros duplicados en `PreMatchSetupModal.jsx`, firma como Responsable de mesa de control cuando hay múltiples planilleros, dialog nativo y dropdowns adaptativos/IME safe (`OfficialDropdown.jsx`, `CommonModals.jsx`), y rediseño de `MatchesView.jsx` (`src/lib/matchesList.js` + `matchesList.test.js`) con próxima fecha destacada, filtros por equipo, contadores, marquee continuo de Tops y vista compacta.",
+      "dependencies": ["feat-037"],
+      "status": "done",
+      "evidence": "Rama feat/ux-ui-modern-web hacia main. `npm run format:check` OK, `npm run lint` 0 errores (15 warnings preexistentes), `npm test` 26 archivos / 155 tests OK y `npm run build` OK."
     }
   ]
 }

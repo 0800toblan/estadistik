@@ -782,3 +782,53 @@ body {
     gap: 4px;
   }
 }
+
+/* ---- Ticker animado de Tops (cinta continua de derecha a izquierda) ---- */
+@keyframes estadistik-marquee-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.tops-marquee-viewport {
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent
+  );
+}
+
+.tops-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: estadistik-marquee-rtl 22s linear infinite;
+}
+
+.tops-marquee-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding-right: 28px;
+  flex-shrink: 0;
+}
+
+.tops-marquee-viewport:hover .tops-marquee-track,
+.tops-marquee-viewport:focus-within .tops-marquee-track {
+  animation-play-state: paused;
+}

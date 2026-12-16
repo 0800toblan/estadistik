@@ -28,6 +28,7 @@ export default function OfficialDropdown({
   ariaLabel,
 }) {
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState({ openUp: false, maxHeight: 240 });
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -37,9 +38,31 @@ export default function OfficialDropdown({
         setOpen(false);
       }
     };
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [open]);
+
+  const toggleOpen = () => {
+    if (!open && rootRef.current && typeof window !== "undefined") {
+      const rect = rootRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const available = openUp ? spaceAbove : spaceBelow;
+      setPlacement({
+        openUp,
+        maxHeight: Math.max(120, Math.min(240, Math.floor(available))),
+      });
+    }
+    setOpen((v) => !v);
+  };
 
   return (
     <div ref={rootRef} style={{ position: "relative", width: "100%" }}>
@@ -47,7 +70,7 @@ export default function OfficialDropdown({
         type="button"
         aria-label={ariaLabel || placeholder}
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         style={{
           ...inputStyle,
           minHeight: 44,
@@ -80,14 +103,14 @@ export default function OfficialDropdown({
           role="listbox"
           style={{
             position: "absolute",
-            top: "calc(100% + 4px)",
+            ...(placement.openUp ? { bottom: "calc(100% + 4px)" } : { top: "calc(100% + 4px)" }),
             left: 0,
             right: 0,
             zIndex: 1350,
             background: SURFACE,
             border: `1px solid ${LINE}`,
             boxShadow: "0 14px 32px rgba(0,0,0,0.45)",
-            maxHeight: 240,
+            maxHeight: placement.maxHeight,
             overflowY: "auto",
           }}
         >

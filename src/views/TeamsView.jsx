@@ -355,14 +355,20 @@ export default function TeamsView({
             type="text"
             value={nuevoEquipo}
             onChange={(e) => setNuevoEquipo(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && agregarEquipo()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+                e.preventDefault();
+                agregarEquipo();
+              }
+            }}
             placeholder="Nombre del nuevo equipo"
-            style={{ ...inputStyle, width: 250, padding: "8px 12px" }}
+            style={{ ...inputStyle, width: 250, minHeight: 44, fontSize: 16, padding: "8px 12px" }}
           />
           <button
             type="button"
             onClick={agregarEquipo}
-            style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+            style={{ ...btnPrimary, minHeight: 44, display: "flex", alignItems: "center", gap: 6 }}
           >
             <Plus size={15} /> AGREGAR EQUIPO
           </button>
@@ -372,6 +378,7 @@ export default function TeamsView({
               onClick={() => setDeleteTeam(selected)}
               className="font-mono-tech"
               style={{
+                minHeight: 44,
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
@@ -483,6 +490,7 @@ export default function TeamsView({
                           onChange={(e) => setCoachDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
+                              if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
                               e.preventDefault();
                               void guardarEntrenadorEquipo(coachDraft);
                             }

@@ -21,22 +21,26 @@ import {
   btnPrimary,
 } from "../lib/constants";
 import { OFFICIAL_SIGNATURE_ROLES, sortOfficialSignatureRows } from "../lib/officialsCatalog";
+import { parsePlanilleros } from "../lib/planilleros";
 import { supabase } from "../lib/supabase";
 
 // La firma digital debe tener alto contraste para imprimirse en la planilla A4 sobre fondo blanco
 const CANVAS_PAPER = "#FFFFFF";
 const CANVAS_INK = "#111827";
 
-function roleLabel(rol, teamAName, teamBName) {
+function roleLabel(rol, teamAName, teamBName, hasMultiplePlanilleros = false) {
   if (rol === "entrenador_a") return `DT ${teamAName || "Local"}`;
   if (rol === "entrenador_b") return `DT ${teamBName || "Visitante"}`;
   if (rol === "arbitro_1") return "Árbitro Principal";
   if (rol === "arbitro_2") return "Árbitro Asistente";
-  if (rol === "planillero") return "Planillero";
+  if (rol === "planillero") {
+    return hasMultiplePlanilleros ? "Responsable de mesa de control" : "Planillero";
+  }
   return rol;
 }
 
 export default function OfficialSignaturesModal({ match, teamAName, teamBName, onClose }) {
+  const hasMultiplePlanilleros = parsePlanilleros(match?.planillero_nombre || "").length > 1;
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [signingRow, setSigningRow] = useState(null);
@@ -182,7 +186,7 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
 
         {signingRow ? (
           <InlineSignaturePad
-            title={`${roleLabel(signingRow.rol, teamAName, teamBName)} · ${signingRow.nombre_firmante}`}
+            title={`${roleLabel(signingRow.rol, teamAName, teamBName, hasMultiplePlanilleros)} · ${signingRow.nombre_firmante}`}
             saving={saving}
             onCancel={() => setSigningRow(null)}
             onConfirm={handleSaveSignature}
@@ -218,7 +222,12 @@ export default function OfficialSignaturesModal({ match, teamAName, teamBName, o
                       className="font-mono-tech"
                       style={{ fontSize: 10, fontWeight: 800, color: MUTED }}
                     >
-                      {roleLabel(row.rol, teamAName, teamBName).toUpperCase()}
+                      {roleLabel(
+                        row.rol,
+                        teamAName,
+                        teamBName,
+                        hasMultiplePlanilleros,
+                      ).toUpperCase()}
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 800, color: TEXT }}>
                       {row.nombre_firmante}
