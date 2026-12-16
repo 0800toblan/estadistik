@@ -358,14 +358,14 @@ export default function PreMatchSetupModal({
                 marginBottom: 4,
               }}
             >
-              <ShieldCheck size={14} /> REGISTRO OBLIGATORIO DE PLANILLERO
+              <ShieldCheck size={14} /> PASO 1 DE 2 · REGISTRO PREVIO DE AUTORIDADES
             </div>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>
               {teamAName} vs {teamBName}
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: MUTED }}>
-              Completá los datos mínimos antes de comenzar el partido. Las firmas digitales se
-              pueden tomar al finalizar.
+              Completá planillero, árbitros, entrenadores y ausentes. Luego pasarás a las firmas
+              obligatorias de autoridades (los jugadores firman después).
             </p>
           </div>
           {!mandatory && onClose && (
@@ -717,7 +717,7 @@ export default function PreMatchSetupModal({
             }}
           >
             <Check size={15} />
-            <span>{saving ? "Guardando..." : "Guardar y entrar al partido"}</span>
+            <span>{saving ? "Guardando..." : "Guardar y pasar a firmas"}</span>
           </button>
         </div>
       </form>
