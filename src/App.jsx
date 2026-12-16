@@ -379,53 +379,54 @@ export default function App({
 
     let cancelled = false;
     (async () => {
-      if (!redeemQrToken) return;
-      setQrAuthState({ status: "loading", scope: "", error: "" });
-      const res = await redeemQrToken(qrToken);
-      if (cancelled) return;
-      // Limpiamos ?qr= de la URL para no dejar el token en el historial
-      const cleanParams = new URLSearchParams(window.location.search);
-      cleanParams.delete("qr");
-      const targetMatch = res?.data?.match_id || matchParam;
-      if (targetMatch) cleanParams.set("match", targetMatch);
-      const nextSearch = cleanParams.toString();
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`,
-      );
+      try {
+        if (!redeemQrToken) return;
+        setQrAuthState({ status: "loading", scope: "", error: "" });
+        const res = await redeemQrToken(qrToken);
+        if (cancelled) return;
+        // Limpiamos ?qr= de la URL para no dejar el token en el historial
+        const cleanParams = new URLSearchParams(window.location.search);
+        cleanParams.delete("qr");
+        const targetMatch = res?.data?.match_id || matchParam;
+        if (targetMatch) cleanParams.set("match", targetMatch);
+        const nextSearch = cleanParams.toString();
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`,
+        );
 
-      if (res?.error) {
-        setQrAuthState({
-          status: "error",
-          scope: "",
-          error: res.error.message || "El código QR no es válido o venció.",
-        });
-        return;
-      }
-      const scopeKey = res?.data?.scope || "";
-      const scopeInfo = QR_SCOPES[scopeKey] || null;
-      if (targetMatch) {
-        setView({ name: "match", matchId: targetMatch });
-      }
-      setQrAuthState({ status: "success", scope: scopeKey, error: "" });
-      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
-      setTimeout(() => {
-        if (!cancelled) {
-          setQrAuthState((prev) =>
-            prev.status === "success" ? { ...prev, status: "idle" } : prev,
-          );
+        if (res?.error) {
+          setQrAuthState({
+            status: "error",
+            scope: "",
+            error: res.error.message || "El código QR no es válido o venció.",
+          });
+          return;
         }
-      }, 650);
-      setQrAuthState({ status: "success", scope: scopeKey, error: "" });
-      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
-      setTimeout(() => {
-        if (!cancelled) {
-          setQrAuthState((prev) =>
-            prev.status === "success" ? { ...prev, status: "idle" } : prev,
-          );
+        const scopeKey = res?.data?.scope || "";
+        const scopeInfo = QR_SCOPES[scopeKey] || null;
+        if (targetMatch) {
+          setView({ name: "match", matchId: targetMatch });
         }
-      }, 650);
+        setQrAuthState({ status: "success", scope: scopeKey, error: "" });
+        setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
+        setTimeout(() => {
+          if (!cancelled) {
+            setQrAuthState((prev) =>
+              prev.status === "success" ? { ...prev, status: "idle" } : prev,
+            );
+          }
+        }, 650);
+      } catch (err) {
+        if (!cancelled) {
+          setQrAuthState({
+            status: "error",
+            scope: "",
+            error: err?.message || "No se pudo iniciar la sesión QR.",
+          });
+        }
+      }
     })();
 
     return () => {

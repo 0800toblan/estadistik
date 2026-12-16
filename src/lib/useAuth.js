@@ -97,14 +97,14 @@ export function useAuth() {
       }
       return { error: new Error(message) };
     }
-    if (!data?.token_hash) {
+    if (!data?.access_token || !data?.refresh_token) {
       return { error: new Error(data?.error || "No se pudo validar el código QR.") };
     }
-    const { error: otpErr } = await supabase.auth.verifyOtp({
-      token_hash: data.token_hash,
-      type: "magiclink",
+    const { error: sessErr } = await supabase.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
     });
-    return { data, error: otpErr };
+    return { data, error: sessErr };
   };
 
   return {

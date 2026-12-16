@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
     }
 
     const email = `qr-${tokenRow.id}@mesa.estadistik.local`;
+    const tempPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}`;
     const appMetadata = {
       qr_token_id: tokenRow.id,
       qr_match_id: tokenRow.match_id,
@@ -86,13 +87,14 @@ Deno.serve(async (req) => {
 
     const { error: createErr } = await supabaseAdmin.auth.admin.createUser({
       email,
+      password: tempPassword,
       email_confirm: true,
       app_metadata: appMetadata,
       user_metadata: { qr_scope: tokenRow.scope, qr_match_id: tokenRow.match_id },
     });
 
     if (createErr) {
-      // Si el usuario técnico ya existía (re-escaneo del mismo QR), aseguramos su metadata.
+      // Si el usuario técnico ya existía (re-escaneo del mismo QR), actualizamos clave y metadata.
       const { data: linkProbe, error: probeErr } = await supabaseAdmin.auth.admin.generateLink({
         type: "magiclink",
         email,
@@ -101,19 +103,31 @@ Deno.serve(async (req) => {
         console.error("[redeem-match-qr] createUser/probe:", createErr.message, probeErr?.message);
         return json({ error: "No se pudo habilitar el acceso QR." }, 500);
       }
-      await supabaseAdmin.auth.admin.updateUserById(linkProbe.user.id, {
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(linkProbe.user.id, {
+        password: tempPassword,
+        email_confirm: true,
         app_metadata: appMetadata,
       });
+      if (updErr) {
+        console.error("[redeem-match-qr] updateUserById:", updErr.message);
+        return json({ error: "No se pudo actualizar la sesión QR." }, 500);
+      }
     }
 
-    const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
+    const supabaseAuth = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    );
+
+    const { data: signInData, error: signInErr } = await supabaseAuth.auth.signInWithPassword({
       email,
+      password: tempPassword,
     });
-    const hashedToken = linkData?.properties?.hashed_token;
-    if (linkErr || !hashedToken) {
-      console.error("[redeem-match-qr] generateLink:", linkErr?.message);
-      return json({ error: "No se pudo generar la sesión QR." }, 500);
+
+    if (signInErr || !signInData?.session?.access_token || !signInData?.session?.refresh_token) {
+      console.error("[redeem-match-qr] signInWithPassword:", signInErr?.message);
+      return json({ error: "No se pudo iniciar la sesión QR." }, 500);
     }
 
     return json({
@@ -122,8 +136,8 @@ Deno.serve(async (req) => {
       scope: tokenRow.scope,
       mode: tokenRow.mode,
       label: tokenRow.label,
-      email,
-      token_hash: hashedToken,
+      access_token: signInData.session.access_token,
+      refresh_token: signInData.session.refresh_token,
     });
   } catch (err) {
     console.error("[redeem-match-qr] unexpected:", err);
