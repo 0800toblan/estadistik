@@ -32,25 +32,30 @@ function QrCanvas({ value, size = 180 }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !value) return;
-    const matrix = generarMatrizQR(value);
-    if (!matrix) return;
-    const ctx = canvas.getContext("2d");
-    const count = matrix.length;
-    const quiet = 2;
-    const total = count + quiet * 2;
-    const scale = Math.max(2, Math.floor(size / total));
-    const px = total * scale;
-    canvas.width = px;
-    canvas.height = px;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, px, px);
-    ctx.fillStyle = "#000000";
-    for (let r = 0; r < count; r += 1) {
-      for (let c = 0; c < count; c += 1) {
-        if (matrix[r][c]) {
-          ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+    try {
+      const qr = generarMatrizQR(value);
+      const modules = qr?.modules;
+      const count = qr?.size || modules?.length || 0;
+      if (!modules || !count) return;
+      const ctx = canvas.getContext("2d");
+      const quiet = 2;
+      const total = count + quiet * 2;
+      const scale = Math.max(2, Math.floor(size / total));
+      const px = total * scale;
+      canvas.width = px;
+      canvas.height = px;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, px, px);
+      ctx.fillStyle = "#000000";
+      for (let r = 0; r < count; r += 1) {
+        for (let c = 0; c < count; c += 1) {
+          if (modules[r][c]) {
+            ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+          }
         }
       }
+    } catch (err) {
+      console.error("QrCanvas:", err);
     }
   }, [value, size]);
 

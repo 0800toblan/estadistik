@@ -171,7 +171,7 @@ export function resolveMatchPermissions({
 }
 
 export function generateRandomQrToken() {
-  const bytes = new Uint8Array(24);
+  const bytes = new Uint8Array(16);
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
@@ -188,7 +188,7 @@ export async function sha256Hex(raw) {
     .join("");
 }
 
-export function buildQrMatchUrl(origin, matchId, token) {
+export function buildQrMatchUrl(origin, _matchId, token) {
   const base = String(origin || "").replace(/\/+$/, "");
-  return `${base}/?match=${encodeURIComponent(matchId)}&qr=${encodeURIComponent(token)}`;
+  return `${base}/?qr=${encodeURIComponent(token)}`;
 }

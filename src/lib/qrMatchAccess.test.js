@@ -95,9 +95,9 @@ describe("qrMatchAccess", () => {
     expect(visitante.lockedSide).toBe("V");
   });
 
-  it("arma la URL de acceso QR sin barras duplicadas", () => {
+  it("arma la URL de acceso QR compacta y sin barras duplicadas", () => {
     expect(buildQrMatchUrl("https://estadistik.vercel.app/", "m-1", "tok123")).toBe(
-      "https://estadistik.vercel.app/?match=m-1&qr=tok123",
+      "https://estadistik.vercel.app/?qr=tok123",
     );
   });
 });
