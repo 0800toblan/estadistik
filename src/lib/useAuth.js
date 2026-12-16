@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { isSuperAdmin } from "./constants";
 
@@ -77,7 +77,7 @@ export function useAuth() {
     };
   }, [sessionUserId, sessionEmail, isQrSession, tick]);
 
-  const redeemQrToken = async (token) => {
+  const redeemQrToken = useCallback(async (token) => {
     const { data, error } = await supabase.functions.invoke("redeem-match-qr", {
       body: { token },
     });
@@ -100,12 +100,15 @@ export function useAuth() {
     if (!data?.email || !data?.password) {
       return { error: new Error(data?.error || "No se pudo validar el código QR.") };
     }
-    const { error: signInErr } = await supabase.auth.signInWithPassword({
+    const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
       email: data.email,
       password: data.password,
     });
+    if (!signInErr && signInData?.session) {
+      setSession(signInData.session);
+    }
     return { data, error: signInErr };
-  };
+  }, []);
 
   return {
     session,

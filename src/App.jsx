@@ -365,25 +365,27 @@ export default function App({
     if (canWriteAny && pendingRef.current !== null && !savingRef.current) flush();
   }, [canWriteAny, userId, flush]);
 
+  const qrStartedRef = useRef(false);
+
   // Canje automático de QR al entrar con ?match=<id>&qr=<token>
   useEffect(() => {
+    if (qrStartedRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const qrToken = params.get("qr");
     const matchParam = params.get("match");
     if (!qrToken && !matchParam) return;
+    qrStartedRef.current = true;
 
     if (!qrToken && matchParam) {
       setView({ name: "match", matchId: matchParam });
       return;
     }
 
-    let cancelled = false;
     (async () => {
       try {
         if (!redeemQrToken) return;
         setQrAuthState({ status: "loading", scope: "", error: "" });
         const res = await redeemQrToken(qrToken);
-        if (cancelled) return;
         // Limpiamos ?qr= de la URL para no dejar el token en el historial
         const cleanParams = new URLSearchParams(window.location.search);
         cleanParams.delete("qr");
@@ -412,26 +414,18 @@ export default function App({
         setQrAuthState({ status: "success", scope: scopeKey, error: "" });
         setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
         setTimeout(() => {
-          if (!cancelled) {
-            setQrAuthState((prev) =>
-              prev.status === "success" ? { ...prev, status: "idle" } : prev,
-            );
-          }
+          setQrAuthState((prev) =>
+            prev.status === "success" ? { ...prev, status: "idle" } : prev,
+          );
         }, 650);
       } catch (err) {
-        if (!cancelled) {
-          setQrAuthState({
-            status: "error",
-            scope: "",
-            error: err?.message || "No se pudo iniciar la sesión QR.",
-          });
-        }
+        setQrAuthState({
+          status: "error",
+          scope: "",
+          error: err?.message || "No se pudo iniciar la sesión QR.",
+        });
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [redeemQrToken, setView]);
 
   const syncMatchRow = useCallback((row) => {
