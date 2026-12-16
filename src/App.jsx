@@ -10,6 +10,7 @@ import { partidosDeCuartos } from "./lib/copa";
 import { resumenCambios } from "./lib/saveRecovery";
 import { fechaISOLocal } from "./lib/formatters";
 import { pushViewHistory, popViewHistory, sameView } from "./lib/viewHistory";
+import { QR_SCOPES } from "./lib/qrMatchAccess";
 import HomeView from "./views/HomeView";
 import MatchesView from "./views/MatchesView";
 import NewMatchView from "./views/NewMatchView";
@@ -59,6 +60,8 @@ export default function App({
   userEmail = null,
   userId = null,
   userRol = "planillero",
+  qrSession = null,
+  redeemQrToken,
   onLogin,
   onLogout,
   theme = "dark",
@@ -152,6 +155,7 @@ export default function App({
 
   // isAdmin: true únicamente para toblanqui@outlook.com
   const isAdmin = canEdit && isSuperAdmin(userEmail);
+  const canWriteAny = Boolean(canEdit || qrSession?.isQrSession);
 
   const dbRef = useRef(db);
   dbRef.current = db;
@@ -163,7 +167,7 @@ export default function App({
   const savingRef = useRef(false);
   const syncedRef = useRef(null);
   const mountedRef = useRef(true);
-  const prevAuthRef = useRef({ canEdit, userId });
+  const prevAuthRef = useRef({ canEdit: canWriteAny, userId });
 
   useEffect(() => {
     mountedRef.current = true;
@@ -336,8 +340,8 @@ export default function App({
   useEffect(() => {
     const prevAuth = prevAuthRef.current;
     const cambioUsuario = prevAuth.userId && prevAuth.userId !== userId;
-    const cerroEdicion = prevAuth.canEdit && !canEdit;
-    prevAuthRef.current = { canEdit, userId };
+    const cerroEdicion = prevAuth.canEdit && !canWriteAny;
+    prevAuthRef.current = { canEdit: canWriteAny, userId };
 
     if (cambioUsuario || cerroEdicion) {
       pendingRef.current = null;
@@ -350,8 +354,54 @@ export default function App({
       return;
     }
 
-    if (canEdit && pendingRef.current !== null && !savingRef.current) flush();
-  }, [canEdit, userId, flush]);
+    if (canWriteAny && pendingRef.current !== null && !savingRef.current) flush();
+  }, [canWriteAny, userId, flush]);
+
+  // Canje automático de QR al entrar con ?match=<id>&qr=<token>
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const qrToken = params.get("qr");
+    const matchParam = params.get("match");
+    if (!qrToken && !matchParam) return;
+
+    if (!qrToken && matchParam) {
+      setView({ name: "match", matchId: matchParam });
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      if (!redeemQrToken) return;
+      setToast("Validando acceso QR a la planilla...");
+      const res = await redeemQrToken(qrToken);
+      if (cancelled) return;
+      // Limpiamos ?qr= de la URL para no dejar el token en el historial
+      const cleanParams = new URLSearchParams(window.location.search);
+      cleanParams.delete("qr");
+      const targetMatch = res?.data?.match_id || matchParam;
+      if (targetMatch) cleanParams.set("match", targetMatch);
+      const nextSearch = cleanParams.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`,
+      );
+
+      if (res?.error) {
+        setToast(res.error.message || "El código QR no es válido o venció.");
+        return;
+      }
+      const scopeInfo = QR_SCOPES[res?.data?.scope] || null;
+      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
+      if (targetMatch) {
+        setView({ name: "match", matchId: targetMatch });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [redeemQrToken, setView]);
 
   const syncMatchRow = useCallback((row) => {
     if (!row?.id) return;
@@ -454,7 +504,7 @@ export default function App({
 
   const commit = useCallback(
     (updater) => {
-      if (!canEdit) {
+      if (!canWriteAny) {
         setToast("Ingresá como organizador o planillero para editar.");
         return;
       }
@@ -467,7 +517,7 @@ export default function App({
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(flush, SAVE_DELAY);
     },
-    [flush, canEdit],
+    [flush, canWriteAny],
   );
   useEffect(() => {
     if (!toast) return;
@@ -610,6 +660,7 @@ export default function App({
     isLigaOrganizer,
     userEmail,
     userId,
+    qrSession,
     onOpenPrivacy: openPrivacy,
   };
 
@@ -639,6 +690,7 @@ export default function App({
         canEdit={canEdit}
         isAdmin={isAdmin}
         isLigaOrganizer={isLigaOrganizer}
+        qrSession={qrSession}
         userEmail={userEmail}
         onLogin={onLogin}
         onLogout={onLogout}

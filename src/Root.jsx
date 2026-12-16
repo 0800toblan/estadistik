@@ -29,8 +29,22 @@ const loginError = (err) => {
 };
 
 export default function Root() {
-  const { session, userId, userRol, isOrganizer, checking, orgError, recheck, signIn, signOut } =
-    useAuth();
+  const {
+    session,
+    userId,
+    userRol,
+    isOrganizer,
+    isQrSession,
+    qrMatchId,
+    qrScope,
+    qrLabel,
+    checking,
+    orgError,
+    recheck,
+    signIn,
+    signOut,
+    redeemQrToken,
+  } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [showLogin, setShowLogin] = useState(false);
   const [email, setEmail] = useState("");
@@ -79,6 +93,8 @@ export default function Root() {
         userEmail={session?.user?.email ?? null}
         userId={userId ?? session?.user?.id ?? null}
         userRol={userRol ?? "planillero"}
+        qrSession={{ isQrSession, qrMatchId, qrScope, qrLabel }}
+        redeemQrToken={redeemQrToken}
         onLogin={() => setShowLogin(true)}
         onLogout={signOut}
         theme={theme}

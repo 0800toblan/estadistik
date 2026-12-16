@@ -35,9 +35,14 @@ export function useAuth() {
 
   const sessionUserId = session?.user?.id ?? null;
   const sessionEmail = session?.user?.email ?? null;
+  const appMeta = session?.user?.app_metadata || {};
+  const qrMatchId = appMeta.qr_match_id || null;
+  const qrScope = appMeta.qr_scope || "";
+  const qrLabel = appMeta.qr_label || "";
+  const isQrSession = Boolean(sessionUserId && qrMatchId && qrScope);
 
   useEffect(() => {
-    if (!sessionUserId) {
+    if (!sessionUserId || isQrSession) {
       setIsOrganizer(false);
       setUserRol("planillero");
       setOrgError("");
@@ -70,17 +75,37 @@ export function useAuth() {
     return () => {
       cancelled = true;
     };
-  }, [sessionUserId, sessionEmail, tick]);
+  }, [sessionUserId, sessionEmail, isQrSession, tick]);
+
+  const redeemQrToken = async (token) => {
+    const { data, error } = await supabase.functions.invoke("redeem-match-qr", {
+      body: { token },
+    });
+    if (error) return { error };
+    if (!data?.token_hash) {
+      return { error: new Error(data?.error || "No se pudo validar el código QR.") };
+    }
+    const { error: otpErr } = await supabase.auth.verifyOtp({
+      token_hash: data.token_hash,
+      type: "magiclink",
+    });
+    return { data, error: otpErr };
+  };
 
   return {
     session,
     userId: session?.user?.id || null,
     userRol,
     isOrganizer,
+    isQrSession,
+    qrMatchId,
+    qrScope,
+    qrLabel,
     checking,
     orgError,
     recheck: () => setTick((n) => n + 1),
     signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
     signOut: () => supabase.auth.signOut(),
+    redeemQrToken,
   };
 }

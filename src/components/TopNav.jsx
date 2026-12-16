@@ -34,6 +34,7 @@ import {
   RED,
   TEXT,
 } from "../lib/constants";
+import { QR_SCOPES } from "../lib/qrMatchAccess";
 
 export default function TopNav({
   view,
@@ -45,6 +46,7 @@ export default function TopNav({
   canEdit,
   isAdmin,
   isLigaOrganizer,
+  qrSession = null,
   userEmail,
   onLogin,
   onLogout,
@@ -84,8 +86,16 @@ export default function TopNav({
   };
   const pageTitle = titles[view.name] || "ESTADISTIK";
 
-  const rolEtiqueta = isAdmin ? "ADMIN" : isLigaOrganizer ? "ORGANIZADOR" : "PLANILLERO";
-  const rolDestacado = isAdmin || isLigaOrganizer;
+  const isQr = Boolean(qrSession?.isQrSession);
+  const isLoggedIn = Boolean(canEdit || isQr);
+  const rolEtiqueta = isQr
+    ? QR_SCOPES[qrSession?.qrScope]?.badge || "QR MESA"
+    : isAdmin
+      ? "ADMIN"
+      : isLigaOrganizer
+        ? "ORGANIZADOR"
+        : "PLANILLERO";
+  const rolDestacado = isAdmin || isLigaOrganizer || isQr;
 
   const st =
     saveState === "error"
@@ -96,13 +106,13 @@ export default function TopNav({
           ? "pending"
           : "idle";
   const authIcon = (size) => {
-    if (!canEdit) return <LogIn size={size} />;
+    if (!isLoggedIn) return <LogIn size={size} />;
     if (st === "pending") return <Loader2 size={size} className="animate-spin" />;
     if (st === "saved") return <Check size={size} />;
     if (st === "error") return <CloudOff size={size} />;
     return <LogOut size={size} />;
   };
-  const authLabel = !canEdit
+  const authLabel = !isLoggedIn
     ? "ORGANIZADORES"
     : st === "pending"
       ? "GUARDANDO..."
@@ -112,10 +122,10 @@ export default function TopNav({
           ? "ERR_SYNC"
           : "SALIR";
   const authColor =
-    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : canEdit ? ACCENT_TEXT : MUTED;
+    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : isLoggedIn ? ACCENT_TEXT : MUTED;
   const isLight = theme === "light";
   const themeLabel = isLight ? "Cambiar a tema oscuro" : "Cambiar a tema claro";
-  const authClick = canEdit
+  const authClick = isLoggedIn
     ? () => {
         if (st === "pending") return;
         if (
@@ -275,7 +285,7 @@ export default function TopNav({
               minWidth: 0,
             }}
           >
-            {canEdit && (
+            {isLoggedIn && (
               <span
                 className="font-mono-tech hidden md:inline-flex"
                 style={{
@@ -401,7 +411,7 @@ export default function TopNav({
 
           <div style={{ flex: 1 }} />
 
-          {canEdit && (
+          {isLoggedIn && (
             <div
               className="font-mono-tech"
               style={{
@@ -415,9 +425,15 @@ export default function TopNav({
             >
               ROL:{" "}
               <strong>
-                {isAdmin ? "ADMINISTRADOR" : isLigaOrganizer ? "ORGANIZADOR" : "PLANILLERO"}
+                {isQr
+                  ? QR_SCOPES[qrSession?.qrScope]?.shortLabel || "ACCESO QR"
+                  : isAdmin
+                    ? "ADMINISTRADOR"
+                    : isLigaOrganizer
+                      ? "ORGANIZADOR"
+                      : "PLANILLERO"}
               </strong>{" "}
-              ({userEmail})
+              {!isQr && userEmail ? `(${userEmail})` : ""}
             </div>
           )}
 
@@ -570,17 +586,17 @@ export default function TopNav({
               gap: 10,
               minHeight: 50,
               marginTop: 16,
-              border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
+              border: `1px solid ${isLoggedIn ? ACCENT_LINE : LINE}`,
               background: SURFACE,
-              color: canEdit ? ACCENT_TEXT : TEXT,
+              color: isLoggedIn ? ACCENT_TEXT : TEXT,
               fontSize: 13,
               fontWeight: 700,
               textTransform: "uppercase",
               cursor: "pointer",
             }}
           >
-            {canEdit ? <LogOut size={16} /> : <LogIn size={16} />}
-            <span>{canEdit ? "CERRAR SESIÓN" : "INGRESO ORGANIZADORES"}</span>
+            {isLoggedIn ? <LogOut size={16} /> : <LogIn size={16} />}
+            <span>{isLoggedIn ? "CERRAR SESIÓN" : "INGRESO ORGANIZADORES"}</span>
           </button>
         </div>
       </div>

@@ -25,6 +25,7 @@ import {
   ChevronDown,
   ChevronUp,
   PenTool,
+  QrCode,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { agruparAsistenciasConGoles, eventoStat } from "../lib/eventos";
@@ -38,6 +39,8 @@ import CourtBoard from "../components/CourtBoard";
 import { MvpCard, ValoracionGlosario } from "../components/MvpCard";
 import { EmptyState, Modal } from "../components/CommonModals";
 import OfficialSignaturesModal from "../components/OfficialSignaturesModal";
+import MatchQrModal from "../components/MatchQrModal";
+import { QR_SCOPES, resolveMatchPermissions } from "../lib/qrMatchAccess";
 import { areOfficialSignaturesComplete, buildPlanillasAppUrl } from "../lib/officialsCatalog";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
 import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
@@ -123,16 +126,33 @@ export default function MatchView({
   canEdit,
   isAdmin,
   isLigaOrganizer,
+  userId,
+  qrSession = null,
   setToast,
 }) {
   const match = db.matches.find((m) => m.id === matchId);
+  const perms = resolveMatchPermissions({
+    matchId,
+    baseCanEdit: canEdit,
+    isQrSession: Boolean(qrSession?.isQrSession),
+    qrMatchId: qrSession?.qrMatchId,
+    qrScope: qrSession?.qrScope,
+  });
+  const canOperateAny = perms.canEditAny;
+  const canOperateTimer = perms.canEditTimer;
+  const canManageQr = Boolean(canEdit);
+  const lockedTab = perms.lockedSide === "L" ? "a" : perms.lockedSide === "V" ? "b" : null;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [resetStatsOpen, setResetStatsOpen] = useState(false);
   const [resettingStats, setResettingStats] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [dorsalTarget, setDorsalTarget] = useState(null);
-  const [tab, setTab] = useState("a");
+  const [tab, setTab] = useState(() => lockedTab || "a");
+  const activeTab = lockedTab || tab;
+  const canOperateActiveTeam = activeTab === "a" ? perms.canEditLocal : perms.canEditVisitante;
+  const [onlineOperators, setOnlineOperators] = useState([]);
   const [vistaLog, setVistaLog] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [compactToolsOpen, setCompactToolsOpen] = useState(false);
@@ -140,7 +160,7 @@ export default function MatchView({
   const nativeFullscreenRef = useRef(false);
 
   // Mantener la pantalla encendida en modo pantalla completa o partido en curso
-  useWakeLock(fullscreen || Boolean(canEdit && match?.estado === "en_curso"));
+  useWakeLock(fullscreen || Boolean(canOperateAny && match?.estado === "en_curso"));
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -183,7 +203,7 @@ export default function MatchView({
 
   useEffect(() => {
     let cancelled = false;
-    if (!matchId || !canEdit || finalized) {
+    if (!matchId || !perms.canEditPreMatch || finalized) {
       setPreMatchLoaded(true);
       return undefined;
     }
@@ -245,7 +265,7 @@ export default function MatchView({
     return () => {
       cancelled = true;
     };
-  }, [matchId, canEdit, finalized]);
+  }, [matchId, perms.canEditPreMatch, finalized]);
 
   const timerEstado = calcularEstadoTimer(match, nowMs, serverOffsetMs);
   const periodo = Number(match?.periodo) || 1;
@@ -259,9 +279,9 @@ export default function MatchView({
   const primerTiempoFinalizado = enCurso && periodo === 1 && periodoEstado === "finalizado";
   const segundoTiempoFinalizado = enCurso && periodo === 2 && periodoEstado === "finalizado";
   const puedeIniciarPrimerTiempo =
-    canEdit && !finalized && periodo === 1 && periodoEstado === "pendiente";
-  const puedeIniciarSegundoTiempo = canEdit && primerTiempoFinalizado;
-  const puedeReanudarSegundoTiempo = canEdit && segundoTiempoFinalizado;
+    canOperateTimer && !finalized && periodo === 1 && periodoEstado === "pendiente";
+  const puedeIniciarSegundoTiempo = canOperateTimer && primerTiempoFinalizado;
+  const puedeReanudarSegundoTiempo = canOperateTimer && segundoTiempoFinalizado;
   const tiempoCumplido = esEtapaDeJuego(timerEstado.etapa) && timerEstado.restanteSeg === 0;
   const etiquetaPeriodo = primerTiempoFinalizado
     ? "ENTRETIEMPO"
@@ -376,8 +396,32 @@ export default function MatchView({
           setEventos((prev) => (prev.some((e) => e.id === nuevo.id) ? prev : [nuevo, ...prev]));
         },
       )
-      .subscribe((status) => {
-        setRealtimeOk(status === "SUBSCRIBED");
+      .on("presence", { event: "sync" }, () => {
+        if (typeof channel.presenceState !== "function") return;
+        const st = channel.presenceState() || {};
+        const list = Object.values(st)
+          .flat()
+          .filter((item) => item && item.scope);
+        setOnlineOperators(list);
+      })
+      .subscribe(async (status) => {
+        const ok = status === "SUBSCRIBED";
+        setRealtimeOk(ok);
+        if (ok && canOperateAny && typeof channel.track === "function") {
+          try {
+            await channel.track({
+              scope: perms.effectiveScope,
+              label: qrSession?.isQrSession
+                ? QR_SCOPES[qrSession.qrScope]?.shortLabel || "QR"
+                : isAdmin
+                  ? "ADMIN"
+                  : "MESA",
+              ts: Date.now(),
+            });
+          } catch {
+            // Ignorar errores transitorios de presencia
+          }
+        }
       });
 
     const alVolver = () => {
@@ -389,12 +433,24 @@ export default function MatchView({
 
     return () => {
       setRealtimeOk(false);
+      setOnlineOperators([]);
       window.removeEventListener("focus", refrescarPartidoEnVivo);
       window.removeEventListener("online", refrescarPartidoEnVivo);
       document.removeEventListener("visibilitychange", alVolver);
       supabase.removeChannel(channel);
     };
-  }, [matchId, syncMatchRow, syncStatRow, removeStatRow, refrescarPartidoEnVivo]);
+  }, [
+    matchId,
+    syncMatchRow,
+    syncStatRow,
+    removeStatRow,
+    refrescarPartidoEnVivo,
+    canOperateAny,
+    perms.effectiveScope,
+    qrSession?.isQrSession,
+    qrSession?.qrScope,
+    isAdmin,
+  ]);
 
   // Respaldo de polling cada 5s si Realtime no está conectado (ej. WebSocket dormido en celular)
   useEffect(() => {
@@ -407,7 +463,7 @@ export default function MatchView({
 
   // Puente automático hacia KORFBALL TIMER local (ws://localhost:3000/ws)
   useEffect(() => {
-    if (!canEdit || finalized || typeof WebSocket === "undefined") {
+    if (!canOperateTimer || finalized || typeof WebSocket === "undefined") {
       if (localWsRef.current) {
         localWsRef.current.close();
         localWsRef.current = null;
@@ -440,7 +496,7 @@ export default function MatchView({
       ws.close();
       if (localWsRef.current === ws) localWsRef.current = null;
     };
-  }, [canEdit, finalized]);
+  }, [canOperateTimer, finalized]);
 
   const enviarALocalTimer = useCallback((command, payload = {}) => {
     const ws = localWsRef.current;
@@ -453,7 +509,7 @@ export default function MatchView({
 
   const ejecutarComandoTimer = useCallback(
     async (command, payload = {}, expectedVersionOverride = undefined) => {
-      if (!canEdit || finalized || !matchId) return null;
+      if (!canOperateTimer || finalized || !matchId) return null;
       setTimerBusy(true);
       try {
         const expectedVersion =
@@ -496,16 +552,24 @@ export default function MatchView({
         setTimerBusy(false);
       }
     },
-    [canEdit, finalized, matchId, match?.timer_version, syncMatchRow, setToast, enviarALocalTimer],
+    [
+      canOperateTimer,
+      finalized,
+      matchId,
+      match?.timer_version,
+      syncMatchRow,
+      setToast,
+      enviarALocalTimer,
+    ],
   );
 
   // Al llegar a 00:00 en la etapa actual mientras corre, el timer se pausa solo.
   useEffect(() => {
-    if (!canEdit || !match?.reloj_corriendo || timerEstado.restanteSeg > 0) return;
+    if (!canOperateTimer || !match?.reloj_corriendo || timerEstado.restanteSeg > 0) return;
     ejecutarComandoTimer("PAUSE", {}, Number(match?.timer_version) || 0);
     setToast(`Se cumplió el tiempo de ${timerEstado.etiqueta}.`);
   }, [
-    canEdit,
+    canOperateTimer,
     match?.reloj_corriendo,
     match?.timer_version,
     timerEstado.restanteSeg,
@@ -1330,7 +1394,7 @@ export default function MatchView({
 
             {/* Controles esenciales 1-tap: Reloj/Iniciar + Minuto + Rotar */}
             <div className="topbar-controls-row flex shrink-0 items-center gap-1.5">
-              {canEdit && !finalized ? (
+              {canOperateTimer && !finalized ? (
                 timerEstado.timeoutActivo ? (
                   <button
                     type="button"
@@ -1369,14 +1433,16 @@ export default function MatchView({
                 )
               ) : (
                 <span
-                  className="font-mono-tech tabular-nums flex min-h-11 items-center justify-center px-2 py-1 text-xs font-black"
+                  className="font-mono-tech tabular-nums flex min-h-11 items-center justify-center gap-1.5 px-2.5 py-1 text-xs font-black"
                   style={{ color: TEXT, border: `1px solid ${LINE}`, background: INK }}
+                  title={canOperateAny ? "Reloj controlado por Cronometrista" : undefined}
                 >
-                  {fmtRelojNeto(timerEstado.restanteSeg)}
+                  <Clock size={12} style={{ color: timerEstado.corriendo ? ACCENT_TEXT : MUTED }} />
+                  <span>{fmtRelojNeto(timerEstado.restanteSeg)}</span>
                 </span>
               )}
 
-              {canEdit && !finalized && periodoEnCurso && (
+              {canOperateTimer && !finalized && periodoEnCurso && (
                 <button
                   type="button"
                   onClick={() => setTimeoutModalOpen(true)}
@@ -1394,7 +1460,7 @@ export default function MatchView({
                 </button>
               )}
 
-              {canEdit && !finalized && (
+              {canOperateTimer && !finalized && (
                 <button
                   type="button"
                   onClick={rotarZonas}
@@ -1521,7 +1587,33 @@ export default function MatchView({
                   <Unlock size={13} /> REABRIR
                 </button>
               )}
-              {canEdit && !finalized && (
+              {canManageQr && !finalized && (
+                <button
+                  type="button"
+                  onClick={() => setQrModalOpen(true)}
+                  title="Generar QRs para planilleros y cronometrista"
+                  aria-label="Generar QRs de mesa"
+                  className="font-mono-tech"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 33,
+                    padding: "4px 8px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    color: ACCENT_TEXT,
+                    background: INK,
+                    border: `1px solid ${ACCENT_LINE}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <QrCode size={14} />
+                  <span className="hide-mobile">QR Mesa</span>
+                </button>
+              )}
+              {canOperateAny && !finalized && (
                 <button
                   type="button"
                   onClick={abrirPlanillaCompleta}
@@ -2004,7 +2096,7 @@ export default function MatchView({
             )}
           </div>
 
-          {canEdit && !finalized && (
+          {canOperateTimer && !finalized && (
             <div
               style={{
                 marginTop: 10,
@@ -2418,7 +2510,51 @@ export default function MatchView({
         </div>
       ) : (
         <>
-          {!fullscreen && canEdit && enCurso && (
+          {(onlineOperators.length > 0 || qrSession?.isQrSession) && (
+            <div
+              className="font-mono-tech"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                marginBottom: 12,
+                padding: "8px 12px",
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                fontSize: 11,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span style={{ color: MUTED, fontWeight: 700 }}>
+                  OPERADORES ({onlineOperators.length || 1}):
+                </span>
+                {onlineOperators.map((op, idx) => (
+                  <span
+                    key={`${op.scope}-${idx}`}
+                    style={{
+                      padding: "2px 7px",
+                      border: `1px solid ${ACCENT_LINE}`,
+                      background: ACCENT_SOFT,
+                      color: ACCENT_TEXT,
+                      fontSize: 10,
+                      fontWeight: 800,
+                    }}
+                  >
+                    ● {op.label || op.scope.toUpperCase()}
+                  </span>
+                ))}
+              </div>
+              {qrSession?.isQrSession && (
+                <span style={{ color: ACCENT_TEXT, fontWeight: 800 }}>
+                  {QR_SCOPES[qrSession.qrScope]?.description || "SESIÓN QR ACTIVA"}
+                </span>
+              )}
+            </div>
+          )}
+
+          {!fullscreen && canOperateAny && enCurso && !perms.timerOnlyMode && (
             <p
               className="live-tip font-mono-tech"
               style={{ marginBottom: 12, fontSize: 11, color: MUTED }}
@@ -2428,7 +2564,7 @@ export default function MatchView({
             </p>
           )}
 
-          {canEdit && finalized && !gestionaLiga && (
+          {canOperateAny && finalized && !gestionaLiga && (
             <div
               className="font-mono-tech"
               style={{
@@ -2445,64 +2581,328 @@ export default function MatchView({
             </div>
           )}
 
-          <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-            {[
-              ["a", match.equipo_a_id, COLOR_A],
-              ["b", match.equipo_b_id, COLOR_B],
-            ].map(([k, tid, col]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className="font-display"
+          {perms.timerOnlyMode ? (
+            <div
+              style={{
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                padding: 18,
+                display: "flex",
+                flexDirection: "column",
+                gap: 16,
+              }}
+            >
+              <div
                 style={{
-                  flex: 1,
-                  minWidth: 0,
-                  minHeight: 44,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  padding: "0 10px",
-                  fontWeight: 800,
-                  textTransform: "uppercase",
-                  cursor: "pointer",
-                  border: tab === k ? `1px solid ${col.ring}` : `1px solid ${LINE}`,
-                  background: tab === k ? col.bg : SURFACE,
-                  color: tab === k ? col.text : MUTED,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
                 }}
               >
-                {teamName(db, tid)}
-              </button>
-            ))}
-          </div>
+                <span
+                  className="font-mono-tech"
+                  style={{ fontSize: 11, fontWeight: 800, color: ACCENT_TEXT }}
+                >
+                  MESA DE TIEMPO · CRONOMETRISTA
+                </span>
+                <span
+                  className="font-mono-tech"
+                  style={{ fontSize: 11, fontWeight: 700, color: MUTED }}
+                >
+                  {timerEstado.etiqueta} · {etiquetaPeriodo}
+                </span>
+              </div>
 
-          <LiveTeamPanel
-            key={tab === "a" ? match.equipo_a_id : match.equipo_b_id}
-            db={db}
-            match={match}
-            teamId={tab === "a" ? match.equipo_a_id : match.equipo_b_id}
-            equipoKey={tab}
-            color={tab === "a" ? COLOR_A : COLOR_B}
-            readOnly={finalized || !canEdit}
-            canAddPlayers={canEdit}
-            isAdmin={gestionaLiga}
-            getStat={getStat}
-            bump={bump}
-            entrar={entrar}
-            mandarABanca={mandarABanca}
-            revertirExpulsion={revertirExpulsion}
-            ajustarCambios={ajustarCambios}
-            onEditDorsal={setDorsalTarget}
-            setView={setView}
-            setToast={setToast}
-            rotarZonas={rotarZonas}
-            moverZona={moverZona}
-            setSexo={setSexo}
-            fullscreen={fullscreen}
-            ultimasIncidencias={eventosAgrupados.slice(0, 3)}
-          />
+              <div
+                className="font-mono-tech tabular-nums"
+                style={{
+                  fontSize: "clamp(42px, 10vw, 64px)",
+                  fontWeight: 900,
+                  textAlign: "center",
+                  letterSpacing: "0.04em",
+                  color: timerEstado.timeoutActivo
+                    ? GOLD
+                    : timerEstado.corriendo
+                      ? ACCENT_TEXT
+                      : TEXT,
+                  padding: "12px 0",
+                  background: INK,
+                  border: `1px solid ${LINE}`,
+                }}
+              >
+                {timerEstado.timeoutActivo
+                  ? `${fmtRelojNeto(timerEstado.timeoutRestanteSeg)} TM`
+                  : fmtRelojNeto(timerEstado.restanteSeg)}
+              </div>
+
+              {!finalized && (
+                <>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    {timerEstado.timeoutActivo ? (
+                      <button
+                        type="button"
+                        disabled={timerBusy}
+                        onClick={cancelarTiempoMuerto}
+                        className="font-mono-tech"
+                        style={{
+                          gridColumn: "1 / -1",
+                          minHeight: 54,
+                          background: WARNING_BG,
+                          color: GOLD,
+                          border: `1px solid ${GOLD}`,
+                          fontSize: 14,
+                          fontWeight: 900,
+                          cursor: timerBusy ? "wait" : "pointer",
+                        }}
+                      >
+                        CANCELAR TIEMPO MUERTO
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={timerBusy}
+                        onClick={toggleReloj}
+                        className="font-mono-tech"
+                        style={{
+                          gridColumn: "1 / -1",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 10,
+                          minHeight: 56,
+                          background: timerEstado.corriendo ? WARNING_BG : FLUOR,
+                          color: timerEstado.corriendo ? GOLD : ON_FLUOR,
+                          border: `1px solid ${timerEstado.corriendo ? GOLD : ACCENT_LINE}`,
+                          fontSize: 15,
+                          fontWeight: 900,
+                          cursor: timerBusy ? "wait" : "pointer",
+                        }}
+                      >
+                        {timerEstado.corriendo ? <Pause size={18} /> : <Play size={18} />}
+                        <span>{timerEstado.corriendo ? "PAUSAR RELOJ" : "INICIAR RELOJ"}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={timerBusy || !periodoEnCurso}
+                      onClick={() => setTimeoutModalOpen(true)}
+                      className="font-mono-tech"
+                      style={{
+                        minHeight: 48,
+                        background: INK,
+                        color: periodoEnCurso ? GOLD : MUTED,
+                        border: `1px solid ${periodoEnCurso ? GOLD : LINE}`,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: periodoEnCurso ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      MINUTO (TM)
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={rotarZonas}
+                      className="font-mono-tech"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 6,
+                        minHeight: 48,
+                        background: INK,
+                        color: ACCENT_TEXT,
+                        border: `1px solid ${ACCENT_LINE}`,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Repeat size={15} />
+                      <span>ROTAR ZONAS</span>
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {[
+                      ["-1m", -60],
+                      ["-10s", -10],
+                      ["+10s", 10],
+                      ["+1m", 60],
+                    ].map(([lbl, delta]) => (
+                      <button
+                        key={lbl}
+                        type="button"
+                        disabled={timerBusy}
+                        onClick={() => ejecutarComandoTimer("ADD_SECONDS", { delta })}
+                        className="font-mono-tech"
+                        style={{
+                          flex: "1 1 70px",
+                          minHeight: 44,
+                          background: INK,
+                          color: TEXT,
+                          border: `1px solid ${LINE}`,
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: timerBusy ? "wait" : "pointer",
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {TIMER_STAGES.map((st) => {
+                      const active = timerEstado.etapa === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          disabled={timerBusy}
+                          onClick={() => cambiarEtapaTimer(st.id, st.duracionSeg)}
+                          className="font-mono-tech"
+                          style={{
+                            flex: "1 1 110px",
+                            minHeight: 44,
+                            background: active ? FLUOR : INK,
+                            color: active ? ON_FLUOR : MUTED,
+                            border: `1px solid ${active ? ACCENT_LINE : LINE}`,
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: timerBusy ? "wait" : "pointer",
+                          }}
+                        >
+                          {st.short}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {eventosAgrupados.length > 0 && (
+                <div style={{ borderTop: `1px solid ${LINE}`, paddingTop: 12 }}>
+                  <div
+                    className="font-mono-tech"
+                    style={{ fontSize: 10, fontWeight: 800, color: MUTED, marginBottom: 8 }}
+                  >
+                    ÚLTIMAS INCIDENCIAS EN VIVO (SOLO LECTURA)
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {eventosAgrupados.slice(0, 5).map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="font-mono-tech"
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          padding: "6px 10px",
+                          background: INK,
+                          border: `1px solid ${LINE}`,
+                          fontSize: 11,
+                        }}
+                      >
+                        <span>{ev.detalle}</span>
+                        <span style={{ color: MUTED }}>{ev.minuto}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {lockedTab ? (
+                <div
+                  className="font-display"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    marginBottom: 12,
+                    padding: "10px 14px",
+                    border: `1px solid ${(lockedTab === "a" ? COLOR_A : COLOR_B).ring}`,
+                    background: (lockedTab === "a" ? COLOR_A : COLOR_B).bg,
+                    color: (lockedTab === "a" ? COLOR_A : COLOR_B).text,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  <span>
+                    {teamName(db, lockedTab === "a" ? match.equipo_a_id : match.equipo_b_id)}
+                  </span>
+                  <span className="font-mono-tech" style={{ fontSize: 10 }}>
+                    {lockedTab === "a" ? "PLANILLERO LOCAL" : "PLANILLERO VISITANTE"}
+                  </span>
+                </div>
+              ) : (
+                <div role="tablist" style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                  {[
+                    ["a", match.equipo_a_id, COLOR_A],
+                    ["b", match.equipo_b_id, COLOR_B],
+                  ].map(([k, tid, col]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === k}
+                      onClick={() => setTab(k)}
+                      className="font-display"
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        minHeight: 44,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        padding: "0 10px",
+                        fontWeight: 800,
+                        textTransform: "uppercase",
+                        cursor: "pointer",
+                        border: activeTab === k ? `1px solid ${col.ring}` : `1px solid ${LINE}`,
+                        background: activeTab === k ? col.bg : SURFACE,
+                        color: activeTab === k ? col.text : MUTED,
+                      }}
+                    >
+                      {teamName(db, tid)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <LiveTeamPanel
+                key={activeTab === "a" ? match.equipo_a_id : match.equipo_b_id}
+                db={db}
+                match={match}
+                teamId={activeTab === "a" ? match.equipo_a_id : match.equipo_b_id}
+                equipoKey={activeTab}
+                color={activeTab === "a" ? COLOR_A : COLOR_B}
+                readOnly={finalized || !canOperateActiveTeam}
+                canAddPlayers={canOperateActiveTeam}
+                isAdmin={gestionaLiga}
+                getStat={getStat}
+                bump={bump}
+                entrar={entrar}
+                mandarABanca={mandarABanca}
+                revertirExpulsion={revertirExpulsion}
+                ajustarCambios={ajustarCambios}
+                onEditDorsal={setDorsalTarget}
+                setView={setView}
+                setToast={setToast}
+                rotarZonas={canOperateTimer ? rotarZonas : undefined}
+                moverZona={moverZona}
+                setSexo={setSexo}
+                fullscreen={fullscreen}
+                ultimasIncidencias={eventosAgrupados.slice(0, 3)}
+              />
+            </>
+          )}
         </>
       )}
 
@@ -2765,7 +3165,7 @@ export default function MatchView({
         </Modal>
       )}
 
-      {timeoutModalOpen && canEdit && !finalized && (
+      {timeoutModalOpen && canOperateTimer && !finalized && (
         <Modal onClose={() => setTimeoutModalOpen(false)}>
           <h3
             className="font-display"
@@ -2996,7 +3396,7 @@ export default function MatchView({
           }}
         />
       )}
-      {officialSigsOpen && canEdit && !finalized && (
+      {officialSigsOpen && perms.canEditPreMatch && !finalized && (
         <OfficialSignaturesModal
           match={match}
           teamAName={teamName(db, match.equipo_a_id)}
@@ -3013,6 +3413,18 @@ export default function MatchView({
           }}
           onSignaturesChange={handleOfficialSignaturesChange}
           onClose={() => setOfficialSigsOpen(false)}
+        />
+      )}
+      {qrModalOpen && canManageQr && !finalized && (
+        <MatchQrModal
+          open={qrModalOpen}
+          onClose={() => setQrModalOpen(false)}
+          matchId={matchId}
+          matchTitle={`${teamName(db, match.equipo_a_id)} vs ${teamName(db, match.equipo_b_id)}`}
+          localName={teamName(db, match.equipo_a_id)}
+          visitanteName={teamName(db, match.equipo_b_id)}
+          userId={userId}
+          setToast={setToast}
         />
       )}
     </div>
