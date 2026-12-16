@@ -90,18 +90,27 @@ export default function OfficialSignaturesModal({
     setSaving(true);
     setError("");
     try {
-      const { error: updErr } = await supabase
+      const nowIso = new Date().toISOString();
+      const { data: updated, error: updErr } = await supabase
         .from("match_signatures")
         .update({
           firma_data_url: dataUrl,
-          firmado_en: new Date().toISOString(),
+          firmado_en: nowIso,
           habilitado_re_firma: false,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         })
-        .eq("id", signingRow.id);
+        .eq("id", signingRow.id)
+        .select("id, rol, nombre_firmante, firma_data_url, firmado_en, habilitado_re_firma")
+        .single();
       if (updErr) throw updErr;
       setSigningRow(null);
-      await cargarFirmas();
+      setRows((prev) => {
+        const next = sortOfficialSignatureRows(
+          prev.map((r) => (r.id === updated.id ? updated : r)),
+        );
+        onSignaturesChangeRef.current?.(next);
+        return next;
+      });
     } catch (err) {
       setError(err?.message || "No se pudo guardar la firma.");
     } finally {
