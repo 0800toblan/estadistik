@@ -83,6 +83,14 @@ export default function App({
     () => !hasAcceptedPrivacy(PRIVACY_NOTICE_VERSION),
   );
   const [privacyReviewOpen, setPrivacyReviewOpen] = useState(false);
+  const [qrAuthState, setQrAuthState] = useState(() => {
+    const hasQr =
+      typeof window !== "undefined" &&
+      Boolean(new URLSearchParams(window.location.search).get("qr"));
+    return hasQr
+      ? { status: "loading", scope: "", error: "" }
+      : { status: "idle", scope: "", error: "" };
+  });
 
   const acceptPrivacy = useCallback(() => {
     savePrivacyConsent(PRIVACY_NOTICE_VERSION);
@@ -372,7 +380,7 @@ export default function App({
     let cancelled = false;
     (async () => {
       if (!redeemQrToken) return;
-      setToast("Validando acceso QR a la planilla...");
+      setQrAuthState({ status: "loading", scope: "", error: "" });
       const res = await redeemQrToken(qrToken);
       if (cancelled) return;
       // Limpiamos ?qr= de la URL para no dejar el token en el historial
@@ -388,14 +396,34 @@ export default function App({
       );
 
       if (res?.error) {
-        setToast(res.error.message || "El código QR no es válido o venció.");
+        setQrAuthState({
+          status: "error",
+          scope: "",
+          error: res.error.message || "El código QR no es válido o venció.",
+        });
         return;
       }
-      const scopeInfo = QR_SCOPES[res?.data?.scope] || null;
-      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
+      const scopeKey = res?.data?.scope || "";
+      const scopeInfo = QR_SCOPES[scopeKey] || null;
       if (targetMatch) {
         setView({ name: "match", matchId: targetMatch });
       }
+      setQrAuthState({ status: "success", scope: scopeKey, error: "" });
+      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
+      setTimeout(() => {
+        if (!cancelled) {
+          setQrAuthState((prev) =>
+            prev.status === "success" ? { ...prev, status: "idle" } : prev,
+          );
+        }
+      }, 650);
+      setQrAuthState({ status: "success", scope: scopeKey, error: "" });
+      setToast(`Acceso habilitado: ${scopeInfo?.shortLabel || "PLANILLA"}`);
+      setTimeout(() => {
+        if (!cancelled) {
+          setQrAuthState((prev) => (prev.status === "success" ? { ...prev, status: "idle" } : prev));
+        }
+      }, 650);
     })();
 
     return () => {
@@ -525,6 +553,120 @@ export default function App({
     return () => clearTimeout(t);
   }, [toast]);
 
+  if (qrAuthState.status !== "idle") {
+    const scopeInfo = QR_SCOPES[qrAuthState.scope] || null;
+    const isErr = qrAuthState.status === "error";
+    const isOk = qrAuthState.status === "success";
+    return (
+      <div
+        style={{
+          background: INK,
+          minHeight: "100dvh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+          color: TEXT,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 420,
+            border: `1px solid ${isErr ? RED : LINE}`,
+            background: SURFACE,
+            padding: 28,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+            <span
+              className="font-mono-tech"
+              style={{
+                padding: "4px 9px",
+                background: FLUOR,
+                color: "#0A0D0E",
+                fontWeight: 900,
+                fontSize: 12,
+              }}
+            >
+              EST
+            </span>
+            <span
+              className="font-mono-tech"
+              style={{ fontSize: 11, letterSpacing: "0.14em", color: MUTED }}
+            >
+              SYS.AUTH // QR_MESA
+            </span>
+          </div>
+
+          {isErr ? (
+            <>
+              <p
+                className="font-display"
+                style={{ fontSize: 20, fontWeight: 900, color: RED, marginBottom: 8 }}
+              >
+                ACCESO QR DENEGADO
+              </p>
+              <p style={{ fontSize: 14, color: TEXT, marginBottom: 18 }}>{qrAuthState.error}</p>
+              <button
+                type="button"
+                onClick={() => setQrAuthState({ status: "idle", scope: "", error: "" })}
+                className="font-mono-tech"
+                style={{ ...btnPrimary, width: "100%", minHeight: 44 }}
+              >
+                IR AL INICIO
+              </button>
+            </>
+          ) : (
+            <>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+                <div
+                  className={isOk ? undefined : "animate-spin"}
+                  style={{
+                    height: 22,
+                    width: 22,
+                    flexShrink: 0,
+                    borderRadius: 9999,
+                    border: `2px solid ${ACCENT_TEXT}`,
+                    borderTopColor: isOk ? ACCENT_TEXT : "transparent",
+                  }}
+                />
+                <p
+                  className="font-display"
+                  style={{ fontSize: 19, fontWeight: 900, letterSpacing: "-0.01em" }}
+                >
+                  {isOk ? "ACCESO CONCEDIDO" : "LOGUEÁNDOSE EN PLANILLA..."}
+                </p>
+              </div>
+              <div
+                className="font-mono-tech"
+                style={{
+                  background: INK,
+                  border: `1px solid ${LINE}`,
+                  padding: "10px 12px",
+                  fontSize: 11,
+                  color: MUTED,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                }}
+              >
+                <span>&gt; VERIFICANDO_TOKEN_QR... {isOk ? "OK" : "..."}</span>
+                <span>&gt; INICIANDO_SESIÓN_MESA... {isOk ? "OK" : "..."}</span>
+                <span>
+                  &gt; CARGANDO_VISTA:{" "}
+                  <strong style={{ color: ACCENT_TEXT }}>
+                    {scopeInfo?.shortLabel || "ASIGNADA"}
+                  </strong>
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (status === "error") {
     return (
       <div
@@ -597,7 +739,7 @@ export default function App({
     );
   }
 
-  if (privacyGateOpen) {
+  if (privacyGateOpen && !qrSession?.isQrSession) {
     return <PrivacyNotice open mode="gate" onAccept={acceptPrivacy} />;
   }
 
