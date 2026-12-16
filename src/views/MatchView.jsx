@@ -904,7 +904,7 @@ export default function MatchView({
     });
 
   const bump = (jugadorId, field, delta) => {
-    if (finalized || pendiente) return;
+    if (finalized || pendiente || timerEstado.etapa === "WARMUP") return;
     const jugador = db.players.find((p) => p.id === jugadorId);
     if (!jugador) return;
 
@@ -2846,6 +2846,7 @@ export default function MatchView({
                 equipoKey={activeTab}
                 color={activeTab === "a" ? COLOR_A : COLOR_B}
                 readOnly={finalized || !canOperateActiveTeam}
+                statsLocked={pendiente || timerEstado.etapa === "WARMUP"}
                 canAddPlayers={canOperateActiveTeam}
                 isAdmin={gestionaLiga}
                 getStat={getStat}
@@ -3532,6 +3533,7 @@ function LiveTeamPanel({
   equipoKey,
   color,
   readOnly,
+  statsLocked = false,
   canAddPlayers,
   isAdmin,
   getStat,
@@ -4416,193 +4418,213 @@ function LiveTeamPanel({
           className="court-right-col"
           style={{ display: "flex", flexDirection: "column", gap: 8 }}
         >
-          <div
-            className="court-actions-dock"
-            style={{
-              position: "sticky",
-              bottom: 0,
-              zIndex: 20,
-              border: `1px solid ${LINE}`,
-              background: SURFACE,
-              padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
-            }}
-          >
-            <div className="court-actions-player" style={{ marginBottom: 6 }}>
-              <p
-                className="font-mono-tech"
-                style={{
-                  minWidth: 0,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  fontSize: 12,
-                  color: sel ? TEXT : MUTED,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                {sel ? (
-                  <>
-                    <strong style={{ color: SEXO[sel.p.sexo]?.color || ACCENT_TEXT }}>
-                      #{dorsalDe(sel)}
-                    </strong>
-                    <span
-                      style={{
-                        minWidth: 0,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {verNombre(sel.p.nombre)}
-                    </span>
-                    <span
-                      style={{
-                        flexShrink: 0,
-                        padding: "1px 6px",
-                        fontSize: 10,
-                        fontWeight: 800,
-                        textTransform: "uppercase",
-                        color: color.text,
-                        background: color.bg,
-                        border: `1px solid ${color.ring}`,
-                      }}
-                    >
-                      {
-                        String(teamName(db, teamId) || "")
-                          .trim()
-                          .split(/\s+/)[0]
-                      }
-                    </span>
-                  </>
-                ) : (
-                  "[SELECCIONÁ JUGADOR]"
-                )}
-              </p>
-            </div>
-            <div className="court-stats-grid">
-              {ACCIONES.map((a) => {
-                const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
-                const disabledBtn = !sel || bloqueadoAsist;
-                const isGol = !corregir && a.tono === "gol";
-                const bg = corregir
-                  ? DANGER_BG
-                  : isGol
-                    ? FLUOR
-                    : a.tono === "amarilla"
-                      ? AMBER_BG
-                      : a.tono === "roja"
-                        ? DANGER_BG
-                        : a.tono === "falta"
-                          ? WARNING_BG
-                          : INK;
-                const borde = corregir
-                  ? RED
-                  : isGol
-                    ? LINE
-                    : a.tono === "amarilla"
-                      ? YELLOW_BORDER
-                      : a.tono === "roja"
-                        ? RED
-                        : LINE;
-                const fg = isGol
-                  ? ON_FLUOR
-                  : a.tono === "amarilla"
-                    ? YELLOW_TEXT
-                    : a.tono === "roja"
-                      ? RED
-                      : TEXT;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    disabled={disabledBtn}
-                    onClick={() => aplicar(a)}
-                    title={
-                      bloqueadoAsist
-                        ? "No puede haber más asistencias que puntos del equipo"
-                        : undefined
-                    }
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 2,
-                      minHeight: 52,
-                      minWidth: 0,
-                      padding: "4px 2px",
-                      border: `1px solid ${borde}`,
-                      background: bg,
-                      color: fg,
-                      cursor: disabledBtn ? "default" : "pointer",
-                      opacity: disabledBtn ? 0.35 : 1,
-                      touchAction: "manipulation",
-                    }}
-                  >
-                    <span
-                      className="font-mono-tech"
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        textTransform: "uppercase",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {corregir ? "− " : ""}
-                      {a.label}
-                    </span>
-                    <span
-                      className="font-mono-tech tabular-nums"
-                      style={{ fontSize: 16, fontWeight: 800 }}
-                    >
-                      {sel ? a.val(sel.s) : "–"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          {statsLocked ? (
             <div
-              className="court-actions-meta"
+              className="court-actions-dock font-mono-tech"
               style={{
-                marginTop: 6,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                padding: "12px 14px",
+                fontSize: 11,
+                color: MUTED,
               }}
             >
-              <span
-                className="font-mono-tech tabular-nums"
-                title="Asistencias registradas / Goles del equipo"
-                style={{ fontSize: 10, fontWeight: 700, color: sinCupoAsist ? MUTED : ACCENT_TEXT }}
-              >
-                ASIST {teamAsistencias}/{teamPuntos}
-              </span>
-              <button
-                type="button"
-                disabled={!sel}
-                aria-pressed={corregir}
-                onClick={() => setCorregir(!corregir)}
-                className="font-mono-tech"
+              <strong style={{ color: ACCENT_TEXT }}>[ENTRADA EN CALOR]</strong> LAS ESTADÍSTICAS SE
+              HABILITAN AL INICIAR EL 1ER TIEMPO.
+            </div>
+          ) : (
+            <div
+              className="court-actions-dock"
+              style={{
+                position: "sticky",
+                bottom: 0,
+                zIndex: 20,
+                border: `1px solid ${LINE}`,
+                background: SURFACE,
+                padding: "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))",
+              }}
+            >
+              <div className="court-actions-player" style={{ marginBottom: 6 }}>
+                <p
+                  className="font-mono-tech"
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    fontSize: 12,
+                    color: sel ? TEXT : MUTED,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  {sel ? (
+                    <>
+                      <strong style={{ color: SEXO[sel.p.sexo]?.color || ACCENT_TEXT }}>
+                        #{dorsalDe(sel)}
+                      </strong>
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {verNombre(sel.p.nombre)}
+                      </span>
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          padding: "1px 6px",
+                          fontSize: 10,
+                          fontWeight: 800,
+                          textTransform: "uppercase",
+                          color: color.text,
+                          background: color.bg,
+                          border: `1px solid ${color.ring}`,
+                        }}
+                      >
+                        {
+                          String(teamName(db, teamId) || "")
+                            .trim()
+                            .split(/\s+/)[0]
+                        }
+                      </span>
+                    </>
+                  ) : (
+                    "[SELECCIONÁ JUGADOR]"
+                  )}
+                </p>
+              </div>
+              <div className="court-stats-grid">
+                {ACCIONES.map((a) => {
+                  const bloqueadoAsist = !corregir && a.id === "asist" && sinCupoAsist;
+                  const disabledBtn = !sel || bloqueadoAsist;
+                  const isGol = !corregir && a.tono === "gol";
+                  const bg = corregir
+                    ? DANGER_BG
+                    : isGol
+                      ? FLUOR
+                      : a.tono === "amarilla"
+                        ? AMBER_BG
+                        : a.tono === "roja"
+                          ? DANGER_BG
+                          : a.tono === "falta"
+                            ? WARNING_BG
+                            : INK;
+                  const borde = corregir
+                    ? RED
+                    : isGol
+                      ? LINE
+                      : a.tono === "amarilla"
+                        ? YELLOW_BORDER
+                        : a.tono === "roja"
+                          ? RED
+                          : LINE;
+                  const fg = isGol
+                    ? ON_FLUOR
+                    : a.tono === "amarilla"
+                      ? YELLOW_TEXT
+                      : a.tono === "roja"
+                        ? RED
+                        : TEXT;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={disabledBtn}
+                      onClick={() => aplicar(a)}
+                      title={
+                        bloqueadoAsist
+                          ? "No puede haber más asistencias que puntos del equipo"
+                          : undefined
+                      }
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: 2,
+                        minHeight: 52,
+                        minWidth: 0,
+                        padding: "4px 2px",
+                        border: `1px solid ${borde}`,
+                        background: bg,
+                        color: fg,
+                        cursor: disabledBtn ? "default" : "pointer",
+                        opacity: disabledBtn ? 0.35 : 1,
+                        touchAction: "manipulation",
+                      }}
+                    >
+                      <span
+                        className="font-mono-tech"
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          textTransform: "uppercase",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {corregir ? "− " : ""}
+                        {a.label}
+                      </span>
+                      <span
+                        className="font-mono-tech tabular-nums"
+                        style={{ fontSize: 16, fontWeight: 800 }}
+                      >
+                        {sel ? a.val(sel.s) : "–"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                className="court-actions-meta"
                 style={{
-                  minHeight: 32,
-                  padding: "0 10px",
-                  fontSize: 11,
-                  fontWeight: 800,
-                  textTransform: "uppercase",
-                  cursor: sel ? "pointer" : "default",
-                  opacity: sel ? 1 : 0.35,
-                  border: corregir ? `1px solid ${RED}` : `1px solid ${LINE}`,
-                  background: corregir ? DANGER_STRONG_BG : INK,
-                  color: corregir ? RED : TEXT,
+                  marginTop: 6,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
                 }}
               >
-                − CORREGIR
-              </button>
+                <span
+                  className="font-mono-tech tabular-nums"
+                  title="Asistencias registradas / Goles del equipo"
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: sinCupoAsist ? MUTED : ACCENT_TEXT,
+                  }}
+                >
+                  ASIST {teamAsistencias}/{teamPuntos}
+                </span>
+                <button
+                  type="button"
+                  disabled={!sel}
+                  aria-pressed={corregir}
+                  onClick={() => setCorregir(!corregir)}
+                  className="font-mono-tech"
+                  style={{
+                    minHeight: 32,
+                    padding: "0 10px",
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    cursor: sel ? "pointer" : "default",
+                    opacity: sel ? 1 : 0.35,
+                    border: corregir ? `1px solid ${RED}` : `1px solid ${LINE}`,
+                    background: corregir ? DANGER_STRONG_BG : INK,
+                    color: corregir ? RED : TEXT,
+                  }}
+                >
+                  − CORREGIR
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {ultimasIncidencias.length > 0 && (
             <div
