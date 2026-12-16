@@ -126,8 +126,8 @@ as $$
               not p_requires_timer
               and (
                 public.qr_scope() in ('full', 'mesa')
-                or (public.qr_scope() = 'local' and (p_team is null or p_team = m.local_id))
-                or (public.qr_scope() = 'visitante' and (p_team is null or p_team = m.visitante_id))
+                or (public.qr_scope() = 'local' and (p_team is null or p_team = m.equipo_a_id))
+                or (public.qr_scope() = 'visitante' and (p_team is null or p_team = m.equipo_b_id))
                 or (public.qr_scope() = 'reloj' and p_team is null)
               )
             )
