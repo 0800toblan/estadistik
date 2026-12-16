@@ -318,39 +318,13 @@ export default function TopNav({
             <button
               type="button"
               aria-label={authLabel}
+              title={canEdit && st === "idle" ? `${authLabel} (${userEmail})` : authLabel}
               aria-busy={st === "pending"}
               onClick={authClick}
               disabled={st === "pending"}
-              className="flex sm:hidden"
               style={{ ...iconBtn, color: authColor }}
             >
               {authIcon(19)}
-            </button>
-            <button
-              type="button"
-              onClick={authClick}
-              disabled={st === "pending"}
-              aria-busy={st === "pending"}
-              title={canEdit && st === "idle" ? userEmail : undefined}
-              className="font-mono-tech hidden sm:flex"
-              style={{
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                flexShrink: 0,
-                minHeight: 38,
-                padding: "6px 12px",
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
-                background: INK,
-                color: authColor,
-                cursor: st === "pending" ? "default" : "pointer",
-              }}
-            >
-              {authIcon(14)}
-              <span>{authLabel}</span>
             </button>
           </div>
         </div>
