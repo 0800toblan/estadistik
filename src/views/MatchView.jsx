@@ -400,10 +400,13 @@ export default function MatchView({
       .on("presence", { event: "sync" }, () => {
         if (typeof channel.presenceState !== "function") return;
         const st = channel.presenceState() || {};
-        const list = Object.values(st)
-          .flat()
-          .filter((item) => item && item.scope);
-        setOnlineOperators(list);
+        const byScope = new Map();
+        for (const item of Object.values(st).flat()) {
+          if (item && item.scope && !byScope.has(item.scope)) {
+            byScope.set(item.scope, item);
+          }
+        }
+        setOnlineOperators(Array.from(byScope.values()));
       })
       .subscribe(async (status) => {
         const ok = status === "SUBSCRIBED";
