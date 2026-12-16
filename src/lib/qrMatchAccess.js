@@ -192,3 +192,20 @@ export function buildQrMatchUrl(origin, _matchId, token) {
   const base = String(origin || "").replace(/\/+$/, "");
   return `${base}/?qr=${encodeURIComponent(token)}`;
 }
+
+export function isLocalhostOrigin(origin) {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(String(origin || "").trim());
+}
+
+export function resolveQrBaseOrigin(windowOrigin, devLanOrigin = "", savedOrigin = "") {
+  const cleanWin = String(windowOrigin || "").replace(/\/+$/, "");
+  if (!isLocalhostOrigin(cleanWin)) return cleanWin;
+  const cleanSaved = String(savedOrigin || "")
+    .trim()
+    .replace(/\/+$/, "");
+  if (cleanSaved) return cleanSaved;
+  const cleanLan = String(devLanOrigin || "")
+    .trim()
+    .replace(/\/+$/, "");
+  return cleanLan || cleanWin;
+}

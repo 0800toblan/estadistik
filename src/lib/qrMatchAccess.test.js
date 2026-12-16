@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildQrMatchUrl, resolveMatchPermissions } from "./qrMatchAccess";
+import { buildQrMatchUrl, resolveMatchPermissions, resolveQrBaseOrigin } from "./qrMatchAccess";
 
 describe("qrMatchAccess", () => {
   it("mantiene acceso completo para usuarios autenticados tradicionales", () => {
@@ -99,5 +99,21 @@ describe("qrMatchAccess", () => {
     expect(buildQrMatchUrl("https://estadistik.vercel.app/", "m-1", "tok123")).toBe(
       "https://estadistik.vercel.app/?qr=tok123",
     );
+  });
+
+  it("usa la IP LAN en localhost y respeta el origen en producción", () => {
+    expect(resolveQrBaseOrigin("http://localhost:5174", "http://192.168.1.40:5174", "")).toBe(
+      "http://192.168.1.40:5174",
+    );
+    expect(
+      resolveQrBaseOrigin(
+        "http://localhost:5174",
+        "http://192.168.1.40:5174",
+        "http://192.168.0.12:5174/",
+      ),
+    ).toBe("http://192.168.0.12:5174");
+    expect(
+      resolveQrBaseOrigin("https://estadistik.vercel.app", "http://192.168.1.40:5174", ""),
+    ).toBe("https://estadistik.vercel.app");
   });
 });

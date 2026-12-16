@@ -7,6 +7,8 @@ import {
   QR_SCOPES,
   buildQrMatchUrl,
   generateRandomQrToken,
+  isLocalhostOrigin,
+  resolveQrBaseOrigin,
   sha256Hex,
 } from "../lib/qrMatchAccess";
 import {
@@ -89,6 +91,35 @@ export default function MatchQrModal({
   const [activeTokens, setActiveTokens] = useState([]);
   const [loading, setLoading] = useState(false);
   const [copiedScope, setCopiedScope] = useState("");
+  const runningOnLocalhost =
+    typeof window !== "undefined" && isLocalhostOrigin(window.location.origin);
+  const [baseOrigin, setBaseOrigin] = useState(() => {
+    if (typeof window === "undefined") return "";
+    let saved = "";
+    try {
+      saved = window.localStorage?.getItem("estadistik_qr_lan_origin") || "";
+    } catch {
+      saved = "";
+    }
+    return resolveQrBaseOrigin(
+      window.location.origin,
+      import.meta.env.VITE_DEV_LAN_ORIGIN || "",
+      saved,
+    );
+  });
+
+  const handleBaseOriginChange = (val) => {
+    setBaseOrigin(val);
+    try {
+      if (val.trim()) {
+        window.localStorage?.setItem("estadistik_qr_lan_origin", val.trim());
+      } else {
+        window.localStorage?.removeItem("estadistik_qr_lan_origin");
+      }
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  };
 
   const loadActiveTokens = useCallback(async () => {
     if (!open || !matchId || !supabase) return;
@@ -150,7 +181,7 @@ export default function MatchQrModal({
         localCards.push({
           scope: slot.scope,
           label: slotLabel,
-          url: buildQrMatchUrl(window.location.origin, matchId, rawToken),
+          token: rawToken,
         });
       }
 
@@ -298,6 +329,48 @@ export default function MatchQrModal({
           })}
         </div>
 
+        {runningOnLocalhost && (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: "10px 12px",
+              background: SURFACE,
+              border: `1px solid ${LINE}`,
+            }}
+          >
+            <label
+              htmlFor="qr-lan-origin"
+              className="font-mono-tech"
+              style={{
+                display: "block",
+                fontSize: 10,
+                fontWeight: 800,
+                color: ACCENT_TEXT,
+                marginBottom: 6,
+              }}
+            >
+              IP / URL PARA ESCANEAR EN EL MISMO WI-FI
+            </label>
+            <input
+              id="qr-lan-origin"
+              type="url"
+              value={baseOrigin}
+              onChange={(e) => handleBaseOriginChange(e.target.value)}
+              placeholder="http://192.168.1.X:5174"
+              className="font-mono-tech"
+              style={{
+                width: "100%",
+                minHeight: 44,
+                padding: "8px 10px",
+                background: INK,
+                color: TEXT,
+                border: `1px solid ${LINE}`,
+                fontSize: 16,
+              }}
+            />
+          </div>
+        )}
+
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
           <button
             type="button"
@@ -359,6 +432,11 @@ export default function MatchQrModal({
             {generatedQrs.map((card) => {
               const info = QR_SCOPES[card.scope];
               const isCopied = copiedScope === card.scope;
+              const cardUrl = buildQrMatchUrl(
+                baseOrigin || window.location.origin,
+                matchId,
+                card.token,
+              );
               return (
                 <div
                   key={card.scope}
@@ -391,13 +469,13 @@ export default function MatchQrModal({
                   >
                     {card.label}
                   </div>
-                  <QrCanvas value={card.url} size={172} />
+                  <QrCanvas value={cardUrl} size={172} />
                   <div style={{ fontSize: 11, color: MUTED, textAlign: "center" }}>
                     {info?.description}
                   </div>
                   <button
                     type="button"
-                    onClick={() => copyUrl(card.scope, card.url)}
+                    onClick={() => copyUrl(card.scope, cardUrl)}
                     className="font-mono-tech"
                     style={{
                       display: "inline-flex",
