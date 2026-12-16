@@ -97,14 +97,14 @@ export function useAuth() {
       }
       return { error: new Error(message) };
     }
-    if (!data?.access_token || !data?.refresh_token) {
+    if (!data?.email || !data?.password) {
       return { error: new Error(data?.error || "No se pudo validar el código QR.") };
     }
-    const { error: sessErr } = await supabase.auth.setSession({
-      access_token: data.access_token,
-      refresh_token: data.refresh_token,
+    const { error: signInErr } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
     });
-    return { data, error: sessErr };
+    return { data, error: signInErr };
   };
 
   return {

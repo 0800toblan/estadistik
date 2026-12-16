@@ -126,33 +126,14 @@ Deno.serve(async (req) => {
       return json({ error: `No se pudo actualizar la sesión QR (${updErr.message}).` }, 500);
     }
 
-    const supabaseAuth = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-      { auth: { autoRefreshToken: false, persistSession: false } },
-    );
-
-    const { data: signInData, error: signInErr } = await supabaseAuth.auth.signInWithPassword({
-      email,
-      password: tempPassword,
-    });
-
-    if (signInErr || !signInData?.session?.access_token || !signInData?.session?.refresh_token) {
-      console.error("[redeem-match-qr] signInWithPassword:", signInErr?.message);
-      return json(
-        { error: `No se pudo iniciar la sesión QR (${signInErr?.message || "sin sesión"}).` },
-        500,
-      );
-    }
-
     return json({
       ok: true,
       match_id: tokenRow.match_id,
       scope: tokenRow.scope,
       mode: tokenRow.mode,
       label: tokenRow.label,
-      access_token: signInData.session.access_token,
-      refresh_token: signInData.session.refresh_token,
+      email,
+      password: tempPassword,
     });
   } catch (err) {
     console.error("[redeem-match-qr] unexpected:", err);
