@@ -184,13 +184,12 @@ export default function TopNav({
       >
         <div
           style={{
-            maxWidth: 1440,
-            margin: "0 auto",
+            width: "100%",
             display: "grid",
             gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
             alignItems: "center",
             gap: 12,
-            padding: "6px clamp(14px, 3vw, 48px)",
+            padding: "6px clamp(14px, 2.2vw, 32px)",
             minHeight: 56,
           }}
         >
@@ -310,7 +309,7 @@ export default function TopNav({
                 aria-label="Aviso de privacidad y uso de datos"
                 title="Aviso de privacidad"
                 className="hidden sm:flex"
-                style={{ ...iconBtn, color: MUTED }}
+                style={{ ...iconBtn, display: undefined, color: MUTED }}
               >
                 <FileText size={17} />
               </button>
