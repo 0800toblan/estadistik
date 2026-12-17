@@ -367,6 +367,14 @@
       "dependencies": ["feat-037"],
       "status": "done",
       "evidence": "Rama feat/ux-ui-modern-web hacia main. `npm run format:check` OK, `npm run lint` 0 errores (15 warnings preexistentes), `npm test` 26 archivos / 155 tests OK y `npm run build` OK."
+    },
+    {
+      "id": "feat-047",
+      "name": "Acceso por QR a planilla y vistas adaptativas (1, 2 o 3 logins)",
+      "description": "Generación de QRs con token expirable por partido y scope (full, mesa, local, visitante, reloj), canje automático sin login manual vía Edge Function y RLS, vistas adaptadas en MatchView según 1, 2 o 3 operadores y presencia en tiempo real.",
+      "dependencies": ["feat-044", "feat-046"],
+      "status": "done",
+      "evidence": "Rama feature/qr-roles-planilla. Migración 0023_qr_match_access.sql, Edge Function redeem-match-qr, MatchQrModal, vistas 1/2/3 logins y presencia en tiempo real en MatchView. format:check OK, lint 0 errores, vitest 27 archivos / 162 tests OK, vite build OK."
     }
   ]
 }

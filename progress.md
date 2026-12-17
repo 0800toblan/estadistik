@@ -6,8 +6,8 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-16
-**Tarea activa:** `feat-046` lista para revisión en PR desde `feat/ux-ui-modern-web`
-**Rama:** `feat/ux-ui-modern-web`
+**Tarea activa:** `feat-047` lista en `feature/qr-roles-planilla` (pendiente aplicar migración `0023` y desplegar Edge Function `redeem-match-qr`)
+**Rama:** `feature/qr-roles-planilla`
 
 ### Hecho (What's Done)
 

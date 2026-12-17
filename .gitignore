@@ -4,6 +4,7 @@ dist
 .env.local
 desktop.ini
 .vercel
+supabase/.temp
 
 # Reportes de la skill harness-creator (se generan localmente)
 harness-benchmark.json

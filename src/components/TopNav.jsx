@@ -34,6 +34,7 @@ import {
   RED,
   TEXT,
 } from "../lib/constants";
+import { QR_SCOPES } from "../lib/qrMatchAccess";
 
 export default function TopNav({
   view,
@@ -45,6 +46,7 @@ export default function TopNav({
   canEdit,
   isAdmin,
   isLigaOrganizer,
+  qrSession = null,
   userEmail,
   onLogin,
   onLogout,
@@ -84,8 +86,16 @@ export default function TopNav({
   };
   const pageTitle = titles[view.name] || "ESTADISTIK";
 
-  const rolEtiqueta = isAdmin ? "ADMIN" : isLigaOrganizer ? "ORGANIZADOR" : "PLANILLERO";
-  const rolDestacado = isAdmin || isLigaOrganizer;
+  const isQr = Boolean(qrSession?.isQrSession);
+  const isLoggedIn = Boolean(canEdit || isQr);
+  const rolEtiqueta = isQr
+    ? QR_SCOPES[qrSession?.qrScope]?.badge || "QR MESA"
+    : isAdmin
+      ? "ADMIN"
+      : isLigaOrganizer
+        ? "ORGANIZADOR"
+        : "PLANILLERO";
+  const rolDestacado = isAdmin || isLigaOrganizer || isQr;
 
   const st =
     saveState === "error"
@@ -96,13 +106,13 @@ export default function TopNav({
           ? "pending"
           : "idle";
   const authIcon = (size) => {
-    if (!canEdit) return <LogIn size={size} />;
+    if (!isLoggedIn) return <LogIn size={size} />;
     if (st === "pending") return <Loader2 size={size} className="animate-spin" />;
     if (st === "saved") return <Check size={size} />;
     if (st === "error") return <CloudOff size={size} />;
     return <LogOut size={size} />;
   };
-  const authLabel = !canEdit
+  const authLabel = !isLoggedIn
     ? "ORGANIZADORES"
     : st === "pending"
       ? "GUARDANDO..."
@@ -112,10 +122,10 @@ export default function TopNav({
           ? "ERR_SYNC"
           : "SALIR";
   const authColor =
-    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : canEdit ? ACCENT_TEXT : MUTED;
+    st === "error" ? RED : st === "saved" ? ACCENT_TEXT : isLoggedIn ? ACCENT_TEXT : MUTED;
   const isLight = theme === "light";
   const themeLabel = isLight ? "Cambiar a tema oscuro" : "Cambiar a tema claro";
-  const authClick = canEdit
+  const authClick = isLoggedIn
     ? () => {
         if (st === "pending") return;
         if (
@@ -130,21 +140,19 @@ export default function TopNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const touchY = useRef(0);
   useEffect(() => {
+    setMenuOpen(false);
+  }, [view.name]);
+  useEffect(() => {
     if (!menuOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
-    const onResize = () => {
-      if (window.innerWidth >= 1160) setMenuOpen(false);
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onResize);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onResize);
     };
   }, [menuOpen]);
 
@@ -220,7 +228,7 @@ export default function TopNav({
               }}
             >
               <span
-                className="font-mono-tech hidden sm:flex"
+                className="font-mono-tech hidden md:flex"
                 style={{
                   height: 30,
                   padding: "0 8px",
@@ -275,9 +283,9 @@ export default function TopNav({
               minWidth: 0,
             }}
           >
-            {canEdit && (
+            {isLoggedIn && (
               <span
-                className="font-mono-tech hidden md:inline-flex"
+                className="font-mono-tech hidden lg:inline-flex"
                 style={{
                   padding: "5px 9px",
                   fontSize: 10,
@@ -339,10 +347,10 @@ export default function TopNav({
           if (e.target === e.currentTarget) setMenuOpen(false);
         }}
         onTouchStart={(e) => {
-          touchY.current = e.touches[0].clientY;
+          touchY.current = e.touches[0].clientX;
         }}
         onTouchEnd={(e) => {
-          if (e.changedTouches[0].clientY - touchY.current > 90) setMenuOpen(false);
+          if (touchY.current - e.changedTouches[0].clientX > 80) setMenuOpen(false);
         }}
       >
         <div
@@ -358,11 +366,17 @@ export default function TopNav({
         >
           <div
             style={{
+              position: "sticky",
+              top: 0,
+              zIndex: 2,
+              background: INK,
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               borderBottom: `1px solid ${LINE}`,
+              paddingTop: 4,
               paddingBottom: 12,
+              marginBottom: 12,
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -399,9 +413,7 @@ export default function TopNav({
             </button>
           </div>
 
-          <div style={{ flex: 1 }} />
-
-          {canEdit && (
+          {isLoggedIn && (
             <div
               className="font-mono-tech"
               style={{
@@ -415,9 +427,15 @@ export default function TopNav({
             >
               ROL:{" "}
               <strong>
-                {isAdmin ? "ADMINISTRADOR" : isLigaOrganizer ? "ORGANIZADOR" : "PLANILLERO"}
+                {isQr
+                  ? QR_SCOPES[qrSession?.qrScope]?.shortLabel || "ACCESO QR"
+                  : isAdmin
+                    ? "ADMINISTRADOR"
+                    : isLigaOrganizer
+                      ? "ORGANIZADOR"
+                      : "PLANILLERO"}
               </strong>{" "}
-              ({userEmail})
+              {!isQr && userEmail ? `(${userEmail})` : ""}
             </div>
           )}
 
@@ -507,7 +525,10 @@ export default function TopNav({
           {onToggleTheme && (
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={() => {
+                onToggleTheme();
+                setMenuOpen(false);
+              }}
               className="font-mono-tech"
               style={{
                 display: "flex",
@@ -570,17 +591,17 @@ export default function TopNav({
               gap: 10,
               minHeight: 50,
               marginTop: 16,
-              border: `1px solid ${canEdit ? ACCENT_LINE : LINE}`,
+              border: `1px solid ${isLoggedIn ? ACCENT_LINE : LINE}`,
               background: SURFACE,
-              color: canEdit ? ACCENT_TEXT : TEXT,
+              color: isLoggedIn ? ACCENT_TEXT : TEXT,
               fontSize: 13,
               fontWeight: 700,
               textTransform: "uppercase",
               cursor: "pointer",
             }}
           >
-            {canEdit ? <LogOut size={16} /> : <LogIn size={16} />}
-            <span>{canEdit ? "CERRAR SESIÓN" : "INGRESO ORGANIZADORES"}</span>
+            {isLoggedIn ? <LogOut size={16} /> : <LogIn size={16} />}
+            <span>{isLoggedIn ? "CERRAR SESIÓN" : "INGRESO ORGANIZADORES"}</span>
           </button>
         </div>
       </div>
