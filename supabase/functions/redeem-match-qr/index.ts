@@ -12,7 +12,11 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
   });
 
 async function sha256Hex(raw: string): Promise<string> {
@@ -34,7 +38,7 @@ Deno.serve(async (req) => {
   try {
     const payload = await req.json().catch(() => ({}));
     const rawToken = String(payload?.token ?? "").trim();
-    if (rawToken.length < 16 || rawToken.length > 128) {
+    if (!/^[0-9a-f]{16,128}$/i.test(rawToken)) {
       return json({ error: "Token QR inválido." }, 400);
     }
 

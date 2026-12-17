@@ -1,0 +1,12 @@
+#!/bin/sh
+# Protege la rama principal (main) contra pushes directos desde local.
+# Para integrar cambios a main, usá una rama de feature y abrí un PR en GitHub.
+
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "BLOQUEADO: no se permite push directo a 'main'. Trabajá en una rama y abrí un PR."
+    exit 1
+  fi
+done
+
+exit 0

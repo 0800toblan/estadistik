@@ -7,6 +7,11 @@ cd "$(dirname "$0")"
 
 echo "=== Estadistik: verificación ==="
 
+# 0) Hooks de Git: protege main contra pushes directos cuando el repo tiene .git
+if [ -d .git ] && [ -d .githooks ]; then
+  git config core.hooksPath .githooks || true
+fi
+
 # 1) Skills: viven en .agents/skills/ (OpenCode, Antigravity, Codex, etc. las leen ahí).
 #    Claude Code solo lee .claude/skills/: esa carpeta es un enlace local a .agents/skills/
 #    (junction en Windows, symlink en Mac/Linux). No se versiona: ver .gitignore.
