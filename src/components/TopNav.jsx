@@ -140,21 +140,19 @@ export default function TopNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const touchY = useRef(0);
   useEffect(() => {
+    setMenuOpen(false);
+  }, [view.name]);
+  useEffect(() => {
     if (!menuOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e) => {
       if (e.key === "Escape") setMenuOpen(false);
     };
-    const onResize = () => {
-      if (window.innerWidth >= 1160) setMenuOpen(false);
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("resize", onResize);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onResize);
     };
   }, [menuOpen]);
 
@@ -368,11 +366,17 @@ export default function TopNav({
         >
           <div
             style={{
+              position: "sticky",
+              top: 0,
+              zIndex: 2,
+              background: INK,
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               borderBottom: `1px solid ${LINE}`,
+              paddingTop: 4,
               paddingBottom: 12,
+              marginBottom: 12,
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -408,8 +412,6 @@ export default function TopNav({
               <X size={26} />
             </button>
           </div>
-
-          <div style={{ flex: 1 }} />
 
           {isLoggedIn && (
             <div
@@ -523,7 +525,10 @@ export default function TopNav({
           {onToggleTheme && (
             <button
               type="button"
-              onClick={onToggleTheme}
+              onClick={() => {
+                onToggleTheme();
+                setMenuOpen(false);
+              }}
               className="font-mono-tech"
               style={{
                 display: "flex",

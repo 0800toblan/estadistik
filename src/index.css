@@ -274,6 +274,11 @@ body {
   inset: 0;
   z-index: 60;
   overscroll-behavior: contain;
+  pointer-events: none;
+}
+
+.menu-sheet.open {
+  pointer-events: auto;
 }
 
 @media (max-width: 767px) {
