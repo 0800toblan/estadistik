@@ -22,13 +22,28 @@ function getLanIpv4() {
   return preferred ? preferred.address : "";
 }
 
+function lanOriginPlugin(port) {
+  return {
+    name: "estadistik-lan-origin",
+    configureServer(server) {
+      server.middlewares.use("/__lan-origin", (_req, res) => {
+        const ip = getLanIpv4();
+        const origin = ip ? `http://${ip}:${port}` : "";
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify({ origin }));
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => {
   const port = 5174;
   const lanIp = command === "serve" ? getLanIpv4() : "";
   const devLanOrigin = lanIp ? `http://${lanIp}:${port}` : "";
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), lanOriginPlugin(port)],
     define: {
       "import.meta.env.VITE_DEV_LAN_ORIGIN": JSON.stringify(devLanOrigin),
     },

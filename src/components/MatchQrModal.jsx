@@ -93,32 +93,36 @@ export default function MatchQrModal({
   const [copiedScope, setCopiedScope] = useState("");
   const runningOnLocalhost =
     typeof window !== "undefined" && isLocalhostOrigin(window.location.origin);
+  const [detectedLanOrigin, setDetectedLanOrigin] = useState(
+    import.meta.env.VITE_DEV_LAN_ORIGIN || "",
+  );
   const [baseOrigin, setBaseOrigin] = useState(() => {
     if (typeof window === "undefined") return "";
-    let saved = "";
-    try {
-      saved = window.localStorage?.getItem("estadistik_qr_lan_origin") || "";
-    } catch {
-      saved = "";
-    }
     return resolveQrBaseOrigin(
       window.location.origin,
       import.meta.env.VITE_DEV_LAN_ORIGIN || "",
-      saved,
+      "",
     );
   });
 
+  useEffect(() => {
+    if (!open || !runningOnLocalhost) return;
+    let cancelled = false;
+    fetch("/__lan-origin", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.origin) return;
+        setDetectedLanOrigin(data.origin);
+        setBaseOrigin(data.origin);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, runningOnLocalhost]);
+
   const handleBaseOriginChange = (val) => {
     setBaseOrigin(val);
-    try {
-      if (val.trim()) {
-        window.localStorage?.setItem("estadistik_qr_lan_origin", val.trim());
-      } else {
-        window.localStorage?.removeItem("estadistik_qr_lan_origin");
-      }
-    } catch {
-      // Ignorar si localStorage no está disponible
-    }
   };
 
   const loadActiveTokens = useCallback(async () => {
@@ -351,23 +355,44 @@ export default function MatchQrModal({
             >
               IP / URL PARA ESCANEAR EN EL MISMO WI-FI
             </label>
-            <input
-              id="qr-lan-origin"
-              type="url"
-              value={baseOrigin}
-              onChange={(e) => handleBaseOriginChange(e.target.value)}
-              placeholder="http://192.168.1.X:5174"
-              className="font-mono-tech"
-              style={{
-                width: "100%",
-                minHeight: 44,
-                padding: "8px 10px",
-                background: INK,
-                color: TEXT,
-                border: `1px solid ${LINE}`,
-                fontSize: 16,
-              }}
-            />
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <input
+                id="qr-lan-origin"
+                type="url"
+                value={baseOrigin}
+                onChange={(e) => handleBaseOriginChange(e.target.value)}
+                placeholder="http://192.168.1.X:5174"
+                className="font-mono-tech"
+                style={{
+                  flex: "1 1 220px",
+                  minHeight: 44,
+                  padding: "8px 10px",
+                  background: INK,
+                  color: TEXT,
+                  border: `1px solid ${LINE}`,
+                  fontSize: 16,
+                }}
+              />
+              {detectedLanOrigin && baseOrigin !== detectedLanOrigin && (
+                <button
+                  type="button"
+                  onClick={() => setBaseOrigin(detectedLanOrigin)}
+                  className="font-mono-tech"
+                  style={{
+                    minHeight: 44,
+                    padding: "0 12px",
+                    background: ELEVATED,
+                    color: ACCENT_TEXT,
+                    border: `1px solid ${ACCENT_LINE}`,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  USAR IP ACTUAL
+                </button>
+              )}
+            </div>
           </div>
         )}
 
