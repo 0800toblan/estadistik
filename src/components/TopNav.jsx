@@ -228,7 +228,7 @@ export default function TopNav({
               }}
             >
               <span
-                className="font-mono-tech hidden sm:flex"
+                className="font-mono-tech hidden md:flex"
                 style={{
                   height: 30,
                   padding: "0 8px",
@@ -285,7 +285,7 @@ export default function TopNav({
           >
             {isLoggedIn && (
               <span
-                className="font-mono-tech hidden md:inline-flex"
+                className="font-mono-tech hidden lg:inline-flex"
                 style={{
                   padding: "5px 9px",
                   fontSize: 10,
@@ -347,10 +347,10 @@ export default function TopNav({
           if (e.target === e.currentTarget) setMenuOpen(false);
         }}
         onTouchStart={(e) => {
-          touchY.current = e.touches[0].clientY;
+          touchY.current = e.touches[0].clientX;
         }}
         onTouchEnd={(e) => {
-          if (e.changedTouches[0].clientY - touchY.current > 90) setMenuOpen(false);
+          if (touchY.current - e.changedTouches[0].clientX > 80) setMenuOpen(false);
         }}
       >
         <div
