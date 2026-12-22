@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
-import { ExternalLink, Heart, X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
+import MateIcon from "./MateIcon";
 import {
   FLUOR,
   GOLD,
@@ -189,8 +190,8 @@ export default function DonationSplashModal({ open, source = "general", onClose,
             boxSizing: "border-box",
           }}
         >
-          <Heart size={16} />
-          <span>APOYAR EN MONEDITA 🧉</span>
+          <MateIcon size={18} />
+          <span>APOYAR EN MONEDITA</span>
           <ExternalLink size={14} aria-hidden="true" />
         </a>
 

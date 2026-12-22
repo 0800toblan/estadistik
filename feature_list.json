@@ -387,10 +387,10 @@
     {
       "id": "feat-049",
       "name": "Botón de donaciones Monedita y splash post-descarga",
-      "description": "Integración del enlace https://monedita.ar/estadistik en TopNav (desktop + menú hamburguesa) y footer de HomeView, más modal dialog nativo (<dialog closedby=\"any\"> con fallback Safari) que aparece tras descargar flyers PNG o estadísticas CSV con opción 'No mostrar hoy' (24 h en localStorage).",
+      "description": "Integración del enlace https://monedita.ar/estadistik en menú hamburguesa de TopNav y footer de HomeView (con ícono geométrico MateIcon y asset public/mate-icon.svg), más modal dialog nativo (<dialog closedby=\"any\"> con fallback Safari) tras descargar flyers PNG o estadísticas CSV con opción 'No mostrar hoy' (24 h en localStorage).",
       "dependencies": ["feat-048"],
       "status": "done",
-      "evidence": "Rama feature/monedita-donaciones. format:check OK, lint 0 errores (15 warnings preexistentes), test 28 archivos / 169 tests OK (incluye 6 nuevos en donation.test.js) y build OK. Verificación visual automática omitida por Chrome remote debugging deshabilitado (pendiente chequeo manual en http://localhost:5174)."
+      "evidence": "Rama feature/monedita-donaciones. format:check OK, lint 0 errores (15 warnings preexistentes), test 28 archivos / 169 tests OK (incluye 6 nuevos en donation.test.js) y build OK. Botón removido de la barra superior del TopNav; ícono geométrico MateIcon + public/mate-icon.svg aplicados."
     }
   ]
 }

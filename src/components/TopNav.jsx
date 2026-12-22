@@ -20,8 +20,8 @@ import {
   Moon,
   Sparkles,
   PenTool,
-  Heart,
 } from "lucide-react";
+import MateIcon from "./MateIcon";
 import {
   INK,
   SURFACE,
@@ -309,31 +309,6 @@ export default function TopNav({
                 {rolEtiqueta}
               </span>
             )}
-            <a
-              href={DONATION_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Apoyar a Estadistik en Monedita"
-              title="Apoyar a Estadistik en Monedita"
-              className="font-mono-tech hidden items-center gap-1.5 sm:inline-flex"
-              style={{
-                minHeight: 38,
-                padding: "0 11px",
-                border: `1px solid ${GOLD_LINE}`,
-                background: GOLD_SOFT,
-                color: GOLD,
-                fontSize: 11,
-                fontWeight: 800,
-                textDecoration: "none",
-                flexShrink: 0,
-              }}
-            >
-              <Heart size={14} />
-              <span>APOYAR</span>
-              <span className="hidden md:inline" aria-hidden="true">
-                🧉
-              </span>
-            </a>
             {onToggleTheme && (
               <button
                 type="button"
@@ -579,8 +554,8 @@ export default function TopNav({
               textDecoration: "none",
             }}
           >
-            <Heart size={16} />
-            <span>APOYAR EN MONEDITA 🧉</span>
+            <MateIcon size={18} />
+            <span>APOYAR EN MONEDITA</span>
           </a>
 
           {onToggleTheme && (

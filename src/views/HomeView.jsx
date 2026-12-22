@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
-import { ChevronRight, FileText, Heart, Sparkles, Terminal } from "lucide-react";
+import { ChevronRight, FileText, Sparkles, Terminal } from "lucide-react";
+import MateIcon from "../components/MateIcon";
 import { supabase } from "../lib/supabase";
 import {
   COLOR_A,
@@ -794,8 +795,8 @@ export default function HomeView({
               textDecoration: "none",
             }}
           >
-            <Heart size={13} />
-            <span>APOYAR 🧉</span>
+            <MateIcon size={15} />
+            <span>APOYAR</span>
           </a>
           {onOpenPrivacy && (
             <button
