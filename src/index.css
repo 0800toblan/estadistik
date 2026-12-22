@@ -841,3 +841,34 @@ body {
 .tops-marquee-viewport:focus-within .tops-marquee-track {
   animation-play-state: paused;
 }
+
+/* ---- Modal nativo de apoyo vía Monedita ---- */
+dialog.donation-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(440px, calc(100vw - 24px));
+  max-width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border: 1px solid var(--gold-line);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  box-sizing: border-box;
+}
+
+dialog.donation-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.donation-dialog::backdrop {
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

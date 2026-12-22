@@ -4,7 +4,9 @@ import { esFilaSucia, patchFila, upsertFila } from "./lib/realtimeMerge";
 import TournamentView from "./components/TournamentView";
 import TopNav from "./components/TopNav";
 import PrivacyNotice from "./components/PrivacyNotice";
+import DonationSplashModal from "./components/DonationSplashModal";
 import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
+import { canShowDonationSplash, snoozeDonationSplash } from "./lib/donation";
 import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import { partidosDeCuartos } from "./lib/copa";
 import { resumenCambios } from "./lib/saveRecovery";
@@ -84,6 +86,7 @@ export default function App({
     () => !hasAcceptedPrivacy(PRIVACY_NOTICE_VERSION),
   );
   const [privacyReviewOpen, setPrivacyReviewOpen] = useState(false);
+  const [donationSplash, setDonationSplash] = useState(null);
   const [qrAuthState, setQrAuthState] = useState(() => {
     const hasQr =
       typeof window !== "undefined" &&
@@ -173,6 +176,7 @@ export default function App({
   const realtimeOpsDuringFlushRef = useRef([]);
   const timerRef = useRef(null);
   const savedTimerRef = useRef(null);
+  const donationTimerRef = useRef(null);
   const savingRef = useRef(false);
   const syncedRef = useRef(null);
   const mountedRef = useRef(true);
@@ -184,7 +188,18 @@ export default function App({
       mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      if (donationTimerRef.current) clearTimeout(donationTimerRef.current);
     };
+  }, []);
+
+  const triggerDonationSplash = useCallback((source) => {
+    if (!canShowDonationSplash()) return;
+    if (donationTimerRef.current) clearTimeout(donationTimerRef.current);
+    donationTimerRef.current = setTimeout(() => {
+      if (mountedRef.current && canShowDonationSplash()) {
+        setDonationSplash(source);
+      }
+    }, 450);
   }, []);
 
   useEffect(() => {
@@ -805,6 +820,7 @@ export default function App({
     userId,
     qrSession,
     onOpenPrivacy: openPrivacy,
+    onTriggerDonation: triggerDonationSplash,
   };
 
   const tvMatchId = new URLSearchParams(window.location.search).get("tv");
@@ -1040,6 +1056,15 @@ export default function App({
         </div>
       )}
       <PrivacyNotice open={privacyReviewOpen} mode="review" onClose={closePrivacy} />
+      <DonationSplashModal
+        open={Boolean(donationSplash)}
+        source={donationSplash || "general"}
+        onClose={() => setDonationSplash(null)}
+        onSnooze={() => {
+          snoozeDonationSplash();
+          setDonationSplash(null);
+        }}
+      />
     </div>
   );
 }

@@ -383,6 +383,14 @@
       "dependencies": ["feat-047"],
       "status": "done",
       "evidence": "Rama feat/firmas-organizador. Migraciones 0026_qr_team_signatures.sql, 0027_estado_en_revision.sql y 0028_confirm_team_qr_signatures.sql aplicadas en Supabase; format:check, lint (0 errores), test (27 archivos / 163 tests) y build OK."
+    },
+    {
+      "id": "feat-049",
+      "name": "Botón de donaciones Monedita y splash post-descarga",
+      "description": "Integración del enlace https://monedita.ar/estadistik en TopNav (desktop + menú hamburguesa) y footer de HomeView, más modal dialog nativo (<dialog closedby=\"any\"> con fallback Safari) que aparece tras descargar flyers PNG o estadísticas CSV con opción 'No mostrar hoy' (24 h en localStorage).",
+      "dependencies": ["feat-048"],
+      "status": "done",
+      "evidence": "Rama feature/monedita-donaciones. format:check OK, lint 0 errores (15 warnings preexistentes), test 28 archivos / 169 tests OK (incluye 6 nuevos en donation.test.js) y build OK. Verificación visual automática omitida por Chrome remote debugging deshabilitado (pendiente chequeo manual en http://localhost:5174)."
     }
   ]
 }

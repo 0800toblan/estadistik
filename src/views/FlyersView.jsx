@@ -71,6 +71,7 @@ function MatchCruceCard({
   puedeCompartir,
   setToast,
   registerCanvas,
+  onTriggerDonation,
 }) {
   const canvasRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -149,6 +150,7 @@ function MatchCruceCard({
       });
       await descargarFlyerPNG(canvasRef.current, archivo);
       setToast?.(`Flyer cruce ${matchCruce.numeroPartido} descargado.`);
+      onTriggerDonation?.("flyer");
     } catch (e) {
       setToast?.(e?.message || "No se pudo descargar el flyer.");
     } finally {
@@ -174,6 +176,7 @@ function MatchCruceCard({
       if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
         await descargarFlyerPNG(canvasRef.current, archivo);
         setToast?.("Tu navegador no admite compartir imágenes: se descargó el PNG.");
+        onTriggerDonation?.("flyer");
       } else {
         await navigator.share({
           title: `${matchCruce.equipoA} vs ${matchCruce.equipoB}`,
@@ -254,6 +257,7 @@ export default function FlyersView({
   ligaId,
   liga,
   initialPreset = "tops",
+  onTriggerDonation,
 }) {
   const presetValido = FLYER_TEMPLATES[initialPreset] ? initialPreset : "tops";
 
@@ -483,6 +487,7 @@ export default function FlyersView({
       });
       await descargarFlyerPNG(canvasRef.current, archivo);
       setToast?.(`Flyer PNG descargado (${formatoInfo.width}×${formatoInfo.height}).`);
+      onTriggerDonation?.("flyer");
     } catch (e) {
       setToast?.(e?.message || "No se pudo exportar el flyer.");
     } finally {
@@ -511,6 +516,7 @@ export default function FlyersView({
         count += 1;
       }
       setToast?.(`${count} flyer(s) de cruce descargado(s).`);
+      if (count > 0) onTriggerDonation?.("flyer");
     } catch (e) {
       setToast?.(e?.message || "No se pudieron descargar todos los cruces.");
     } finally {
@@ -535,6 +541,7 @@ export default function FlyersView({
       if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) {
         await descargarFlyerPNG(canvasRef.current, archivo);
         setToast?.("Tu navegador no admite compartir imágenes: se descargó el PNG.");
+        onTriggerDonation?.("flyer");
       } else {
         await navigator.share({
           title: textos.titulo,
@@ -1202,6 +1209,7 @@ export default function FlyersView({
                     puedeCompartir={puedeCompartir}
                     setToast={setToast}
                     registerCanvas={registerCruceCanvas}
+                    onTriggerDonation={onTriggerDonation}
                   />
                 ))}
               </div>

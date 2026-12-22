@@ -37,6 +37,7 @@ export default function StatsView({
   readStat,
   efectividad,
   canEdit = false,
+  onTriggerDonation,
 }) {
   const [teamFilter, setTeamFilter] = useState("todos");
   const [playerFilter, setPlayerFilter] = useState("todos");
@@ -157,6 +158,7 @@ export default function StatsView({
     );
     descargarCSV("korfball-estadisticas-acumuladas.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
+    onTriggerDonation?.("stats");
   };
 
   const exportarPartidoPorPartido = () => {
@@ -222,6 +224,7 @@ export default function StatsView({
     }
     descargarCSV("korfball-partido-por-partido.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
+    onTriggerDonation?.("stats");
   };
 
   return (

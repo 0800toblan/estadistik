@@ -6,11 +6,13 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-22
-**Tarea activa:** `feat-048` lista en `feat/firmas-organizador` (PR #81 mergeado en `main`)
-**Rama:** `feat/firmas-organizador`
+**Tarea activa:** `feat-049` implementada en `feature/monedita-donaciones` (PR #82 ya mergeado en `main`)
+**Rama:** `feature/monedita-donaciones`
 
 ### Hecho (What's Done)
 
+- **Botón y splash Monedita (`feat-049`):** enlace `https://monedita.ar/estadistik` en `TopNav.jsx` (header desktop + drawer hamburguesa) y footer de `HomeView.jsx`; helper puro `src/lib/donation.js` + `donation.test.js` (6 tests); `DonationSplashModal.jsx` con `<dialog>` nativo (`closedby="any"` + fallback Safari, `overscroll-behavior: contain`, `no-print`) disparado tras descargar flyers PNG (`FlyersView.jsx`) o CSV (`StatsView.jsx`).
+- **Pendiente de aprobación:** disparo automático luego de 10 interacciones (propuesto, no implementado todavía).
 - PR #80 (`feat-047`: acceso QR y vistas adaptativas 1/2/3 logins) y PR #81 (`chore/security-hardening-main`: hook `pre-push`, headers HTTP, hardening QR, `0024` y `0025`) mergeados en `main`.
 - Vista `Firmas` (`SignaturesView.jsx`) exclusiva para organizador/admin con auto-login hacia `korfball-planillas`, botones compactos en tarjetas, filtro Jornada/Fecha y orden `ASC`/`DESC`.
 - QRs de firmas por equipo (`0026_qr_team_signatures.sql`, `TeamSignatureQrModal.jsx`) con baja manual y automática al confirmar (`0028_confirm_team_qr_signatures.sql`) sincronizada por Realtime.
