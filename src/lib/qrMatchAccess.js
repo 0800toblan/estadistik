@@ -31,6 +31,18 @@ export const QR_SCOPES = {
     badge: "QR RELOJ",
     description: "Controla reloj, períodos, minutos y rotación.",
   },
+  firmas_local: {
+    scope: "firmas_local",
+    shortLabel: "FIRMAS LOCAL",
+    badge: "QR FIRMAS LOCAL",
+    description: "Permite al equipo Local hacer firmar a sus jugadores.",
+  },
+  firmas_visitante: {
+    scope: "firmas_visitante",
+    shortLabel: "FIRMAS VISITANTE",
+    badge: "QR FIRMAS VISITANTE",
+    description: "Permite al equipo Visitante hacer firmar a sus jugadores.",
+  },
 };
 
 export const QR_LOGIN_MODES = [
@@ -191,6 +203,32 @@ export async function sha256Hex(raw) {
 export function buildQrMatchUrl(origin, _matchId, token) {
   const base = String(origin || "").replace(/\/+$/, "");
   return `${base}/?qr=${encodeURIComponent(token)}`;
+}
+
+export function buildPlanillasQrUrl(matchId, token, lanOrigin = "", planillasBaseUrl = "") {
+  let base = String(planillasBaseUrl || "")
+    .trim()
+    .replace(/\/+$/, "");
+  if (!base) {
+    const cleanLan = String(lanOrigin || "")
+      .trim()
+      .replace(/\/+$/, "");
+    if (cleanLan) {
+      try {
+        const u = new URL(cleanLan);
+        base = `${u.protocol}//${u.hostname}:5175`;
+      } catch {
+        base = "";
+      }
+    }
+  }
+  if (!base) {
+    const host = typeof window !== "undefined" ? window.location?.hostname : "";
+    const port = typeof window !== "undefined" ? window.location?.port : "";
+    const isLocal = host === "localhost" || host === "127.0.0.1" || port === "5174";
+    base = isLocal ? `http://${host || "localhost"}:5175` : "https://korfball-planillas.vercel.app";
+  }
+  return `${base}?match=${encodeURIComponent(matchId)}&qr=${encodeURIComponent(token)}`;
 }
 
 export function isLocalhostOrigin(origin) {

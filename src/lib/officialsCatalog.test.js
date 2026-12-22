@@ -82,6 +82,15 @@ describe("officialsCatalog", () => {
     expect(buildPlanillasAppUrl("", "https://planillas.ejemplo.com/")).toBe(
       "https://planillas.ejemplo.com",
     );
+    expect(buildPlanillasAppUrl("m-123", "https://planillas.ejemplo.com/", "tok_abc")).toBe(
+      "https://planillas.ejemplo.com?match=m-123#sso_token=tok_abc",
+    );
+    expect(
+      buildPlanillasAppUrl("m-123", "https://planillas.ejemplo.com/", {
+        access_token: "at_1",
+        refresh_token: "rt_2",
+      }),
+    ).toBe("https://planillas.ejemplo.com?match=m-123#est_at=at_1&est_rt=rt_2");
   });
 
   it("apunta a :5175 en localhost y a producción fuera de localhost si no hay baseUrl", () => {

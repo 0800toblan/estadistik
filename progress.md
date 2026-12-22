@@ -5,11 +5,17 @@ El backlog completo está en `feature_list.json`.
 
 ## Estado actual (Current State)
 
-**Última actualización (Last Updated):** 2026-12-16
-**Tarea activa:** `feat-047` lista en `feature/qr-roles-planilla` (pendiente aplicar migración `0023` y desplegar Edge Function `redeem-match-qr`)
-**Rama:** `feature/qr-roles-planilla`
+**Última actualización (Last Updated):** 2026-12-22
+**Tarea activa:** `feat-048` lista en `feat/firmas-organizador` (PR #81 mergeado en `main`)
+**Rama:** `feat/firmas-organizador`
 
 ### Hecho (What's Done)
+
+- PR #80 (`feat-047`: acceso QR y vistas adaptativas 1/2/3 logins) y PR #81 (`chore/security-hardening-main`: hook `pre-push`, headers HTTP, hardening QR, `0024` y `0025`) mergeados en `main`.
+- Vista `Firmas` (`SignaturesView.jsx`) exclusiva para organizador/admin con auto-login hacia `korfball-planillas`, botones compactos en tarjetas, filtro Jornada/Fecha y orden `ASC`/`DESC`.
+- QRs de firmas por equipo (`0026_qr_team_signatures.sql`, `TeamSignatureQrModal.jsx`) con baja manual y automática al confirmar (`0028_confirm_team_qr_signatures.sql`) sincronizada por Realtime.
+- Modo **En Revisión** (`0027_estado_en_revision.sql`, `RevisionMatchPanel.jsx`) al reabrir partidos finalizados con lista ordenada Varón/Mujer y registro separado `revision_cambios` sin ensuciar incidencias; fix de `periodo_estado` en `reabrir()`.
+- Estándar de PRs documentado en `.github/PULL_REQUEST_TEMPLATE.md` y `AGENTS.md`; `README.md` actualizado sin datos sensibles.
 
 - CI en `main` (PRs #10, #11, #13): Prettier, ESLint, Vitest (32 tests), auditoría de dependencias, Gitleaks y
   deploy a Vercel desde GitHub Actions.

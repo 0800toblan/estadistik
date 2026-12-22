@@ -48,8 +48,9 @@ export function MatchCard({ db, match, featured = false, onClick, onEdit, onDele
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
   const pendiente = match.estado === "pendiente";
+  const enRevision = match.estado === "en_revision";
   const finalized = match.estado === "finalizado";
-  const enVivo = !pendiente && !finalized;
+  const enVivo = match.estado === "en_curso";
   const relLabel = !finalized ? etiquetaFechaRelativa(match.fecha) : null;
 
   const ganoA = finalized && scoreA > scoreB;
@@ -138,13 +139,19 @@ export function MatchCard({ db, match, featured = false, onClick, onEdit, onDele
             fontSize: 10,
             fontWeight: 800,
             letterSpacing: "0.04em",
-            background: finalized ? INK : pendiente ? ORANGE_SOFT : FLUOR,
-            color: finalized ? MUTED : pendiente ? ORANGE : ON_FLUOR,
-            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : ACCENT_LINE}`,
+            background: finalized ? INK : pendiente || enRevision ? ORANGE_SOFT : FLUOR,
+            color: finalized ? MUTED : pendiente || enRevision ? ORANGE : ON_FLUOR,
+            border: `1px solid ${finalized ? LINE : pendiente || enRevision ? ORANGE : ACCENT_LINE}`,
           }}
         >
           {enVivo && <Radio size={11} />}
-          {finalized ? "FINALIZADO" : pendiente ? "POR INICIAR" : "EN VIVO"}
+          {finalized
+            ? "FINALIZADO"
+            : enRevision
+              ? "EN REVISIÓN"
+              : pendiente
+                ? "POR INICIAR"
+                : "EN VIVO"}
         </span>
       </header>
 
@@ -561,8 +568,9 @@ function CompactMatchRow({ db, match, onClick, onEdit, onDelete }) {
   const scoreA = matchScore(db, match.id, match.equipo_a_id);
   const scoreB = matchScore(db, match.id, match.equipo_b_id);
   const pendiente = match.estado === "pendiente";
+  const enRevision = match.estado === "en_revision";
   const finalized = match.estado === "finalizado";
-  const enVivo = !pendiente && !finalized;
+  const enVivo = match.estado === "en_curso";
 
   return (
     <div
@@ -675,12 +683,12 @@ function CompactMatchRow({ db, match, onClick, onEdit, onDelete }) {
             padding: "3px 8px",
             fontSize: 10,
             fontWeight: 800,
-            background: finalized ? INK : pendiente ? ORANGE_SOFT : FLUOR,
-            color: finalized ? MUTED : pendiente ? ORANGE : ON_FLUOR,
-            border: `1px solid ${finalized ? LINE : pendiente ? ORANGE : ACCENT_LINE}`,
+            background: finalized ? INK : pendiente || enRevision ? ORANGE_SOFT : FLUOR,
+            color: finalized ? MUTED : pendiente || enRevision ? ORANGE : ON_FLUOR,
+            border: `1px solid ${finalized ? LINE : pendiente || enRevision ? ORANGE : ACCENT_LINE}`,
           }}
         >
-          {finalized ? "FIN" : pendiente ? "PEND" : "VIVO"}
+          {finalized ? "FIN" : enRevision ? "REV" : pendiente ? "PEND" : "VIVO"}
         </span>
       </button>
 
@@ -764,7 +772,15 @@ export default function MatchesView({
     if (!gestionaLiga) return;
     commit((prev) => ({
       ...prev,
-      matches: prev.matches.map((m) => (m.id === matchId ? { ...m, estado: "en_curso" } : m)),
+      matches: prev.matches.map((m) =>
+        m.id === matchId
+          ? {
+              ...m,
+              estado: "en_revision",
+              periodo_estado: m.periodo_estado === "finalizado" ? "en_curso" : m.periodo_estado,
+            }
+          : m,
+      ),
     }));
   };
 

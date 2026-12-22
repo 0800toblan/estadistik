@@ -42,6 +42,7 @@ export const COLUMNS = {
     "timer_version",
     "timer_actualizado_por",
     "planillero_nombre",
+    "revision_cambios",
   ],
   stats: [
     "id",
@@ -68,6 +69,7 @@ const TABLES = Object.keys(COLUMNS); // orden: padres primero
 const DEFAULTS = {
   fase: "liga",
   cambios_a: 0,
+  revision_cambios: [],
   cambios_b: 0,
   reloj_segundos: 0,
   reloj_corriendo: false,

@@ -59,6 +59,7 @@ export function ordenarYAgruparPartidos(
   const counts = {
     todos: byTeam.length,
     en_curso: byTeam.filter((m) => m.estado === "en_curso").length,
+    en_revision: byTeam.filter((m) => m.estado === "en_revision").length,
     pendiente: byTeam.filter((m) => m.estado === "pendiente").length,
     finalizado: byTeam.filter((m) => m.estado === "finalizado").length,
   };
