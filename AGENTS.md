@@ -116,7 +116,8 @@ Antes de terminar:
 - Commits chicos con Conventional Commits en español:
   `feat: tabla de goleadoras`, `fix: guardar hora_inicio_real`, `refactor: extraer MatchView`.
 - PR hacia `main`, uno por tema y revisable en un rato (idealmente < 400 líneas de diff).
-- Descripción del PR: qué cambia, por qué, cómo probarlo, capturas si toca UI, y migraciones a aplicar.
+- Descripción del PR: seguir `.github/PULL_REQUEST_TEMPLATE.md` (`Qué cambia`, `Por qué`, `RLS, roles y migraciones`, `Cómo probarlo`, `Capturas` si toca UI y `Verificación`) y asignar los labels adecuados.
+- **Windows / PowerShell:** al crear o editar PRs y comentarios con `gh`, pasar el Markdown **siempre** con `--body-file <archivo.md>` en UTF-8 (nunca `--body "..."` inline en PowerShell, porque interpreta los backticks como caracteres de escape y corrompe o trunca el texto).
 - Antes de pedir revisión: `./init.sh` pasa, probado en celu (DevTools) y en escritorio, sin `console.log` sueltos.
 - CI (GitHub Actions): todo PR debe pasar `CI` (formato, lint, tests, build) y `Seguridad` (`npm audit` de
   producción y Gitleaks). No se mergea en rojo.

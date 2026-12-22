@@ -54,7 +54,13 @@ describe("ordenarYAgruparPartidos", () => {
     expect(res.gruposActivos.map(([f]) => f)).toEqual(["2026-03-15", "2026-03-22"]);
     expect(res.gruposActivos[0][1].map((m) => m.id)).toEqual(["m5", "m3"]);
     expect(res.gruposFinalizados.map(([f]) => f)).toEqual(["2026-03-08", "2026-03-01"]);
-    expect(res.counts).toEqual({ todos: 5, en_curso: 1, pendiente: 2, finalizado: 2 });
+    expect(res.counts).toEqual({
+      todos: 5,
+      en_curso: 1,
+      en_revision: 0,
+      pendiente: 2,
+      finalizado: 2,
+    });
   });
 
   it("filtra por estado y por equipo manteniendo contadores del equipo", () => {
@@ -63,7 +69,13 @@ describe("ordenarYAgruparPartidos", () => {
       teamId: "t1",
       todayIso: "2026-03-15",
     });
-    expect(res.counts).toEqual({ todos: 2, en_curso: 0, pendiente: 1, finalizado: 1 });
+    expect(res.counts).toEqual({
+      todos: 2,
+      en_curso: 0,
+      en_revision: 0,
+      pendiente: 1,
+      finalizado: 1,
+    });
     expect(res.gruposActivos.flatMap(([, list]) => list).map((m) => m.id)).toEqual(["m3"]);
     expect(res.gruposFinalizados).toEqual([]);
   });

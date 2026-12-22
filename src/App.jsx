@@ -19,6 +19,7 @@ import StandingsView from "./views/StandingsView";
 import TeamsView from "./views/TeamsView";
 import StatsView from "./views/StatsView";
 import FlyersView from "./views/FlyersView";
+import SignaturesView from "./views/SignaturesView";
 import FixtureGeneratorView from "./views/FixtureGeneratorView";
 import LeaguesView from "./views/LeaguesView";
 import UsersAdminView from "./views/UsersAdminView";
@@ -746,6 +747,9 @@ export default function App({
     isAdmin ||
     (canEdit &&
       Boolean(liga?.organizador_id ? liga.organizador_id === userId : userRol === "organizador"));
+  const canAccessSignatures = Boolean(
+    isAdmin || isLigaOrganizer || (canEdit && userRol === "organizador"),
+  );
 
   const handleGenerateCupMatches = (lockedSlots) => {
     if (!isLigaOrganizer || !liga) return;
@@ -829,6 +833,7 @@ export default function App({
         canEdit={canEdit}
         isAdmin={isAdmin}
         isLigaOrganizer={isLigaOrganizer}
+        canAccessSignatures={canAccessSignatures}
         qrSession={qrSession}
         userEmail={userEmail}
         onLogin={onLogin}
@@ -880,6 +885,17 @@ export default function App({
               onOpenLogin={onLogin}
               onOpenAdmin={() => setView({ name: "users" })}
             />
+          ))}
+        {view.name === "signatures" &&
+          (canAccessSignatures ? (
+            <SignaturesView
+              {...ctx}
+              matchesOf={matchesOf}
+              teamName={teamName}
+              matchScore={matchScore}
+            />
+          ) : (
+            <HomeView {...ctx} />
           ))}
         {view.name === "standings" && (
           <StandingsView {...ctx} teamsOf={teamsOf} matchesOf={matchesOf} matchScore={matchScore} />

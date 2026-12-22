@@ -161,7 +161,7 @@ export function sortOfficialSignatureRows(rows = []) {
  * En desarrollo local (`localhost` / `127.0.0.1`) apunta por defecto al puerto `5175`
  * si no se definió `VITE_PLANILLAS_URL`.
  */
-export function buildPlanillasAppUrl(matchId, baseUrl) {
+export function buildPlanillasAppUrl(matchId, baseUrl, ssoAuth = "") {
   const host = typeof window !== "undefined" ? window.location?.hostname : "";
   const port = typeof window !== "undefined" ? window.location?.port : "";
   const isLocal = host === "localhost" || host === "127.0.0.1" || port === "5174";
@@ -169,6 +169,46 @@ export function buildPlanillasAppUrl(matchId, baseUrl) {
     ? `http://${host || "localhost"}:5175`
     : "https://korfball-planillas.vercel.app";
   const base = (baseUrl || defaultBase).replace(/\/+$/, "");
-  if (!matchId) return base;
-  return `${base}?match=${encodeURIComponent(matchId)}`;
+  const query = matchId ? `?match=${encodeURIComponent(matchId)}` : "";
+  let hash = "";
+  if (ssoAuth && typeof ssoAuth === "object" && ssoAuth.access_token && ssoAuth.refresh_token) {
+    hash = `#est_at=${encodeURIComponent(ssoAuth.access_token)}&est_rt=${encodeURIComponent(ssoAuth.refresh_token)}`;
+  } else if (typeof ssoAuth === "string" && ssoAuth) {
+    hash = `#sso_token=${encodeURIComponent(ssoAuth)}`;
+  }
+  return `${base}${query}${hash}`;
+}
+
+/**
+ * Abre la app de firmas (`korfball-planillas`) transfiriendo al instante la sesión
+ * activa del organizador/admin en el hash de la URL (sin esperar Edge Functions).
+ */
+export async function openPlanillasWithSso({ matchId = "", supabase, baseUrl } = {}) {
+  const popup = typeof window !== "undefined" ? window.open("", "_blank") : null;
+
+  let sessionTokens = null;
+  let ssoError = "";
+  if (supabase?.auth?.getSession) {
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        ssoError = error.message || "No se pudo leer la sesión activa.";
+      } else if (data?.session?.access_token && data?.session?.refresh_token) {
+        sessionTokens = {
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        };
+      }
+    } catch (err) {
+      ssoError = err?.message || "No se pudo leer la sesión activa.";
+    }
+  }
+
+  const targetUrl = buildPlanillasAppUrl(matchId, baseUrl, sessionTokens);
+  if (popup && !popup.closed) {
+    popup.location.href = targetUrl;
+  } else if (typeof window !== "undefined") {
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  }
+  return { url: targetUrl, authenticated: Boolean(sessionTokens), error: ssoError };
 }

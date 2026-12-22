@@ -19,6 +19,7 @@ import {
   Sun,
   Moon,
   Sparkles,
+  PenTool,
 } from "lucide-react";
 import {
   INK,
@@ -46,6 +47,7 @@ export default function TopNav({
   canEdit,
   isAdmin,
   isLigaOrganizer,
+  canAccessSignatures = false,
   qrSession = null,
   userEmail,
   onLogin,
@@ -60,6 +62,7 @@ export default function TopNav({
     { name: "teams", label: "Equipos", icon: Users },
     { name: "stats", label: "Estadísticas", icon: BarChart3 },
     { name: "flyers", label: "Flyers", icon: Sparkles },
+    { name: "signatures", label: "Firmas", icon: PenTool },
     { name: "standings", label: "Posiciones", icon: Trophy },
     { name: "tournament", label: "Copa", icon: GitBranch },
     { name: "leagues", label: "Ligas", icon: Shield },
@@ -67,6 +70,7 @@ export default function TopNav({
   ];
   const visible = items.filter((it) => {
     if (it.name === "new" || it.name === "flyers") return canEdit;
+    if (it.name === "signatures") return Boolean(canAccessSignatures);
     if (it.name === "users") return isAdmin;
     return true;
   });
@@ -78,6 +82,7 @@ export default function TopNav({
     teams: "EQUIPOS",
     stats: "ESTADÍSTICAS",
     flyers: "FLYERS",
+    signatures: "FIRMAS",
     standings: "POSICIONES",
     leagues: "LIGAS",
     users: "USUARIOS",

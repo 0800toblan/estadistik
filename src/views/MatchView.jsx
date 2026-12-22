@@ -41,8 +41,13 @@ import { EmptyState, Modal } from "../components/CommonModals";
 import OfficialSignaturesModal from "../components/OfficialSignaturesModal";
 import MatchQrModal from "../components/MatchQrModal";
 import { QR_SCOPES, resolveMatchPermissions } from "../lib/qrMatchAccess";
-import { areOfficialSignaturesComplete, buildPlanillasAppUrl } from "../lib/officialsCatalog";
+import {
+  areOfficialSignaturesComplete,
+  buildPlanillasAppUrl,
+  openPlanillasWithSso,
+} from "../lib/officialsCatalog";
 import { EditMatchModal, DeleteMatchModal } from "../components/MatchModals";
+import RevisionMatchPanel, { RevisionChangesDrawer } from "../components/RevisionMatchPanel";
 import PreMatchSetupModal, { isPreMatchSetupComplete } from "../components/PreMatchSetupModal";
 import {
   SEXO,
@@ -149,6 +154,7 @@ export default function MatchView({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [incidenciasBottomOpen, setIncidenciasBottomOpen] = useState(false);
+  const [revisionChangesOpen, setRevisionChangesOpen] = useState(false);
   const [dorsalTarget, setDorsalTarget] = useState(null);
   const [tab, setTab] = useState(() => lockedTab || "a");
   const activeTab = lockedTab || tab;
@@ -190,8 +196,10 @@ export default function MatchView({
 
   const gestionaLiga = Boolean(isAdmin || isLigaOrganizer);
   const pendiente = match?.estado === "pendiente";
+  const enRevision = match?.estado === "en_revision";
   const finalized = match?.estado === "finalizado";
   const enCurso = match?.estado === "en_curso";
+  const revisionCambios = Array.isArray(match?.revision_cambios) ? match.revision_cambios : [];
 
   const planillerosLista = parsePlanilleros(match?.planillero_nombre || "");
   const preMatchCompleto = isPreMatchSetupComplete({
@@ -904,7 +912,7 @@ export default function MatchView({
     });
 
   const bump = (jugadorId, field, delta) => {
-    if (finalized || pendiente || timerEstado.etapa === "WARMUP") return;
+    if (finalized || pendiente || (!enRevision && timerEstado.etapa === "WARMUP")) return;
     const jugador = db.players.find((p) => p.id === jugadorId);
     if (!jugador) return;
 
@@ -948,7 +956,8 @@ export default function MatchView({
           ? actual.tiros - actual.puntos
           : Number(actual[field]) || 0;
 
-    if (delta > 0 || valorActual > 0) {
+    const willApply = delta > 0 || valorActual > 0;
+    if (!enRevision && willApply) {
       const { tipo, texto } = eventoStat(field, delta);
       registrarEvento({
         jugadorId: jugador.id,
@@ -957,6 +966,22 @@ export default function MatchView({
         detalle: `${verNombre(jugador.nombre)} — ${texto}`,
       });
     }
+    const statLabel = ACCIONES.find((a) => a.field === field)?.label || field;
+    const revisionEntry =
+      enRevision && willApply
+        ? {
+            id: uid(),
+            jugador_id: jugadorId,
+            equipo_id: jugador.equipo_id,
+            jugador_nombre: verNombre(jugador.nombre),
+            dorsal: dorsalDe(jugador),
+            field,
+            stat_label: statLabel,
+            delta,
+            creado_en: new Date().toISOString(),
+          }
+        : null;
+
     commit((prev) => {
       const stats = [...prev.stats];
       const idx = stats.findIndex((s) => s.partido_id === matchId && s.jugador_id === jugadorId);
@@ -981,7 +1006,23 @@ export default function MatchView({
 
       if (idx === -1) stats.push(base);
       else stats[idx] = base;
-      return { ...prev, stats };
+
+      if (!revisionEntry) return { ...prev, stats };
+      return {
+        ...prev,
+        stats,
+        matches: prev.matches.map((m) =>
+          m.id === matchId
+            ? {
+                ...m,
+                revision_cambios: [
+                  ...(Array.isArray(m.revision_cambios) ? m.revision_cambios : []),
+                  revisionEntry,
+                ],
+              }
+            : m,
+        ),
+      };
     });
   };
 
@@ -1183,13 +1224,16 @@ export default function MatchView({
     const segFinal = calcularSegundosActuales(match);
     const periodoFinal = Number(match.periodo) || 1;
     const segundoPeriodoFinal = Math.max(0, segFinal - (Number(match.periodo_base_segundos) || 0));
-    registrarEvento({
-      tipo: "FIN",
-      detalle: periodoFinal === 2 ? "Fin del 2do tiempo — final del partido" : "Final del partido",
-      segOverride: segFinal,
-      periodoOverride: periodoFinal,
-      segundoPeriodoOverride: segundoPeriodoFinal,
-    });
+    if (!enRevision) {
+      registrarEvento({
+        tipo: "FIN",
+        detalle:
+          periodoFinal === 2 ? "Fin del 2do tiempo — final del partido" : "Final del partido",
+        segOverride: segFinal,
+        periodoOverride: periodoFinal,
+        segundoPeriodoOverride: segundoPeriodoFinal,
+      });
+    }
 
     let remoteStats = null;
     try {
@@ -1274,8 +1318,8 @@ export default function MatchView({
             : Math.max(0, SEGUNDOS_POR_TIEMPO - jugadoEnPeriodo);
         return {
           ...m,
-          estado: "en_curso",
-          periodo_estado: m.periodo_estado === "finalizado" ? "pausado" : m.periodo_estado,
+          estado: "en_revision",
+          periodo_estado: m.periodo_estado === "finalizado" ? "en_curso" : m.periodo_estado,
           timer_etapa: m.timer_etapa === "FIN" ? etapaReabierta : m.timer_etapa,
           timer_restante_seg: m.timer_restante_seg === 0 ? restanteReabierto : m.timer_restante_seg,
         };
@@ -1534,24 +1578,36 @@ export default function MatchView({
                   fontSize: 11,
                   fontWeight: 700,
                   whiteSpace: "nowrap",
-                  background: finalized ? SURFACE : ACCENT_SOFT,
-                  color: finalized ? MUTED : ACCENT_TEXT,
-                  border: `1px solid ${finalized ? LINE : ACCENT_LINE}`,
+                  background: finalized ? SURFACE : enRevision ? GOLD_SOFT : ACCENT_SOFT,
+                  color: finalized ? MUTED : enRevision ? GOLD : ACCENT_TEXT,
+                  border: `1px solid ${finalized ? LINE : enRevision ? GOLD : ACCENT_LINE}`,
                 }}
               >
                 {finalized
                   ? "FINALIZADO"
-                  : pendiente
-                    ? "POR INICIAR"
-                    : primerTiempoFinalizado
-                      ? "ENTRETIEMPO"
-                      : "EN CURSO"}
+                  : enRevision
+                    ? "EN REVISIÓN"
+                    : pendiente
+                      ? "POR INICIAR"
+                      : primerTiempoFinalizado
+                        ? "ENTRETIEMPO"
+                        : "EN CURSO"}
               </span>
               {canEdit && (
                 <a
                   href={buildPlanillasAppUrl(matchId, import.meta.env.VITE_PLANILLAS_URL)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    if (isAdmin || isLigaOrganizer) {
+                      e.preventDefault();
+                      openPlanillasWithSso({
+                        matchId,
+                        supabase,
+                        baseUrl: import.meta.env.VITE_PLANILLAS_URL,
+                      });
+                    }
+                  }}
                   title="Abrir app de firmas digitales para este partido"
                   className="font-mono-tech"
                   style={{
@@ -2349,6 +2405,18 @@ export default function MatchView({
               {cargandoEventos ? "ACTUALIZANDO..." : "ACTUALIZAR"}
             </button>
           </div>
+          {(revisionCambios.length > 0 || enRevision) && (
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${LINE}` }}>
+              <RevisionChangesDrawer
+                cambios={revisionCambios}
+                open={revisionChangesOpen}
+                onToggle={() => setRevisionChangesOpen((v) => !v)}
+                teamAId={match.equipo_a_id}
+                teamAName={teamName(db, match.equipo_a_id)}
+                teamBName={teamName(db, match.equipo_b_id)}
+              />
+            </div>
+          )}
           {eventos.length === 0 ? (
             <div style={{ padding: 20 }}>
               <EmptyState
@@ -2522,6 +2590,22 @@ export default function MatchView({
             </div>
           )}
         </div>
+      ) : enRevision ? (
+        <RevisionMatchPanel
+          teamA={db.teams.find((t) => t.id === match.equipo_a_id)}
+          teamB={db.teams.find((t) => t.id === match.equipo_b_id)}
+          playersA={db.players.filter((p) => p.equipo_id === match.equipo_a_id)}
+          playersB={db.players.filter((p) => p.equipo_id === match.equipo_b_id)}
+          scoreA={scoreA}
+          scoreB={scoreB}
+          getStat={getStat}
+          getDorsal={dorsalDe}
+          noJuegaMap={noJuegaMap}
+          bump={bump}
+          canEdit={perms.canEditAny && gestionaLiga}
+          revisionCambios={revisionCambios}
+          onFinalize={finalize}
+        />
       ) : (
         <>
           {(onlineOperators.length > 0 || qrSession?.isQrSession) && (
@@ -2973,6 +3057,18 @@ export default function MatchView({
               )}
             </div>
           )}
+          {(revisionCambios.length > 0 || enRevision) && (
+            <div style={{ marginTop: 10 }}>
+              <RevisionChangesDrawer
+                cambios={revisionCambios}
+                open={revisionChangesOpen}
+                onToggle={() => setRevisionChangesOpen((v) => !v)}
+                teamAId={match.equipo_a_id}
+                teamAName={teamName(db, match.equipo_a_id)}
+                teamBName={teamName(db, match.equipo_b_id)}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -3195,6 +3291,16 @@ export default function MatchView({
                     href={buildPlanillasAppUrl(matchId, import.meta.env.VITE_PLANILLAS_URL)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (isAdmin || isLigaOrganizer) {
+                        e.preventDefault();
+                        openPlanillasWithSso({
+                          matchId,
+                          supabase,
+                          baseUrl: import.meta.env.VITE_PLANILLAS_URL,
+                        });
+                      }
+                    }}
                     className="font-mono-tech"
                     style={{
                       minHeight: 44,
