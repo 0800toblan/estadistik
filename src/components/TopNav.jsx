@@ -21,6 +21,7 @@ import {
   Sparkles,
   PenTool,
 } from "lucide-react";
+import MateIcon from "./MateIcon";
 import {
   INK,
   SURFACE,
@@ -31,6 +32,10 @@ import {
   ACCENT_TEXT,
   ACCENT_SOFT,
   ACCENT_LINE,
+  GOLD,
+  GOLD_SOFT,
+  GOLD_LINE,
+  DONATION_URL,
   MUTED,
   RED,
   TEXT,
@@ -526,6 +531,32 @@ export default function TopNav({
               );
             })}
           </nav>
+
+          <a
+            href={DONATION_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMenuOpen(false)}
+            className="font-mono-tech"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              minHeight: 50,
+              marginTop: 16,
+              border: `1px solid ${GOLD_LINE}`,
+              background: GOLD_SOFT,
+              color: GOLD,
+              fontSize: 13,
+              fontWeight: 800,
+              textTransform: "uppercase",
+              textDecoration: "none",
+            }}
+          >
+            <MateIcon size={18} />
+            <span>APOYAR EN MONEDITA</span>
+          </a>
 
           {onToggleTheme && (
             <button

@@ -37,6 +37,8 @@ export default function StatsView({
   readStat,
   efectividad,
   canEdit = false,
+  onTriggerDonation,
+  onTrackInteraction,
 }) {
   const [teamFilter, setTeamFilter] = useState("todos");
   const [playerFilter, setPlayerFilter] = useState("todos");
@@ -157,6 +159,7 @@ export default function StatsView({
     );
     descargarCSV("korfball-estadisticas-acumuladas.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
+    onTriggerDonation?.("stats");
   };
 
   const exportarPartidoPorPartido = () => {
@@ -222,6 +225,7 @@ export default function StatsView({
     }
     descargarCSV("korfball-partido-por-partido.csv", filas);
     setToast("Archivo descargado. Se abre directo en Excel.");
+    onTriggerDonation?.("stats");
   };
 
   return (
@@ -316,6 +320,7 @@ export default function StatsView({
           onChange={(e) => {
             setTeamFilter(e.target.value);
             setPlayerFilter("todos");
+            onTrackInteraction?.();
           }}
           style={selectStyle}
         >
@@ -328,7 +333,10 @@ export default function StatsView({
         </select>
         <select
           value={playerFilter}
-          onChange={(e) => setPlayerFilter(e.target.value)}
+          onChange={(e) => {
+            setPlayerFilter(e.target.value);
+            onTrackInteraction?.();
+          }}
           style={selectStyle}
         >
           <option value="todos">Todos los jugadores</option>
@@ -340,7 +348,10 @@ export default function StatsView({
         </select>
         <select
           value={seasonFilter}
-          onChange={(e) => setSeasonFilter(e.target.value)}
+          onChange={(e) => {
+            setSeasonFilter(e.target.value);
+            onTrackInteraction?.();
+          }}
           style={selectStyle}
         >
           <option value="todas">Todas las temporadas</option>

@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { ChevronRight, FileText, Sparkles, Terminal } from "lucide-react";
+import MateIcon from "../components/MateIcon";
 import { supabase } from "../lib/supabase";
 import {
   COLOR_A,
@@ -8,6 +9,10 @@ import {
   ON_FLUOR,
   ACCENT_TEXT,
   ACCENT_LINE,
+  GOLD,
+  GOLD_SOFT,
+  GOLD_LINE,
+  DONATION_URL,
   ELEVATED,
   FAINT,
   TEXT,
@@ -769,6 +774,30 @@ export default function HomeView({
             gap: 8,
           }}
         >
+          <a
+            href={DONATION_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Apoyar a Estadistik en Monedita"
+            title="Apoyar en Monedita"
+            className="font-mono-tech"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              minHeight: 44,
+              border: `1px solid ${GOLD_LINE}`,
+              background: GOLD_SOFT,
+              padding: "5px 12px",
+              fontSize: 11,
+              fontWeight: 800,
+              color: GOLD,
+              textDecoration: "none",
+            }}
+          >
+            <MateIcon size={15} />
+            <span>APOYAR</span>
+          </a>
           {onOpenPrivacy && (
             <button
               type="button"

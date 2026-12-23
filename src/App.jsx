@@ -4,7 +4,17 @@ import { esFilaSucia, patchFila, upsertFila } from "./lib/realtimeMerge";
 import TournamentView from "./components/TournamentView";
 import TopNav from "./components/TopNav";
 import PrivacyNotice from "./components/PrivacyNotice";
+import DonationSplashModal from "./components/DonationSplashModal";
 import { hasAcceptedPrivacy, savePrivacyConsent } from "./lib/consent";
+import {
+  canShowDonationSplash,
+  isSafeMomentToShowInteractionSplash,
+  isViewEligibleForInteraction,
+  markDonationCtaClicked,
+  markInteractionSplashShown,
+  recordDonationInteraction,
+  snoozeDonationSplash,
+} from "./lib/donation";
 import { PRIVACY_NOTICE_VERSION } from "./lib/privacy";
 import { partidosDeCuartos } from "./lib/copa";
 import { resumenCambios } from "./lib/saveRecovery";
@@ -84,6 +94,7 @@ export default function App({
     () => !hasAcceptedPrivacy(PRIVACY_NOTICE_VERSION),
   );
   const [privacyReviewOpen, setPrivacyReviewOpen] = useState(false);
+  const [donationSplash, setDonationSplash] = useState(null);
   const [qrAuthState, setQrAuthState] = useState(() => {
     const hasQr =
       typeof window !== "undefined" &&
@@ -103,6 +114,34 @@ export default function App({
   const viewRef = useRef(view);
   viewRef.current = view;
   const viewHistoryRef = useRef([]);
+  const interactionCtxRef = useRef({});
+  const donationTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  const registerDonationInteraction = useCallback(
+    (targetViewName, { allowPromptNow = false } = {}) => {
+      if (!isViewEligibleForInteraction(targetViewName, interactionCtxRef.current)) return;
+      const { reached } = recordDonationInteraction();
+      if (
+        reached &&
+        allowPromptNow &&
+        isSafeMomentToShowInteractionSplash(targetViewName, interactionCtxRef.current)
+      ) {
+        markInteractionSplashShown();
+        if (donationTimerRef.current) clearTimeout(donationTimerRef.current);
+        donationTimerRef.current = setTimeout(() => {
+          if (mountedRef.current && canShowDonationSplash()) {
+            setDonationSplash("interactions");
+          }
+        }, 350);
+      }
+    },
+    [],
+  );
+
+  const trackFilterInteraction = useCallback(() => {
+    registerDonationInteraction(viewRef.current?.name, { allowPromptNow: false });
+  }, [registerDonationInteraction]);
 
   const buildViewUrl = (target) => {
     const hash =
@@ -113,33 +152,41 @@ export default function App({
   };
 
   // Envolvemos setView para que cada cambio de vista registre una entrada en el historial
-  const setView = useCallback((nextViewOrUpdater) => {
-    const prev = viewRef.current;
-    const next =
-      typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
+  const setView = useCallback(
+    (nextViewOrUpdater) => {
+      const prev = viewRef.current;
+      const next =
+        typeof nextViewOrUpdater === "function" ? nextViewOrUpdater(prev) : nextViewOrUpdater;
 
-    if (!sameView(prev, next)) {
-      viewHistoryRef.current = pushViewHistory(viewHistoryRef.current, prev, next);
-      window.history.pushState({ view: next }, "", buildViewUrl(next));
-    }
-    viewRef.current = next;
-    _setView(next);
-  }, []);
+      if (!sameView(prev, next)) {
+        viewHistoryRef.current = pushViewHistory(viewHistoryRef.current, prev, next);
+        window.history.pushState({ view: next }, "", buildViewUrl(next));
+        registerDonationInteraction(next?.name, { allowPromptNow: true });
+      }
+      viewRef.current = next;
+      _setView(next);
+    },
+    [registerDonationInteraction],
+  );
 
-  const goBack = useCallback((fallback = { name: "home" }) => {
-    const safeFallback =
-      fallback && typeof fallback === "object" && typeof fallback.name === "string"
-        ? fallback
-        : { name: "home" };
-    const prev = viewRef.current;
-    const { target, nextStack } = popViewHistory(viewHistoryRef.current, safeFallback);
-    viewHistoryRef.current = nextStack;
-    if (!sameView(prev, target)) {
-      window.history.pushState({ view: target }, "", buildViewUrl(target));
-    }
-    viewRef.current = target;
-    _setView(target);
-  }, []);
+  const goBack = useCallback(
+    (fallback = { name: "home" }) => {
+      const safeFallback =
+        fallback && typeof fallback === "object" && typeof fallback.name === "string"
+          ? fallback
+          : { name: "home" };
+      const prev = viewRef.current;
+      const { target, nextStack } = popViewHistory(viewHistoryRef.current, safeFallback);
+      viewHistoryRef.current = nextStack;
+      if (!sameView(prev, target)) {
+        window.history.pushState({ view: target }, "", buildViewUrl(target));
+        registerDonationInteraction(target?.name, { allowPromptNow: true });
+      }
+      viewRef.current = target;
+      _setView(target);
+    },
+    [registerDonationInteraction],
+  );
 
   // Escuchar el botón "Atrás" / "Adelante" del navegador, mouse o celular
   useEffect(() => {
@@ -166,6 +213,17 @@ export default function App({
   const isAdmin = canEdit && isSuperAdmin(userEmail);
   const canWriteAny = Boolean(canEdit || qrSession?.isQrSession);
 
+  interactionCtxRef.current = {
+    canWriteAny,
+    isQrSession: Boolean(qrSession?.isQrSession),
+    isTvMode:
+      typeof window !== "undefined" &&
+      Boolean(new URLSearchParams(window.location.search).get("tv")),
+    privacyGateOpen,
+    privacyReviewOpen,
+    alreadyOpen: Boolean(donationSplash),
+  };
+
   const dbRef = useRef(db);
   dbRef.current = db;
   const pendingRef = useRef(null);
@@ -175,7 +233,6 @@ export default function App({
   const savedTimerRef = useRef(null);
   const savingRef = useRef(false);
   const syncedRef = useRef(null);
-  const mountedRef = useRef(true);
   const prevAuthRef = useRef({ canEdit: canWriteAny, userId });
 
   useEffect(() => {
@@ -184,7 +241,19 @@ export default function App({
       mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      if (donationTimerRef.current) clearTimeout(donationTimerRef.current);
     };
+  }, []);
+
+  const triggerDonationSplash = useCallback((source) => {
+    if (!canShowDonationSplash()) return;
+    if (donationTimerRef.current) clearTimeout(donationTimerRef.current);
+    donationTimerRef.current = setTimeout(() => {
+      if (mountedRef.current && canShowDonationSplash()) {
+        markInteractionSplashShown();
+        setDonationSplash(source);
+      }
+    }, 450);
   }, []);
 
   useEffect(() => {
@@ -805,6 +874,8 @@ export default function App({
     userId,
     qrSession,
     onOpenPrivacy: openPrivacy,
+    onTriggerDonation: triggerDonationSplash,
+    onTrackInteraction: trackFilterInteraction,
   };
 
   const tvMatchId = new URLSearchParams(window.location.search).get("tv");
@@ -1040,6 +1111,16 @@ export default function App({
         </div>
       )}
       <PrivacyNotice open={privacyReviewOpen} mode="review" onClose={closePrivacy} />
+      <DonationSplashModal
+        open={Boolean(donationSplash)}
+        source={donationSplash || "general"}
+        onClose={() => setDonationSplash(null)}
+        onSupportClick={() => markDonationCtaClicked()}
+        onSnooze={() => {
+          snoozeDonationSplash();
+          setDonationSplash(null);
+        }}
+      />
     </div>
   );
 }
