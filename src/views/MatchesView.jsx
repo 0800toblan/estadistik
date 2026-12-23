@@ -750,6 +750,7 @@ export default function MatchesView({
   isAdmin,
   isLigaOrganizer,
   setToast,
+  onTrackInteraction,
 }) {
   const [filter, setFilter] = useState("todos");
   const [teamFilter, setTeamFilter] = useState("");
@@ -905,7 +906,10 @@ export default function MatchesView({
             <button
               key={k}
               type="button"
-              onClick={() => setFilter(k)}
+              onClick={() => {
+                setFilter(k);
+                onTrackInteraction?.();
+              }}
               className="font-mono-tech"
               style={{
                 minHeight: 44,
@@ -928,7 +932,10 @@ export default function MatchesView({
           {equiposLiga.length > 0 && (
             <select
               value={teamFilter}
-              onChange={(e) => setTeamFilter(e.target.value)}
+              onChange={(e) => {
+                setTeamFilter(e.target.value);
+                onTrackInteraction?.();
+              }}
               aria-label="Filtrar por equipo"
               style={{
                 ...inputStyle,
@@ -955,7 +962,10 @@ export default function MatchesView({
           >
             <button
               type="button"
-              onClick={() => setLayoutMode("cards")}
+              onClick={() => {
+                setLayoutMode("cards");
+                onTrackInteraction?.();
+              }}
               title="Vista en tarjetas"
               aria-label="Vista en tarjetas"
               style={{
@@ -974,7 +984,10 @@ export default function MatchesView({
             </button>
             <button
               type="button"
-              onClick={() => setLayoutMode("compact")}
+              onClick={() => {
+                setLayoutMode("compact");
+                onTrackInteraction?.();
+              }}
               title="Vista compacta"
               aria-label="Vista compacta"
               style={{

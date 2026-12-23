@@ -17,7 +17,13 @@ import {
 } from "../lib/constants";
 import { DONATION_URL, getDonationCopy } from "../lib/donation";
 
-export default function DonationSplashModal({ open, source = "general", onClose, onSnooze }) {
+export default function DonationSplashModal({
+  open,
+  source = "general",
+  onClose,
+  onSnooze,
+  onSupportClick,
+}) {
   const titleId = useId();
   const dialogRef = useRef(null);
   const copy = getDonationCopy(source);
@@ -176,7 +182,10 @@ export default function DonationSplashModal({ open, source = "general", onClose,
           href={DONATION_URL}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => dialogRef.current?.close()}
+          onClick={() => {
+            onSupportClick?.();
+            dialogRef.current?.close();
+          }}
           style={{
             ...btnPrimary,
             marginTop: 18,
