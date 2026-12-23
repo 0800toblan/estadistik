@@ -1,23 +1,38 @@
 // Edge Function `redeem-match-qr`: canjea un token QR de partido por una sesión efímera de Supabase Auth.
 // Deploy: supabase functions deploy redeem-match-qr --no-verify-jwt
 // Requiere SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
+// Opcional: ALLOWED_ORIGINS (orígenes extra separados por coma).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const STATIC_ALLOWED_ORIGINS = new Set([
+  "https://estadistik.vercel.app",
+  "https://korfball-planillas.vercel.app",
+  ...(Deno.env.get("ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+]);
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-    },
-  });
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/(estadistik|korfball-planillas)(-[a-z0-9-]+)*\.vercel\.app$/,
+  /^http:\/\/(localhost|127\.0\.0\.1):(5173|5174|5175)$/,
+  /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}):(5173|5174|5175)$/,
+];
+
+const isAllowedOrigin = (origin: string) =>
+  STATIC_ALLOWED_ORIGINS.has(origin) || ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin));
+
+const buildCorsHeaders = (origin: string | null): Record<string, string> => {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+  if (origin && isAllowedOrigin(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Vary"] = "Origin";
+  }
+  return headers;
+};
 
 async function sha256Hex(raw: string): Promise<string> {
   const bytes = new TextEncoder().encode(raw);
@@ -28,6 +43,25 @@ async function sha256Hex(raw: string): Promise<string> {
 }
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("Origin");
+  if (origin && !isAllowedOrigin(origin)) {
+    return new Response(JSON.stringify({ error: "Origen no permitido." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+  }
+
+  const corsHeaders = buildCorsHeaders(origin);
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -107,12 +141,7 @@ Deno.serve(async (req) => {
       });
       if (probeErr || !linkProbe?.user?.id) {
         console.error("[redeem-match-qr] createUser/probe:", createErr?.message, probeErr?.message);
-        return json(
-          {
-            error: `No se pudo habilitar el acceso QR (${createErr?.message || probeErr?.message || "auth"}).`,
-          },
-          500,
-        );
+        return json({ error: "No se pudo habilitar el acceso QR." }, 500);
       }
       userId = linkProbe.user.id;
     }
@@ -127,7 +156,7 @@ Deno.serve(async (req) => {
     });
     if (updErr) {
       console.error("[redeem-match-qr] updateUserById:", updErr.message);
-      return json({ error: `No se pudo actualizar la sesión QR (${updErr.message}).` }, 500);
+      return json({ error: "No se pudo actualizar la sesión QR." }, 500);
     }
 
     return json({

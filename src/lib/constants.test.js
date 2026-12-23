@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isSuperAdmin } from "./constants";
+import { isAdminRole } from "./constants";
 
-describe("isSuperAdmin", () => {
-  it("reconoce solo el email fijo, sin importar mayúsculas ni espacios", () => {
-    expect(isSuperAdmin("toblanqui@outlook.com")).toBe(true);
-    expect(isSuperAdmin("  TOBLANQUI@OUTLOOK.COM ")).toBe(true);
+describe("isAdminRole", () => {
+  it("reconoce únicamente el rol admin sin importar mayúsculas ni espacios", () => {
+    expect(isAdminRole("admin")).toBe(true);
+    expect(isAdminRole("  ADMIN ")).toBe(true);
   });
 
-  it("no reconoce otros emails ni valores vacíos", () => {
-    expect(isSuperAdmin("otro@outlook.com")).toBe(false);
-    expect(isSuperAdmin("toblanqui@outlook.com.evil.com")).toBe(false);
-    expect(isSuperAdmin("")).toBe(false);
-    expect(isSuperAdmin(null)).toBe(false);
-    expect(isSuperAdmin(undefined)).toBe(false);
+  it("rechaza otros roles o valores vacíos", () => {
+    expect(isAdminRole("organizador")).toBe(false);
+    expect(isAdminRole("planillero")).toBe(false);
+    expect(isAdminRole("superadmin")).toBe(false);
+    expect(isAdminRole("")).toBe(false);
+    expect(isAdminRole(null)).toBe(false);
+    expect(isAdminRole(undefined)).toBe(false);
   });
 });

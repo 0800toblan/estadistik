@@ -4,7 +4,7 @@ import BackBar from "../components/BackBar";
 import { Modal } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
 import {
-  isSuperAdmin,
+  isAdminRole,
   ACCENT_TEXT,
   ELEVATED,
   LINE,
@@ -48,7 +48,7 @@ export default function LeaguesView({
       .invoke("manage-organizers", { body: { action: "list" } })
       .then(({ data }) => {
         if (!cancelado && data?.organizers) {
-          setCuentas(data.organizers.filter((o) => !isSuperAdmin(o.email)));
+          setCuentas(data.organizers.filter((o) => !isAdminRole(o.rol)));
         }
       })
       .catch(() => {});

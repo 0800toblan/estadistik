@@ -117,8 +117,8 @@
       "name": "Admin por rol en vez de email fijo",
       "description": "El admin se detecta por un email escrito en constants.js, 0002 y 0005 (y queda en el bundle público). Pasar a organizers.rol = 'admin' en SQL y en useAuth.",
       "dependencies": ["feat-014"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Rama chore/public-repo-hardening. Migración 0029_admin_por_rol.sql (pendiente aplicar en Supabase ANTES del deploy), isAdminRole en constants.js/useAuth/App/LeaguesView/UsersAdminView y validación por rol en manage-organizers y planillas-sso."
     },
     {
       "id": "feat-016",
@@ -390,7 +390,15 @@
       "description": "Integración del enlace https://monedita.ar/estadistik en menú hamburguesa de TopNav y footer de HomeView (con ícono geométrico MateIcon y asset public/mate-icon.svg), más modal dialog nativo (<dialog closedby=\"any\"> con fallback Safari) tras descargar flyers PNG o estadísticas CSV y tras 10 interacciones de navegación/filtros (excluyendo edición en vivo, QR, modo TV y privacidad), con snooze de 24 h y cooldowns de 7/30 días.",
       "dependencies": ["feat-048"],
       "status": "done",
-      "evidence": "Rama feature/monedita-donaciones. format:check OK, lint 0 errores (15 warnings preexistentes), test 28 archivos / 176 tests OK y build OK. Verificado localmente."
+      "evidence": "PR #83 mergeado en main (3aee6db)."
+    },
+    {
+      "id": "feat-050",
+      "name": "Blindaje para repositorio público (CORS, errores, CSP estricta y SECURITY.md)",
+      "description": "CORS estricto por lista blanca de orígenes y limpieza de errores internos en manage-organizers, planillas-sso y redeem-match-qr; extracción de public/theme-init.js para eliminar inline script; cabecera Content-Security-Policy estricta en vercel.json (web y planillas) y política SECURITY.md.",
+      "dependencies": ["feat-015", "feat-049"],
+      "status": "done",
+      "evidence": "Rama chore/public-repo-hardening. Sin ADMIN_EMAIL en src/, supabase/functions/, AGENTS.md, README.md ni 0029. Pendiente aplicar 0029 en Supabase y re-desplegar las 3 Edge Functions antes de mergear/publicar."
     }
   ]
 }
