@@ -147,3 +147,50 @@ drop trigger if exists protect_admin_role on public.organizers;
 create trigger protect_admin_role
   before insert or update or delete on public.organizers
   for each row execute function public.protect_admin_role();
+
+-- 6) Eliminar políticas legacy inseguras o duplicadas detectadas en producción.
+drop policy if exists "Escritura autenticada de eventos" on public.match_events;
+drop policy if exists "Admin gestiona organizers" on public.organizers;
+
+-- 7) Revocar EXECUTE a public/anon en funciones SECURITY DEFINER expuestas en schema public
+--    (y también a authenticated en funciones de trigger). Garantizar authenticated en RLS/RPCs.
+do $$
+declare
+  v_sig text;
+  v_auth_fns text[] := array[
+    'public.can_edit_match(uuid)',
+    'public.can_edit_match_scope(uuid, uuid, boolean)',
+    'public.can_manage()',
+    'public.can_manage_league(uuid)',
+    'public.can_manage_team(uuid)',
+    'public.can_sign_team_qr(uuid, uuid)',
+    'public.confirm_and_revoke_team_qr()',
+    'public.is_admin()',
+    'public.is_org_or_admin()',
+    'public.is_organizer()',
+    'public.is_qr_active(uuid)',
+    'public.qr_match_id()',
+    'public.qr_scope()',
+    'public.qr_token_id()',
+    'public.reset_match_stats(uuid)',
+    'public.timer_command(uuid, text, jsonb, integer)'
+  ];
+  v_trigger_fns text[] := array[
+    'public.protect_league_owner()',
+    'public.protect_qr_match_fields()',
+    'public.protect_admin_role()'
+  ];
+begin
+  foreach v_sig in array v_auth_fns loop
+    if to_regprocedure(v_sig) is not null then
+      execute format('revoke execute on function %s from public, anon', v_sig);
+      execute format('grant execute on function %s to authenticated', v_sig);
+    end if;
+  end loop;
+
+  foreach v_sig in array v_trigger_fns loop
+    if to_regprocedure(v_sig) is not null then
+      execute format('revoke execute on function %s from public, anon, authenticated', v_sig);
+    end if;
+  end loop;
+end $$;

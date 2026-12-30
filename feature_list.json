@@ -118,7 +118,7 @@
       "description": "El admin se detecta por un email escrito en constants.js, 0002 y 0005 (y queda en el bundle público). Pasar a organizers.rol = 'admin' en SQL y en useAuth.",
       "dependencies": ["feat-014"],
       "status": "done",
-      "evidence": "Rama chore/public-repo-hardening. Migración 0029_admin_por_rol.sql (pendiente aplicar en Supabase ANTES del deploy), isAdminRole en constants.js/useAuth/App/LeaguesView/UsersAdminView y validación por rol en manage-organizers y planillas-sso."
+      "evidence": "Migración 0029_admin_por_rol.sql aplicada en producción (1 cuenta promovida a rol = 'admin', 2 políticas legacy eliminadas, EXECUTE revocado a public/anon en funciones SECURITY DEFINER y a authenticated en 3 funciones de trigger). Edge Functions manage-organizers (v4), planillas-sso (v1) y redeem-match-qr (v7) desplegadas y ACTIVE."
     },
     {
       "id": "feat-016",
@@ -398,7 +398,7 @@
       "description": "CORS estricto por lista blanca de orígenes y limpieza de errores internos en manage-organizers, planillas-sso y redeem-match-qr; extracción de public/theme-init.js para eliminar inline script; cabecera Content-Security-Policy estricta en vercel.json (web y planillas) y política SECURITY.md.",
       "dependencies": ["feat-015", "feat-049"],
       "status": "done",
-      "evidence": "Rama chore/public-repo-hardening. Sin ADMIN_EMAIL en src/, supabase/functions/, AGENTS.md, README.md ni 0029. Pendiente aplicar 0029 en Supabase y re-desplegar las 3 Edge Functions antes de mergear/publicar."
+      "evidence": "Rama chore/public-repo-hardening. 0029 aplicada y verificada en Supabase (0 hallazgos anon_security_definer_function_executable, 0 políticas legacy); 3 Edge Functions desplegadas y ACTIVE; format:check, lint, test y build verificados."
     }
   ]
 }
