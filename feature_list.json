@@ -394,11 +394,11 @@
     },
     {
       "id": "feat-050",
-      "name": "Blindaje para repositorio público (CORS, errores, CSP estricta y SECURITY.md)",
-      "description": "CORS estricto por lista blanca de orígenes y limpieza de errores internos en manage-organizers, planillas-sso y redeem-match-qr; extracción de public/theme-init.js para eliminar inline script; cabecera Content-Security-Policy estricta en vercel.json (web y planillas) y política SECURITY.md.",
+      "name": "Blindaje para repositorio público (CORS, errores, CSP estricta, RLS legacy, SSO OTP y SECURITY.md)",
+      "description": "CORS estricto por lista blanca de orígenes y limpieza de errores internos en manage-organizers, planillas-sso y redeem-match-qr; migración 0030_limpiar_politicas_legacy_rls.sql eliminando 5 políticas legacy FOR ALL y 6 lecturas duplicadas; openPlanillasWithSso migrado a OTP de un solo uso (planillas-sso) + popup.opener = null; extracción de public/theme-init.js para eliminar inline script; cabecera Content-Security-Policy estricta en vercel.json (web y planillas); Dependabot alerts/auto-fixes activos y política SECURITY.md.",
       "dependencies": ["feat-015", "feat-049"],
       "status": "done",
-      "evidence": "Rama chore/public-repo-hardening. 0029 aplicada y verificada en Supabase (0 hallazgos anon_security_definer_function_executable, 0 políticas legacy); 3 Edge Functions desplegadas y ACTIVE; format:check, lint, test y build verificados."
+      "evidence": "Rama chore/public-repo-hardening (PR #84). 0029 y 0030 aplicadas y verificadas en Supabase (0 hallazgos anon_security_definer_function_executable, 0 políticas legacy); 3 Edge Functions desplegadas y ACTIVE; Dependabot vulnerability-alerts y automated-security-fixes habilitados en GitHub; format:check, lint, test y build verificados."
     }
   ]
 }

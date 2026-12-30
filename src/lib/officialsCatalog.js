@@ -161,7 +161,7 @@ export function sortOfficialSignatureRows(rows = []) {
  * En desarrollo local (`localhost` / `127.0.0.1`) apunta por defecto al puerto `5175`
  * si no se definió `VITE_PLANILLAS_URL`.
  */
-export function buildPlanillasAppUrl(matchId, baseUrl, ssoAuth = "") {
+export function buildPlanillasAppUrl(matchId, baseUrl, ssoToken = "") {
   const host = typeof window !== "undefined" ? window.location?.hostname : "";
   const port = typeof window !== "undefined" ? window.location?.port : "";
   const isLocal = host === "localhost" || host === "127.0.0.1" || port === "5174";
@@ -170,45 +170,56 @@ export function buildPlanillasAppUrl(matchId, baseUrl, ssoAuth = "") {
     : "https://korfball-planillas.vercel.app";
   const base = (baseUrl || defaultBase).replace(/\/+$/, "");
   const query = matchId ? `?match=${encodeURIComponent(matchId)}` : "";
-  let hash = "";
-  if (ssoAuth && typeof ssoAuth === "object" && ssoAuth.access_token && ssoAuth.refresh_token) {
-    hash = `#est_at=${encodeURIComponent(ssoAuth.access_token)}&est_rt=${encodeURIComponent(ssoAuth.refresh_token)}`;
-  } else if (typeof ssoAuth === "string" && ssoAuth) {
-    hash = `#sso_token=${encodeURIComponent(ssoAuth)}`;
-  }
+  const hash =
+    typeof ssoToken === "string" && ssoToken ? `#sso_token=${encodeURIComponent(ssoToken)}` : "";
   return `${base}${query}${hash}`;
 }
 
 /**
- * Abre la app de firmas (`korfball-planillas`) transfiriendo al instante la sesión
- * activa del organizador/admin en el hash de la URL (sin esperar Edge Functions).
+ * Abre la app de firmas (`korfball-planillas`) usando un token OTP de un solo uso
+ * generado por la Edge Function `planillas-sso` (sin exponer refresh_token en la URL).
  */
 export async function openPlanillasWithSso({ matchId = "", supabase, baseUrl } = {}) {
   const popup = typeof window !== "undefined" ? window.open("", "_blank") : null;
-
-  let sessionTokens = null;
-  let ssoError = "";
-  if (supabase?.auth?.getSession) {
+  if (popup) {
     try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        ssoError = error.message || "No se pudo leer la sesión activa.";
-      } else if (data?.session?.access_token && data?.session?.refresh_token) {
-        sessionTokens = {
-          access_token: data.session.access_token,
-          refresh_token: data.session.refresh_token,
-        };
-      }
-    } catch (err) {
-      ssoError = err?.message || "No se pudo leer la sesión activa.";
+      popup.opener = null;
+    } catch {
+      // ignorar si el navegador restringe la propiedad
     }
   }
 
-  const targetUrl = buildPlanillasAppUrl(matchId, baseUrl, sessionTokens);
+  let ssoToken = "";
+  let ssoError = "";
+  if (supabase?.functions?.invoke) {
+    try {
+      const { data, error } = await supabase.functions.invoke("planillas-sso");
+      if (error) {
+        let msg = error.message || "No se pudo generar el acceso directo a firmas.";
+        if (error.context && typeof error.context.json === "function") {
+          try {
+            const parsed = await error.context.json();
+            if (parsed?.error) msg = parsed.error;
+          } catch {
+            // mantener mensaje base
+          }
+        }
+        ssoError = msg;
+      } else if (data?.token_hash) {
+        ssoToken = String(data.token_hash);
+      } else if (data?.error) {
+        ssoError = String(data.error);
+      }
+    } catch (err) {
+      ssoError = err?.message || "No se pudo generar el acceso directo a firmas.";
+    }
+  }
+
+  const targetUrl = buildPlanillasAppUrl(matchId, baseUrl, ssoToken);
   if (popup && !popup.closed) {
     popup.location.href = targetUrl;
   } else if (typeof window !== "undefined") {
     window.open(targetUrl, "_blank", "noopener,noreferrer");
   }
-  return { url: targetUrl, authenticated: Boolean(sessionTokens), error: ssoError };
+  return { url: targetUrl, authenticated: Boolean(ssoToken), error: ssoError };
 }
