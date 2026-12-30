@@ -35,7 +35,7 @@ import LeaguesView from "./views/LeaguesView";
 import UsersAdminView from "./views/UsersAdminView";
 import TvView from "./views/TvView";
 import {
-  isSuperAdmin,
+  isAdminRole,
   SAVE_DELAY,
   INK,
   SURFACE,
@@ -209,8 +209,8 @@ export default function App({
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  // isAdmin: true únicamente para toblanqui@outlook.com
-  const isAdmin = canEdit && isSuperAdmin(userEmail);
+  // isAdmin: true únicamente para cuentas con rol = 'admin' en public.organizers
+  const isAdmin = canEdit && isAdminRole(userRol);
   const canWriteAny = Boolean(canEdit || qrSession?.isQrSession);
 
   interactionCtxRef.current = {

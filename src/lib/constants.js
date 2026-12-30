@@ -1,7 +1,9 @@
 // Constantes y tokens globales de la aplicación
 
-export const ADMIN_EMAIL = "toblanqui@outlook.com";
-export const isSuperAdmin = (email) => (email || "").trim().toLowerCase() === ADMIN_EMAIL;
+export const isAdminRole = (rol) =>
+  String(rol || "")
+    .trim()
+    .toLowerCase() === "admin";
 
 export const STAT_FIELDS = [
   { key: "puntos", label: "Puntos", short: "Pts" },

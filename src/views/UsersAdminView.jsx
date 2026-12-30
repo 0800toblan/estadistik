@@ -4,7 +4,7 @@ import BackBar from "../components/BackBar";
 import { Modal, EmptyState } from "../components/CommonModals";
 import { supabase } from "../lib/supabase";
 import {
-  isSuperAdmin,
+  isAdminRole,
   ACCENT_LINE,
   ACCENT_SOFT,
   ACCENT_TEXT,
@@ -563,7 +563,7 @@ export default function UsersAdminView({ db, commit, setView, goBack, setToast, 
           ) : (
             <div>
               {organizers.map((org, idx) => {
-                const esPrincipal = isSuperAdmin(org.email);
+                const esPrincipal = isAdminRole(org.rol);
                 const rolActual = esPrincipal ? "admin" : org.rol || "planillero";
                 const ligasACargo = ligas.filter((l) => l.organizador_id === org.user_id);
                 const ligasLibres = ligas.filter((l) => l.organizador_id !== org.user_id);

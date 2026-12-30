@@ -117,8 +117,8 @@
       "name": "Admin por rol en vez de email fijo",
       "description": "El admin se detecta por un email escrito en constants.js, 0002 y 0005 (y queda en el bundle público). Pasar a organizers.rol = 'admin' en SQL y en useAuth.",
       "dependencies": ["feat-014"],
-      "status": "not-started",
-      "evidence": ""
+      "status": "done",
+      "evidence": "Migración 0029_admin_por_rol.sql aplicada en producción (1 cuenta promovida a rol = 'admin', 2 políticas legacy eliminadas, EXECUTE revocado a public/anon en funciones SECURITY DEFINER y a authenticated en 3 funciones de trigger). Edge Functions manage-organizers (v4), planillas-sso (v1) y redeem-match-qr (v7) desplegadas y ACTIVE."
     },
     {
       "id": "feat-016",
@@ -390,7 +390,15 @@
       "description": "Integración del enlace https://monedita.ar/estadistik en menú hamburguesa de TopNav y footer de HomeView (con ícono geométrico MateIcon y asset public/mate-icon.svg), más modal dialog nativo (<dialog closedby=\"any\"> con fallback Safari) tras descargar flyers PNG o estadísticas CSV y tras 10 interacciones de navegación/filtros (excluyendo edición en vivo, QR, modo TV y privacidad), con snooze de 24 h y cooldowns de 7/30 días.",
       "dependencies": ["feat-048"],
       "status": "done",
-      "evidence": "Rama feature/monedita-donaciones. format:check OK, lint 0 errores (15 warnings preexistentes), test 28 archivos / 176 tests OK y build OK. Verificado localmente."
+      "evidence": "PR #83 mergeado en main (3aee6db)."
+    },
+    {
+      "id": "feat-050",
+      "name": "Blindaje para repositorio público (CORS, errores, CSP estricta, RLS legacy, SSO OTP y SECURITY.md)",
+      "description": "CORS estricto por lista blanca de orígenes y limpieza de errores internos en manage-organizers, planillas-sso y redeem-match-qr; migración 0030_limpiar_politicas_legacy_rls.sql eliminando 5 políticas legacy FOR ALL y 6 lecturas duplicadas; openPlanillasWithSso migrado a OTP de un solo uso (planillas-sso) + popup.opener = null; extracción de public/theme-init.js para eliminar inline script; cabecera Content-Security-Policy estricta en vercel.json (web y planillas); Dependabot alerts/auto-fixes activos y política SECURITY.md.",
+      "dependencies": ["feat-015", "feat-049"],
+      "status": "done",
+      "evidence": "Rama chore/public-repo-hardening (PR #84). 0029 y 0030 aplicadas y verificadas en Supabase (0 hallazgos anon_security_definer_function_executable, 0 políticas legacy); 3 Edge Functions desplegadas y ACTIVE; Dependabot vulnerability-alerts y automated-security-fixes habilitados en GitHub; format:check, lint, test y build verificados."
     }
   ]
 }

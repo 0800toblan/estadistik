@@ -7,6 +7,7 @@ import {
   canonicalPersonKey,
   hasSamePerson,
   officialCatalogKey,
+  openPlanillasWithSso,
   sortOfficialSignatureRows,
 } from "./officialsCatalog";
 
@@ -85,12 +86,38 @@ describe("officialsCatalog", () => {
     expect(buildPlanillasAppUrl("m-123", "https://planillas.ejemplo.com/", "tok_abc")).toBe(
       "https://planillas.ejemplo.com?match=m-123#sso_token=tok_abc",
     );
+    // Nunca serializa tokens de sesión crudos (refresh_token/access_token) en la URL
     expect(
       buildPlanillasAppUrl("m-123", "https://planillas.ejemplo.com/", {
         access_token: "at_1",
         refresh_token: "rt_2",
       }),
-    ).toBe("https://planillas.ejemplo.com?match=m-123#est_at=at_1&est_rt=rt_2");
+    ).toBe("https://planillas.ejemplo.com?match=m-123");
+  });
+
+  it("abre planillas vía OTP planillas-sso y anula popup.opener", async () => {
+    const popup = { closed: false, opener: {}, location: { href: "" } };
+    const openSpy = vi.fn(() => popup);
+    vi.stubGlobal("window", {
+      location: { hostname: "estadistik.vercel.app" },
+      open: openSpy,
+    });
+    const invoke = vi.fn().mockResolvedValue({ data: { token_hash: "otp_123" }, error: null });
+
+    const res = await openPlanillasWithSso({
+      matchId: "m-9",
+      supabase: { functions: { invoke } },
+      baseUrl: "https://planillas.ejemplo.com",
+    });
+
+    expect(invoke).toHaveBeenCalledWith("planillas-sso");
+    expect(popup.opener).toBeNull();
+    expect(popup.location.href).toBe("https://planillas.ejemplo.com?match=m-9#sso_token=otp_123");
+    expect(res).toEqual({
+      url: "https://planillas.ejemplo.com?match=m-9#sso_token=otp_123",
+      authenticated: true,
+      error: "",
+    });
   });
 
   it("apunta a :5175 en localhost y a producción fuera de localhost si no hay baseUrl", () => {

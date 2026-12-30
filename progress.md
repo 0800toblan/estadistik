@@ -6,12 +6,13 @@ El backlog completo está en `feature_list.json`.
 ## Estado actual (Current State)
 
 **Última actualización (Last Updated):** 2026-12-22
-**Tarea activa:** `feat-049` implementada en `feature/monedita-donaciones` (PR #82 ya mergeado en `main`)
-**Rama:** `feature/monedita-donaciones`
+**Tarea activa:** `feat-015` y `feat-050` listas en `chore/public-repo-hardening` (PR #83 mergeado en `main`)
+**Rama:** `chore/public-repo-hardening`
 
 ### Hecho (What's Done)
 
-- **Botón y splash Monedita (`feat-049`):** enlace `https://monedita.ar/estadistik` en el drawer hamburguesa (`TopNav.jsx`, removido de la barra superior) y footer de `HomeView.jsx`, con ícono geométrico `MateIcon.jsx` y asset `public/mate-icon.svg`; helper puro `src/lib/donation.js` + `donation.test.js` (13 tests); `DonationSplashModal.jsx` con `<dialog>` nativo (`closedby="any"` + fallback Safari, `overscroll-behavior: contain`, `no-print`) disparado tras descargar flyers PNG (`FlyersView.jsx`), CSV (`StatsView.jsx`) o al llegar a **10 interacciones** de navegación/filtros en modo seguro (`App.jsx`, `StatsView.jsx`, `MatchesView.jsx`) con snooze de 24 h y cooldowns de 7 días (mostrado) / 30 días (clic en apoyar).
+- **Blindaje para repo público (`feat-015` y `feat-050`):** migraciones `0029_admin_por_rol.sql` y `0030_limpiar_politicas_legacy_rls.sql` aplicadas y verificadas en producción (1 cuenta promovida a `rol = 'admin'`, 7 políticas legacy de escritura y 6 de lectura duplicadas eliminadas, `EXECUTE` revocado a `public`/`anon` en 19 funciones `SECURITY DEFINER` y a `authenticated` en 3 triggers, 0 hallazgos `anon_security_definer_function_executable`); eliminación de `ADMIN_EMAIL` / `isSuperAdmin` en frontend y Edge Functions; `manage-organizers` (v4), `planillas-sso` (v1) y `redeem-match-qr` (v7) desplegadas con CORS estricto, `Cache-Control: no-store` y errores genéricos; `openPlanillasWithSso` migrado a OTP de un solo uso (`planillas-sso`) + `popup.opener = null`; `public/theme-init.js` + CSP estricta en `vercel.json` (web y planillas); Dependabot alerts y automated security fixes activados; `SECURITY.md`.
+- **PR #83 (`feat-049`):** Monedita (`https://monedita.ar/estadistik`), `MateIcon`, splash post-descarga y tras 10 interacciones seguras mergeado en `main` (`3aee6db`).
 - PR #80 (`feat-047`: acceso QR y vistas adaptativas 1/2/3 logins) y PR #81 (`chore/security-hardening-main`: hook `pre-push`, headers HTTP, hardening QR, `0024` y `0025`) mergeados en `main`.
 - Vista `Firmas` (`SignaturesView.jsx`) exclusiva para organizador/admin con auto-login hacia `korfball-planillas`, botones compactos en tarjetas, filtro Jornada/Fecha y orden `ASC`/`DESC`.
 - QRs de firmas por equipo (`0026_qr_team_signatures.sql`, `TeamSignatureQrModal.jsx`) con baja manual y automática al confirmar (`0028_confirm_team_qr_signatures.sql`) sincronizada por Realtime.

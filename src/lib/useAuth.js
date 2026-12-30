@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import { isSuperAdmin } from "./constants";
+import { isAdminRole } from "./constants";
 
 export function useAuth() {
   const [session, setSession] = useState(null);
@@ -34,7 +34,6 @@ export function useAuth() {
   }, []);
 
   const sessionUserId = session?.user?.id ?? null;
-  const sessionEmail = session?.user?.email ?? null;
   const appMeta = session?.user?.app_metadata || {};
   const qrMatchId = appMeta.qr_match_id || null;
   const qrScope = appMeta.qr_scope || "";
@@ -50,7 +49,6 @@ export function useAuth() {
       return;
     }
 
-    const admin = isSuperAdmin(sessionEmail);
     let cancelled = false;
     setChecking(true);
 
@@ -61,21 +59,21 @@ export function useAuth() {
       .maybeSingle()
       .then(({ data, error }) => {
         if (cancelled) return;
-        if (error && !admin) {
+        if (error) {
           console.error("organizers:", error);
           setOrgError(error.message);
         } else {
           setOrgError("");
         }
-        setIsOrganizer(admin || !!data);
-        setUserRol(admin ? "organizador" : data?.rol || "planillero");
+        setIsOrganizer(Boolean(data));
+        setUserRol(data?.rol || "planillero");
         setChecking(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [sessionUserId, sessionEmail, isQrSession, tick]);
+  }, [sessionUserId, isQrSession, tick]);
 
   const redeemQrToken = useCallback(async (token) => {
     const { data, error } = await supabase.functions.invoke("redeem-match-qr", {
@@ -114,6 +112,7 @@ export function useAuth() {
     session,
     userId: session?.user?.id || null,
     userRol,
+    isAdmin: isOrganizer && isAdminRole(userRol),
     isOrganizer,
     isQrSession,
     qrMatchId,

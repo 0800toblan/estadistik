@@ -85,7 +85,7 @@ Antes de terminar:
 ## Roles y seguridad
 
 - Lectura pública. Escritura solo para usuarios en `public.organizers` (RLS en la base, no solo en la UI).
-- Roles: super-admin (`isSuperAdmin` en `constants.js`), `organizador` (gestiona su liga vía
+- Roles: `admin` (`organizers.rol = 'admin'` vía `0029_admin_por_rol.sql`, chequeado con `isAdminRole` en `constants.js`), `organizador` (gestiona su liga vía
   `leagues.organizador_id`) y `planillero` (carga partidos).
 - En la UI, `canEdit`, `isAdmin` e `isLigaOrganizer` llegan en `ctx`: ocultá (no solo deshabilites) lo que el usuario no puede hacer.
 - La clave `anon` es pública; la seguridad la dan las políticas RLS. Todo permiso nuevo se valida también en SQL.

@@ -117,8 +117,8 @@ Variables requeridas en el entorno de Edge Functions de Supabase (configurarlas 
 ### 4. Crear el usuario admin
 
 1. En **Authentication → Users → Add user**, creá la cuenta del administrador.
-2. El admin se reconoce mediante `ADMIN_EMAIL` en [`src/lib/constants.js`](src/lib/constants.js). Si usás otro email en tu propia instancia, actualizalo ahí **y** en `0002_primer_organizador.sql` antes de ejecutarla.
-3. Recomendado: en **Authentication → Sign In / Providers → Email**, desactivá el registro público de usuarios.
+2. Asignale `rol = 'admin'` en `public.organizers` desde el SQL Editor de Supabase (el rol se valida en SQL vía `public.is_admin()` desde `0029_admin_por_rol.sql` y en la UI con `isAdminRole`, sin emails fijos en el código).
+3. Recomendado: en **Authentication → Sign In / Providers → Email**, desactivá el registro público de usuarios y activá MFA/2FA.
 
 ### 5. Variables de entorno
 
